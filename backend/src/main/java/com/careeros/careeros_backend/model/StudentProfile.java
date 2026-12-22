@@ -42,6 +42,12 @@ public class StudentProfile {
 
     private String dreamRole;
 
+    private Boolean exploring;
+
+    private List<String> interests;
+
+    private Integer weeklyHours;
+
     private List<String> skills;
 
     private Integer careerReadiness;

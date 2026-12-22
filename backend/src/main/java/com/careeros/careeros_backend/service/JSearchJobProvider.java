@@ -2,7 +2,7 @@ package com.careeros.careeros_backend.service;
 
 import com.careeros.careeros_backend.dto.JobListing;
 import com.careeros.careeros_backend.dto.JobSearchRequest;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;

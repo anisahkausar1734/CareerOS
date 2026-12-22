@@ -1,302 +1,34 @@
-import { getIdentity } from "../services/session.js";
-import { API_ORIGIN } from "../config/apiOrigin.js";
-import { useEffect, useState } from "react";
+import {useEffect,useState} from "react";
+import {Link} from "react-router-dom";
 import axios from "axios";
-import Sidebar from "../components/Sidebar";
-import Topbar from "../components/Topbar";
-import StatCard from "../components/StatCard";
-import Milestone from "../components/Milestone";
-
-function CareerProgressPage() {
-
-  const [data, setData] = useState(null);
-
-  useEffect(() => {
-    loadProgress();
-  }, []);
-
-  const loadProgress = async () => {
-
-    try {
-
-      const email =
-        getIdentity("email");
-
-      const response =
-        await axios.get(
-          `${API_ORIGIN}/api/progress/${email}`
-        );
-
-      setData(response.data);
-
-    } catch (error) {
-
-      console.log(error);
-    }
-  };
-
-  if (!data) {
-
-    return (
-      <h2 className="text-center mt-10">
-        Loading...
-      </h2>
-    );
-  }
-
-  return (
-    <>
-<Sidebar />
-
-<div
-  className="
-    ml-72
-    min-h-screen
-    bg-[#F5F3F8]
-  "
->
-  <div className="p-8">
-<div
-  className="
-    bg-gradient-to-r
-    from-[#7367F0]
-    to-[#9D8DFF]
-    text-white
-    rounded-3xl
-    p-8
-    mb-8
-  "
->
-
-  <p
-    className="
-      uppercase
-      tracking-wider
-      text-sm
-      mb-2
-      text-white/80
-      font-medium
-    "
-  >
-    Career Progress Intelligence
-  </p>
-
-  <h1
-    className="
-      text-4xl
-      font-bold
-      mb-3
-    "
-  >
-    📈 Progress Tracker
-  </h1>
-
-  <p
-    className="
-      text-white/90
-      max-w-3xl
-    "
-  >
-    Track your career journey, monitor completed
-    milestones and stay on course toward your
-    dream role.
-  </p>
-
-  <div
-    className="
-      flex
-      flex-wrap
-      gap-4
-      mt-6
-    "
-  >
-
-    <div
-      className="
-        bg-white/20
-        px-4
-        py-2
-        rounded-xl
-      "
-    >
-      📈 Progress: {data.executionProgress}%
-    </div>
-
-    <div
-      className="
-        bg-white/20
-        px-4
-        py-2
-        rounded-xl
-      "
-    >
-      ✅ {data.completedTasks}/{data.totalTasks} Tasks
-    </div>
-
-    <div
-      className="
-        bg-white/20
-        px-4
-        py-2
-        rounded-xl
-      "
-    >
-      🚀 {data.status}
-    </div>
-
-  </div>
-
-</div>
-
-<div
-  className="
-    grid
-    grid-cols-1
-    md:grid-cols-2
-    lg:grid-cols-5
-    gap-6
-    mb-8
-  "
->
-
-  <StatCard
-    title="Resume Score"
-    value={`${data.resumeScore}%`}
-  />
-
-  <StatCard
-    title="ATS Score"
-    value={`${data.atsScore}%`}
-  />
-
-  <StatCard
-    title="Internship Ready"
-    value={`${data.internshipReadiness}%`}
-  />
-
-  <StatCard
-    title="Job Ready"
-    value={`${data.jobReadiness}%`}
-  />
-
-  <StatCard
-    title="Career Ready"
-    value={`${data.careerReadiness}%`}
-  />
-
-</div>
-
-<div
-  className="
-    bg-white
-    rounded-3xl
-    border
-    border-[#E8E6EF]
-    p-8
-    mb-8
-  "
->
-
-  <h2
-    className="
-      text-2xl
-      font-bold
-      mb-5
-    "
-  >
-    Execution Progress
-  </h2>
-
-  <div
-    className="
-      h-5
-      bg-gray-200
-      rounded-full
-    "
-  >
-
-    <div
-      className="
-        h-5
-        bg-[#7367F0]
-        rounded-full
-      "
-      style={{
-        width:
-          `${data.executionProgress}%`
-      }}
-    />
-
-  </div>
-
-  <p
-    className="
-      mt-4
-      font-semibold
-    "
-  >
-    {data.executionProgress}% Completed
-  </p>
-
-</div>
-
-<div
-  className="
-    bg-white
-    rounded-3xl
-    border
-    border-[#E8E6EF]
-    p-8
-  "
->
-
-  <h2
-    className="
-      text-2xl
-      font-bold
-      mb-6
-    "
-  >
-    Career Milestones
-  </h2>
-
-  <div className="space-y-4">
-
-    <Milestone
-      title="Skill Gap Analysis"
-      completed={true}
-    />
-
-    <Milestone
-      title="Career Roadmap"
-      completed={true}
-    />
-
-    <Milestone
-      title="Resume Optimization"
-      completed={false}
-    />
-
-    <Milestone
-      title="Interview Preparation"
-      completed={false}
-    />
-
-    <Milestone
-      title="Job Applications"
-      completed={false}
-    />
-
-  </div>
-
-
-          </div>
-
-        </div>
-
-      </div>
-    </>
-  );
+import {ArrowRight,CheckCircle2,Circle,ClipboardList,FileText,FolderGit2,Map,Target,TrendingUp,Briefcase,RefreshCw,User} from "lucide-react";
+import {getIdentity} from "../services/session.js";
+import {API_ORIGIN} from "../config/apiOrigin.js";
+import {progressEndpoints,progressEvidence,progressPresentation} from "../utils/careerProgress.js";
+const card="career-panel bg-white rounded-3xl border border-[#E8E6EF] p-6 md:p-8";
+const outline="rounded-xl bg-white border border-[#E8E6EF] text-[#7367F0] px-4 py-3 text-sm font-semibold";
+const count=(a,b)=>a==null||b==null?"—":a+" / "+b;
+const icons={profile:User,skill:Target,roadmap:Map,resume:FileText,projects:FolderGit2,applications:Briefcase};
+function Metric({Icon,title,value,description}){return <article className={card}><span className="p-3 inline-flex rounded-xl bg-violet-50 text-[#7367F0]"><Icon size={20}/></span><p className="text-sm text-slate-600 mt-3">{title}</p><strong className="text-2xl font-bold mt-1 block text-[#24273c]">{value}</strong><p className="text-xs text-slate-500 mt-2">{description}</p></article>}
+export default function CareerProgressPage(){
+ const email=getIdentity("email");
+ const [record,setRecord]=useState({key:null,data:{}}),[attempt,setAttempt]=useState(0);
+ const key=JSON.stringify([email,attempt]),state=record.key===key?record.data:{};
+ useEffect(()=>{const controller=new AbortController(),update=(name,value)=>{if(!controller.signal.aborted)setRecord(prev=>({key,data:{...(prev.key===key?prev.data:{}),[name]:value}}))};
+ for(const [name,path] of Object.entries(progressEndpoints(email)))axios.get(API_ORIGIN+path,{signal:controller.signal}).then(({data})=>update(name,progressEvidence(name,data))).catch(e=>update(name,{available:false,value:null,missing:name==="profile"&&e.response?.status===404}));
+ return()=>controller.abort()},[email,key]);
+ const v=progressPresentation(state),pending=Object.keys(state).length<6;
+ return <><main className="career-workspace md:ml-72 min-h-screen bg-[#F5F3F8]"><div className="career-content p-4 md:p-8 max-w-7xl mx-auto space-y-6">
+ <header className="career-hero bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] text-white rounded-3xl p-8"><p className="uppercase tracking-wide text-sm font-semibold">Career Progress Intelligence</p><h1 className="text-3xl md:text-4xl font-bold mt-3 flex gap-3 items-center"><TrendingUp/> Progress Tracker</h1><p className="mt-3 max-w-3xl">Track your actual learning milestones, documented work and preparation. Progress reflects your current private records, not employability or an employer ATS score.</p><div className="flex flex-wrap gap-3 mt-5">{[v.role,v.year,v.execution==null?"Roadmap not assessed":v.execution+"% roadmap checked",v.total==null?"Roadmap tasks not loaded":count(v.checked,v.total)+" current roadmap tasks"].map((x,i)=><span key={i} className="rounded-xl bg-white/20 px-4 py-2 text-sm">{x}</span>)}</div><button onClick={()=>setAttempt(n=>n+1)} className={outline+" mt-4 inline-flex gap-2 items-center"}><RefreshCw size={15}/> Refresh progress</button></header>
+ {pending&&<p role="status" className={card}>Loading your account evidence independently…</p>}
+ {v.unavailable.length>0&&<p role="status" className="rounded-xl bg-amber-50 text-amber-900 border border-amber-200 p-4 text-sm">Some records could not load ({v.unavailable.join(", ")}). Missing information is not zero or incomplete work.</p>}
+ <section className="grid sm:grid-cols-2 xl:grid-cols-5 gap-3">
+ <Metric Icon={Map} title="Roadmap checked" value={count(v.checked,v.total)} description="Current role milestones, self-reported."/>
+ <Metric Icon={Target} title="Matched role terms" value={v.matched??"—"} description="From declared skills, not verified skill mastery."/>
+ <Metric Icon={FileText} title="Resume checklist" value={count(v.detected,v.checkTotal)} description="Text signals detected in your private document."/>
+ <Metric Icon={FolderGit2} title="Projects marked complete" value={count(v.projectDone,v.recorded)} description="Your private, self-reported project records."/>
+ <Metric Icon={Briefcase} title="Tracked opportunities" value={v.tracked??"—"} description={v.applied==null?"Private records not loaded.":v.applied+" currently marked APPLIED by you."}/></section>
+ <section className={card}><div className="flex flex-wrap justify-between items-center gap-3"><h2 className="text-xl font-bold flex items-center gap-2"><TrendingUp className="text-[#7367F0]"/> Execution Progress</h2><Link className={outline} to="/roadmap">Open Career Roadmap →</Link></div><p className="text-sm mt-3 text-slate-600">This bar measures only the checked milestones in your current role roadmap. It changes with your role and saved milestones, and is not a career-readiness score.</p>{v.execution==null?<p className="mt-5 rounded-xl bg-violet-50 p-4 text-sm">{v.total===0?"No current roadmap milestones.":"Roadmap completion is not assessed yet. Review your role and declared skills, or retry unavailable data."}</p>:<><progress aria-label="Current roadmap milestones checked" className="w-full h-5 accent-[#7367F0] mt-5" max={v.total} value={v.checked}/><p className="mt-3 text-xl font-bold text-[#7367F0]">{v.execution}% · {v.checked} of {v.total} checked</p></>}{v.steps?.length>0&&<ol className="mt-4 grid sm:grid-cols-2 gap-2">{v.steps.map((m,i)=><li key={m.id||i} className="rounded-xl bg-slate-50 p-3 text-sm flex items-start gap-2">{m.completed?<CheckCircle2 size={18} className="shrink-0 text-emerald-600"/>:<Circle size={18} className="shrink-0 text-slate-400"/>}<span><b>{m.title||"Roadmap milestone"}</b><small className="block text-slate-500">{m.completed?"Checked by you":"Not checked"}</small></span></li>)}</ol>}</section>
+ <section className={card}><h2 className="text-xl font-bold flex items-center gap-2"><ClipboardList className="text-[#7367F0]"/> Career Milestones</h2><p className="text-sm mt-2 text-slate-600">Each milestone reflects a different record or review. There is no combined completion percentage, no unverified interview claim and no assumed hiring readiness.</p><div className="mt-4 space-y-3">{v.milestones.map(m=>{const Icon=icons[m.key];return <article key={m.key} className="rounded-xl border border-[#E8E6EF] p-4 flex flex-wrap justify-between items-center gap-3"><div className="flex gap-3 min-w-0 items-start"><span className="p-2 rounded-xl bg-violet-50 text-[#7367F0]"><Icon size={19}/></span><div><h3 className="font-semibold">{m.title}</h3><span className={"inline-block mt-1 px-2 py-1 rounded-lg text-xs font-semibold "+(m.done?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-600")}>{m.status}</span><p className="mt-2 text-sm text-slate-600 break-words">{m.detail}</p></div></div><Link to={m.path} className="text-[#7367F0] font-semibold text-sm flex gap-1 items-center">Open <ArrowRight size={15}/></Link></article>})}</div><div className="mt-5 flex flex-wrap gap-2"><Link className={outline} to="/interview-prep">Practice interview questions →</Link><Link className={outline} to="/copilot?tab=insights">Review detailed evidence →</Link></div><p className="text-xs mt-2 text-slate-500">Interview practice is available; completion is not tracked here.</p></section>
+ </div></main></>;
 }
-
-export default CareerProgressPage;

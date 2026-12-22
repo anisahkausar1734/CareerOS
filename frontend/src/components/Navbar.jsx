@@ -51,8 +51,8 @@ function Navbar() {
   Resume Analysis
 </Link>
 
-<Link to="/ai-mentor">
-  AI Mentor
+<Link to="/copilot?tab=guidance">
+  Career Copilot
 </Link>
 
 <Link to="/skill-gap">

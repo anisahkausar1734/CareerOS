@@ -3,6 +3,9 @@ package com.careeros.careeros_backend.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -32,8 +35,14 @@ public class SecurityConfig {
     @Bean public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
     @Bean public SecurityContextRepository securityContextRepository() { return new HttpSessionSecurityContextRepository(); }
     @Bean public CsrfTokenRepository csrfTokenRepository() { return new HttpSessionCsrfTokenRepository(); }
-    @Bean public CorsConfigurationSource corsConfigurationSource() {
-        // Retain the release gate until deployment/verification/privacy prerequisites are complete.
+    @Bean public HostedPilotPolicy hostedPilotPolicy(Environment env) { return HostedPilotPolicy.from(env); }
+    @Bean public CorsConfigurationSource corsConfigurationSource(HostedPilotPolicy hosted) {
+        // Hosted mode is separately gated, same-origin only and restricted to synthetic accounts.
+        if (hosted.enabled()) {
+            UrlBasedCorsConfigurationSource sameOrigin = new UrlBasedCorsConfigurationSource();
+            sameOrigin.registerCorsConfiguration("/api/**", new CorsConfiguration());
+            return sameOrigin;
+        }
         if (!isLoopback(bindAddress)) throw new IllegalStateException("CareerOS is local-only until production privacy and release review are completed");
         List<String> origins = Arrays.stream(allowedOrigins.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
         if (origins.isEmpty() || origins.stream().anyMatch(s -> { URI uri = URI.create(s); return !"http".equals(uri.getScheme()) || !isLoopback(uri.getHost()); }))
@@ -43,18 +52,28 @@ public class SecurityConfig {
         c.setAllowedHeaders(List.of("Content-Type","X-CSRF-TOKEN","Accept"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource(); source.registerCorsConfiguration("/api/**", c); return source;
     }
-    @Bean public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository repository, CsrfTokenRepository csrf) throws Exception {
-        http.cors(Customizer.withDefaults())
+    @Bean public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository repository, CsrfTokenRepository csrf, HostedPilotPolicy hosted) throws Exception {
+        if (hosted.enabled()) {
+            http.cors(c -> c.disable());
+            http.addFilterBefore(new HostedPilotRequestFilter(hosted), SecurityContextHolderFilter.class);
+            http.headers(h -> h
+                .addHeaderWriter(new StaticHeadersWriter("Strict-Transport-Security","max-age=86400"))
+                .addHeaderWriter(new StaticHeadersWriter("Referrer-Policy","no-referrer"))
+                .contentSecurityPolicy(c -> c.policyDirectives("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")));
+        } else http.cors(Customizer.withDefaults());
+        http
             .csrf(c -> c.csrfTokenRepository(csrf).csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .securityContext(c -> c.securityContextRepository(repository).requireExplicitSave(true))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/auth/test", "/api/auth/csrf").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login", "/api/auth/verification/request", "/api/auth/verification/confirm", "/api/auth/password/reset/request", "/api/auth/password/reset/confirm").permitAll()
                 .requestMatchers("/api/admin/**").denyAll() // no public or self-assigned administrator role
                 .requestMatchers("/api/**").hasRole("STUDENT")
-                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.ico").permitAll()
+                .requestMatchers(HttpMethod.GET, SpaRoutes.PUBLIC_PATHS).permitAll()
+                .requestMatchers(HttpMethod.GET, "/index.html", "/assets/**", "/favicon.ico","/favicon.svg","/icons.svg").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/healthz").permitAll()
                 .anyRequest().denyAll())
             .logout(l -> l.logoutUrl("/api/auth/logout").invalidateHttpSession(true).clearAuthentication(true).deleteCookies("JSESSIONID").logoutSuccessHandler((req,res,a) -> res.setStatus(HttpStatus.NO_CONTENT.value())))
             .requestCache(c -> c.disable());

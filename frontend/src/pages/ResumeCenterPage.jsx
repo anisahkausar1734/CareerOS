@@ -2,14 +2,12 @@ import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { FileSearch, Target, CheckCircle2, AlertCircle, Download, RefreshCw, Upload, BookOpen, ArrowRight, Trash2, GraduationCap, Lightbulb, ClipboardList, User, FileText } from "lucide-react";
-import Sidebar from "../components/Sidebar";
-import Topbar from "../components/Topbar";
 import { API_ORIGIN } from "../config/apiOrigin.js";
 import { getIdentity } from "../services/session.js";
 import {displayPercent,resumePresentation} from "../utils/resumePresentation.js";
 
 const endpoint=`${API_ORIGIN}/api/resume-analysis/me`;
-const card="bg-white rounded-2xl border border-[#ECECF6] p-5 shadow-sm";
+const card="career-panel bg-white rounded-2xl border border-[#ECECF6] p-5 shadow-sm";
 const btn="px-4 py-2 rounded-xl font-semibold border border-[#E2DFF5] flex items-center justify-center gap-2 disabled:opacity-50 text-sm";
 const fmt=n=>displayPercent(n)==null?"Not assessed":n+"%";
 function Ring({value,label,size=86}){
@@ -26,7 +24,7 @@ function Heading({icon:Icon,title,tone="text-[#7367F0] bg-[#F1EEFF]"}){
   return <h2 className="font-bold flex items-center gap-2 text-[16px]"><span className={"rounded-lg p-2 "+tone}><Icon size={17}/></span>{title}</h2>;
 }
 function Metric({title,value,caption}){
-  return <section className="bg-white rounded-2xl border border-[#ECECF6] p-4 text-center flex flex-col items-center gap-1"><p className="font-semibold text-xs">{title}</p><Ring value={value} label={title}/><p className="text-xs text-slate-500">{displayPercent(value)==null?"Not assessed":caption}</p>{displayPercent(value)==null&&<p className="text-[11px] text-slate-400">{caption}</p>}</section>;
+  return <section className="career-panel bg-white rounded-2xl border border-[#ECECF6] p-4 text-center flex flex-col items-center gap-1"><p className="font-semibold text-xs">{title}</p><Ring value={value} label={title}/><p className="text-xs text-slate-500">{displayPercent(value)==null?"Not assessed":caption}</p>{displayPercent(value)==null&&<p className="text-[11px] text-slate-400">{caption}</p>}</section>;
 }
 function Lines({items,empty,tone="neutral"}){
   const Icon=tone==="good"?CheckCircle2:tone==="gap"?AlertCircle:ArrowRight;
@@ -74,7 +72,7 @@ export default function ResumeCenterPage(){
   const [guideOpen,setGuideOpen]=useState(false);
   const guideRef=useRef(null);
   function openGuide(){setGuideOpen(true);setTimeout(()=>guideRef.current?.scrollIntoView({behavior:"smooth",block:"start"}),60);}
-  return <><Sidebar/><main className="md:ml-72 min-h-screen bg-[#FAF9FC] text-[#171B31]"><Topbar/><div className="p-4 md:p-7 max-w-[1400px] mx-auto space-y-4">
+  return <><main className="career-workspace md:ml-72 min-h-screen bg-[#FAF9FC] text-[#171B31]"><div className="career-content p-4 md:p-7 max-w-[1400px] mx-auto space-y-4">
     <header className="flex flex-wrap justify-between gap-4 items-center">
       <div><h1 className="text-3xl font-bold tracking-tight">Resume Analysis</h1><p className="text-sm mt-2 text-slate-600">Local, evidence-based review of what your resume communicates.</p></div>
       <div className="flex flex-wrap gap-2"><button disabled={busy||loading} onClick={()=>load(true)} className={btn+" bg-white text-[#7367F0]"}><RefreshCw size={16}/>Reanalyze Resume</button><button disabled={!ready||busy||loading} onClick={report} className={btn+" bg-[#7367F0] text-white"}><Download size={16}/>Download Report</button></div>
@@ -95,7 +93,7 @@ export default function ResumeCenterPage(){
         <label className="text-xs font-semibold">Choose PDF<input ref={fileInput} type="file" accept="application/pdf,.pdf" disabled={busy||loading} onChange={e=>setFile(e.target.files?.[0]||null)} className="block mt-1 text-sm max-w-xs"/></label>
         <button disabled={!file||busy||loading} onClick={upload} className={btn+" text-white bg-[#7367F0]"}><Upload size={16}/>{hasResume?"Replace PDF":"Upload PDF"}</button>
         {hasResume&&<><button disabled={busy||loading} onClick={original} className={btn}><Download size={16}/>Download PDF</button><button disabled={busy||loading} onClick={remove} className={btn+" text-red-700"}><Trash2 size={16}/>Delete PDF</button></>}
-      </div><p className="text-xs mt-3 text-slate-500">Scanned images are not analyzed. Your PDF stays in your signed-in account.</p>
+      </div><p className="text-xs mt-3 text-slate-500">Scanned images are not analyzed. Your PDF stays in your signed-in account.</p><button onClick={()=>navigate("/resume-refinement")} className={btn+" mt-3 bg-white text-[#7367F0]"}>Edit a local text draft →</button>
     </section>
     {loading&&<section className={card} role="status">Reviewing your current PDF and profile…</section>}
     {error&&<p role="alert" className="p-4 bg-red-50 text-red-800 rounded-xl">{error}</p>}
@@ -132,7 +130,7 @@ export default function ResumeCenterPage(){
         <section className={card}><Heading icon={Target} title="Next Milestone"/><p className="text-sm mt-3 leading-relaxed text-slate-600">{data.nextMilestone}</p></section>
         <section className={card}><Heading icon={ArrowRight} title="Career Direction"/><p className="text-sm mt-3 leading-relaxed text-slate-600">Target: {data.targetRole||"Not selected"}. Use your learning plan and demonstrable project evidence, not a predicted placement timeline.</p><button onClick={()=>navigate("/roadmap")} className="text-xs font-semibold text-[#7367F0] mt-3">Open Career Roadmap →</button></section>
       </div>
-      <section className="rounded-2xl border border-[#E8E4F7] bg-gradient-to-r from-[#F4F0FF] to-[#EFEBFF] p-5 flex flex-wrap justify-between items-center gap-4"><div className="flex gap-4 items-center"><div className="rounded-xl bg-white p-4 text-[#7367F0]"><BookOpen size={30}/></div><div><p className="text-xs uppercase font-bold text-[#7367F0]">Next step</p><h2 className="text-xl font-bold mt-1">Get Your Personalized Resume Guide</h2><p className="text-sm text-slate-600 mt-1">See how to improve the document using your actual review evidence.</p></div></div><div className="flex flex-wrap gap-2"><button onClick={()=>navigate("/ats")} className={btn+" text-[#7367F0] bg-white"}>ATS Preparation →</button><button onClick={openGuide} className={btn+" bg-[#7367F0] text-white"}>Continue to Resume Guide <ArrowRight size={16}/></button></div></section>
+      <section className="rounded-2xl border border-[#E8E4F7] bg-gradient-to-r from-[#F4F0FF] to-[#EFEBFF] p-5 flex flex-wrap justify-between items-center gap-4"><div className="flex gap-4 items-center"><div className="rounded-xl bg-white p-4 text-[#7367F0]"><BookOpen size={30}/></div><div><p className="text-xs uppercase font-bold text-[#7367F0]">Next step</p><h2 className="text-xl font-bold mt-1">Get Your Personalized Resume Guide</h2><p className="text-sm text-slate-600 mt-1">See how to improve the document using your actual review evidence.</p></div></div><div className="flex flex-wrap gap-2"><button onClick={()=>navigate("/ats")} className={btn+" text-[#7367F0] bg-white"}>ATS Preparation →</button><button onClick={()=>navigate("/resume-refinement")} className={btn+" bg-white text-[#7367F0]"}>Open Resume Refinement →</button><button onClick={openGuide} className={btn+" bg-[#7367F0] text-white"}>Continue to Resume Guide <ArrowRight size={16}/></button></div></section>
       {guideOpen&&<section ref={guideRef} className={card+" scroll-mt-5"}><Heading icon={ClipboardList} title="Your Resume Improvement Guide"/><p className="text-sm mt-3 text-slate-600">Apply only improvements that accurately describe your work. This is a local checklist-based guide, not automated rewriting or AI refinement.</p><div className="grid lg:grid-cols-2 gap-4 mt-4"><div><h3 className="font-semibold">Document checklist</h3><ul className="divide-y divide-[#ECECF6] mt-2">{view.checks.map(c=><li key={c.title} className="py-3 flex justify-between gap-3 text-sm"><div><strong>{c.title}</strong><p className="text-xs text-slate-600 mt-1">{c.guidance}</p></div><span className={c.found?"text-emerald-700 shrink-0 text-xs":"text-amber-700 shrink-0 text-xs"}>{c.found?"Detected":"Not detected"}</span></li>)}</ul></div><div><h3 className="font-semibold">Skill and project evidence</h3><Lines items={data.profileNotFound?.map(s=>"If you genuinely practiced "+s+", show it in a specific project or task.")} empty="No declared terms missing; verify every claimed skill."/><p className="text-sm mt-4 text-slate-600">Use the pattern: action + implementation detail + verifiable result. Example structure: “Implemented [feature] using [technology]; tested [specific scenario].” Add metrics only when you actually measured them.</p><div className="flex flex-wrap gap-2 mt-4"><button className={btn+" text-[#7367F0]"} onClick={()=>navigate("/skill-gap")}>Review Skill Gaps</button><button className={btn+" text-[#7367F0]"} onClick={()=>navigate("/projects")}>Document Projects</button></div></div></div><div className="mt-4 rounded-xl bg-violet-50 p-4 text-sm"><strong>Next:</strong> {data.nextMilestone} Edit your original document, then upload the revised PDF and reanalyze. No PDF edits are made automatically.</div></section>}
     </>}
   </div></main></>;

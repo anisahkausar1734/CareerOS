@@ -3,7 +3,7 @@ package com.careeros.careeros_backend.service;
 import com.careeros.careeros_backend.dto.*;
 import com.careeros.careeros_backend.model.CareerInsight;
 import com.careeros.careeros_backend.repository.CareerInsightRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

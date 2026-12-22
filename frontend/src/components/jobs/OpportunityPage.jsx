@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { API_ORIGIN } from "../../config/apiOrigin.js";
 import "../../services/session.js";
-import Sidebar from "../Sidebar";
 import JobCard from "./JobCard";
 import JobSkeleton from "./JobSkeleton";
 import { opportunityError, opportunityTime } from "./opportunityUtils.js";
@@ -47,11 +46,11 @@ export default function OpportunityPage({ internship = false }) {
     finally { setLoading(false); pending.current = false; }
   }
 
-  return <div className="flex bg-slate-100 min-h-screen">
-    <Sidebar />
-    <main className="ml-72 flex-1 p-6 md:p-8 min-w-0">
+  return <div className="career-page-layout flex bg-slate-100 min-h-screen">
+
+    <main className="career-workspace career-workspace-inset ml-72 flex-1 p-6 md:p-8 min-w-0">
       <div className="max-w-7xl mx-auto">
-        <section className="bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] text-white rounded-3xl p-8 mb-6">
+        <section className="career-hero bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] text-white rounded-3xl p-8 mb-6">
           <p className="uppercase tracking-wider text-white/80 text-sm font-medium mb-2">Opportunity Intelligence</p>
           <h1 className="text-4xl font-bold mb-3">{internship ? "🎓 Internship Opportunities" : "💼 Real Job Recommendations"}</h1>
           <p className="text-white/90 max-w-3xl">Explore recent {noun} in India by role, location and work preference. CareerOS arranges returned listings locally using explicit title keywords from your career goal and declared skills. Always review the original posting.</p>
@@ -62,7 +61,7 @@ export default function OpportunityPage({ internship = false }) {
 
         {contextError && <p role="alert" className="rounded-xl bg-red-50 text-red-800 p-4 mb-4">{contextError} Reload this page or sign in again.</p>}
         {!context && !contextError && <p className="bg-white rounded-xl p-4 mb-4" role="status">Checking search configuration…</p>}
-        {context && <section className="bg-white rounded-2xl shadow p-6 mb-6">
+        {context && <section className="career-panel bg-white rounded-2xl shadow p-6 mb-6">
           <h2 className="text-xl font-bold mb-4">Career Snapshot</h2>
           <div className="grid md:grid-cols-3 gap-4">
             <div className="bg-blue-50 p-4 rounded-xl"><p className="text-sm text-gray-600">{context.recognizedRole ? "Suggested role from your profile" : "Generic starting role"}</p><p className="font-bold mt-1">{context.suggestedRole}</p></div>
@@ -78,7 +77,7 @@ export default function OpportunityPage({ internship = false }) {
           <p className="mt-2">This app has no active search credential. Filters and role suggestions are available, but real listings require an administrator to confirm a free, hard-limit JSearch plan and configure its key on the backend. No sample vacancies or fabricated matches will be shown.</p>
         </section>}
 
-        {context && <form onSubmit={search} className="bg-white/90 backdrop-blur-md rounded-[32px] shadow-xl border border-slate-200 p-8 mb-6">
+        {context && <form onSubmit={search} className="career-panel bg-white/90 backdrop-blur-md rounded-[32px] shadow-xl border border-slate-200 p-8 mb-6">
           <h2 className="text-xl font-bold mb-4">Find Your Next Opportunity</h2>
           <div className="flex flex-wrap gap-2 mb-5">
             {Array.from(new Set([context.suggestedRole,"Software Engineer","AI/ML Engineer","Backend Engineer","Frontend Engineer","Data Scientist"])).filter(role => context.roles.includes(role)).map(role=><button type="button" key={role} onClick={()=>change("role",role)} className={`px-3 py-2 rounded-full text-sm font-medium ${filters.role===role?"bg-indigo-600 text-white":"bg-blue-100 text-blue-700"}`}>{role}</button>)}
@@ -100,8 +99,8 @@ export default function OpportunityPage({ internship = false }) {
         {loading && <div aria-label="Loading listings" className="grid md:grid-cols-2 gap-4"><JobSkeleton/><JobSkeleton/></div>}
         {error && <section role="alert" className="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-amber-900"><h2 className="font-bold">Search unavailable</h2><p>{error}</p><p className="mt-2 text-sm">No invented or stale results are displayed. Check filters or try again later.</p></section>}
         {result && !loading && <section aria-live="polite">
-          <div className="bg-white rounded-2xl p-5 mb-4 shadow-sm"><h2 className="text-xl font-bold">{result.jobs.length} returned {noun}</h2><p className="text-sm text-slate-600 mt-1">{result.source} · {result.cacheHit ? "Cached search" : "New provider response"} · Retrieved {opportunityTime(result.fetchedAt)} · Cache expires {opportunityTime(result.expiresAt)}</p><p className="text-sm text-slate-600 mt-2">{result.personalization}</p></div>
-          {result.jobs.length ? <div className="grid md:grid-cols-2 gap-5">{result.jobs.map(job=><JobCard key={job.id} job={job}/>)}</div> : <div className="bg-white rounded-2xl shadow p-10 text-center"><h3 className="text-xl font-bold">No listings returned</h3><p className="text-slate-600 mt-2">Try a wider location or work mode, or remove the employer filter. This does not mean no jobs exist in the market.</p></div>}
+          <div className="career-panel bg-white rounded-2xl p-5 mb-4 shadow-sm"><h2 className="text-xl font-bold">{result.jobs.length} returned {noun}</h2><p className="text-sm text-slate-600 mt-1">{result.source} · {result.cacheHit ? "Cached search" : "New provider response"} · Retrieved {opportunityTime(result.fetchedAt)} · Cache expires {opportunityTime(result.expiresAt)}</p><p className="text-sm text-slate-600 mt-2">{result.personalization}</p></div>
+          {result.jobs.length ? <div className="grid md:grid-cols-2 gap-5">{result.jobs.map(job=><JobCard key={job.id} job={job}/>)}</div> : <div className="career-panel bg-white rounded-2xl shadow p-10 text-center"><h3 className="text-xl font-bold">No listings returned</h3><p className="text-slate-600 mt-2">Try a wider location or work mode, or remove the employer filter. This does not mean no jobs exist in the market.</p></div>}
         </section>}
       </div>
     </main>

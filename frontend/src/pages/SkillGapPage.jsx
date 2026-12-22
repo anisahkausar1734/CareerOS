@@ -1,8 +1,6 @@
 import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import Sidebar from "../components/Sidebar";
-import Topbar from "../components/Topbar";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -72,7 +70,7 @@ const InsightCard = ({
 }) => (
 
     <div
-        className="
+        className="career-panel
             bg-white
             border
             border-[#ECEAF5]
@@ -425,7 +423,7 @@ const ResourceCard = ({
 }) => (
 
     <div
-        className="
+        className="career-panel
             bg-white
             border
             border-[#ECEAF5]
@@ -507,9 +505,9 @@ const ResourceCard = ({
 
   // Never render ordinary score cards for a missing profile, unsupported role, or failed request.
   if (loading || error || data?.analysisStatus !== "READY") {
-    return <div className="min-h-screen bg-[#F7F8FC]"><Sidebar/><main className="ml-[235px] p-8 max-w-[1350px]">
+    return <div className="min-h-screen bg-[#F7F8FC]"><main className="career-workspace career-workspace-inset ml-[235px] p-8 max-w-[1350px]">
       <h1 className="text-[34px] font-bold text-[#1E2340]">Skill Gap Analysis</h1>
-      <section className="mt-7 bg-white border border-[#ECEAF5] rounded-[26px] p-7" aria-live="polite">
+      <section className="career-panel mt-7 bg-white border border-[#ECEAF5] rounded-[26px] p-7" aria-live="polite">
         <h2 className="text-xl font-semibold text-[#1E2340]">{loading ? "Loading skill gap analysis…" : error ? "Analysis unavailable" : "Complete your career profile to continue"}</h2>
         {!loading && <><p className="mt-3 text-slate-600">{error || data?.scoreExplanation || "No report is available yet."}</p>
         {!error && data?.supportedRoles?.length > 0 && <><p className="mt-5 font-semibold text-[#1E2340]">Supported learning rubrics</p><div className="flex flex-wrap gap-2 mt-3">{data.supportedRoles.map(role=><span key={role} className="bg-violet-50 text-violet-700 rounded-full px-3 py-1 text-sm">{role}</span>)}</div></>}
@@ -520,23 +518,22 @@ const ResourceCard = ({
 
   return (
   <>
-   <div className="min-h-screen bg-[#F7F7FB] flex">
+   <div className="career-page-layout min-h-screen bg-[#F7F7FB] flex">
 
-    <Sidebar />
 
-    <main
-        className="
+
+    <main className="career-workspace
             ml-[235px]
             flex-1
             min-w-0
             min-h-screen
             bg-[#F7F8FC]
-            overflow-y-auto
+
         "
     >
 
         <div
-            className="
+            className="career-content
                 max-w-[1350px]
                 px-8
                 pt-7
@@ -652,7 +649,7 @@ footerColor="#6B5CF6"
 {/* ================= SKILL BREAKDOWN ================= */}
 
 <div
-    className="
+    className="career-panel
         mt-4
         bg-white
         border
@@ -815,7 +812,7 @@ footerColor="#6B5CF6"
 {/* ================= LEARNING ORDER ================= */}
 
 <div
-    className="
+    className="career-panel
         mt-6
         bg-white
         border
@@ -1012,7 +1009,7 @@ footerColor="#6B5CF6"
 {/* ================= AI CAREER GUIDANCE ================= */}
 
 <div
-    className="
+    className="career-panel
         mt-6
         bg-white
         border
@@ -1398,7 +1395,7 @@ function SkillSection({
     return (
 
         <div
-    className="
+    className="career-panel
         bg-white
         border
         border-[#ECEAF5]

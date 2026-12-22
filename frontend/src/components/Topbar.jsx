@@ -38,7 +38,7 @@ function Topbar() {
   const pages = [
 
     {
-      name: "Dashboard",
+      name: "Home",
       path: "/dashboard"
     },
 
@@ -50,11 +50,6 @@ function Topbar() {
     {
       name: "Resume Center",
       path: "/resume-center"
-    },
-
-    {
-      name: "Resume Refinement",
-      path: "/resume-refinement"
     },
 
     {
@@ -73,8 +68,8 @@ function Topbar() {
     },
 
     {
-      name: "Mock Interview",
-      path: "/interview"
+      name: "Interview Prep",
+      path: "/interview-prep"
     },
 
     {
@@ -83,8 +78,8 @@ function Topbar() {
     },
 
     {
-      name: "Career Intelligence",
-      path: "/career-intelligence"
+      name: "Career Copilot",
+      path: "/copilot?tab=insights"
     }
 
   ];
@@ -122,6 +117,7 @@ function Topbar() {
 
     <div
       className="
+        career-topbar
         bg-white
         h-10
         px-8
@@ -135,13 +131,14 @@ function Topbar() {
 
       {/* SEARCH */}
 
-      <div className="relative">
+      <div className="relative career-topbar-search">
 
         <div
           className="
             flex
             items-center
             gap-3
+            career-topbar-searchbox
             bg-gray-100
             px-3
             py-1
@@ -249,6 +246,7 @@ function Topbar() {
 
       <div
         className="
+          career-topbar-controls
           flex
           items-center
           gap-6
@@ -352,6 +350,7 @@ function Topbar() {
 
             <div
               className="
+                career-topbar-avatar
                 w-10
                 h-10
                 rounded-full
@@ -426,10 +425,11 @@ function Topbar() {
                   👤 My Profile
                 </button>
 
+                <button onClick={()=>navigate("/account-security")} className="w-full text-left p-3 rounded-xl hover:bg-gray-100">Account Security</button>
                 <button
                   onClick={() =>
                     navigate(
-                      "/career-intelligence"
+                      "/copilot?tab=insights"
                     )
                   }
                   className="
@@ -440,7 +440,7 @@ function Topbar() {
                     hover:bg-gray-100
                   "
                 >
-                  🧠 Career Intelligence
+                  🧠 Career Copilot
                 </button>
 
                 <button

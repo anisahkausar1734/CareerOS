@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { API_ORIGIN } from "../config/apiOrigin.js";
 import "../services/session.js";
-import Sidebar from "../components/Sidebar";
 import { externalUrl, focusedResource } from "../utils/learningLinks.js";
 
 const states={NEXT:"Next milestone",UPCOMING:"Upcoming",CHECKED:"Checked (self-reported)",DECLARED:"Review declared coverage",STARTER:"Starter resource"};
@@ -35,11 +34,11 @@ export default function LearningResourcesPage() {
   const focused=focusedResource(cards,requested);
   const displayed=focused?[focused]:filter==="ALL"?cards:cards.filter(c=>c.state===filter);
 
-  return <div className="flex bg-slate-100 min-h-screen">
-    <Sidebar/>
-    <main className="ml-72 flex-1 p-6 md:p-8 min-w-0">
+  return <div className="career-page-layout flex bg-slate-100 min-h-screen">
+
+    <main className="career-workspace career-workspace-inset ml-72 flex-1 p-6 md:p-8 min-w-0">
       <div className="max-w-7xl mx-auto">
-        <section className="bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] text-white rounded-3xl p-8 mb-6">
+        <section className="career-hero bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] text-white rounded-3xl p-8 mb-6">
           <p className="uppercase tracking-wide text-sm text-white/80 font-medium mb-2">CareerOS Learning Hub</p>
           <h1 className="text-4xl font-bold mb-3">Learning Resources</h1>
           <p className="text-white/90 max-w-3xl">Find documentation and practical study topics connected to your declared skills and career roadmap. Practice the fundamentals before specialization.</p>
@@ -47,10 +46,10 @@ export default function LearningResourcesPage() {
             {["Role-based learning","Current roadmap priorities","Public documentation","YouTube search links"].map(label=><span key={label} className="bg-white/20 rounded-xl px-4 py-2 text-sm">{label}</span>)}
           </div>
         </section>
-        {loading&&<p role="status" className="bg-white shadow rounded-2xl p-6">Loading your learning plan…</p>}
+        {loading&&<p role="status" className="career-panel bg-white shadow rounded-2xl p-6">Loading your learning plan…</p>}
         {error&&<section role="alert" className="bg-red-50 text-red-800 rounded-2xl p-5"><p>{error}</p><button onClick={load} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold">Retry</button></section>}
         {!loading&&data&&<>
-          <section className="bg-white p-6 rounded-2xl shadow mb-6">
+          <section className="career-panel bg-white p-6 rounded-2xl shadow mb-6">
             <div className="grid md:grid-cols-2 gap-4">
               <div><p className="text-sm text-slate-500">Target role</p><h2 className="text-xl font-bold">{data.targetRole||"Choose a supported target role"}</h2></div>
               <div className="bg-violet-50 rounded-xl p-4"><p className="text-sm text-violet-800">Current next action</p><p className="font-semibold">{data.nextAction||"Start with foundations and update your profile"}</p></div>
@@ -72,7 +71,7 @@ export default function LearningResourcesPage() {
           </div>
           {requested&&!focused&&<p className="text-sm text-gray-600 mb-3">That milestone is no longer in your current plan. Showing current resources.</p>}
           {focused&&<p className="text-sm text-indigo-700 mb-3">Resource links for your selected roadmap milestone.</p>}
-          {displayed.length===0&&<p className="bg-white rounded-2xl shadow p-6">No matching resource cards. Choose another filter.</p>}
+          {displayed.length===0&&<p className="career-panel bg-white rounded-2xl shadow p-6">No matching resource cards. Choose another filter.</p>}
           <div className="grid md:grid-cols-2 gap-5">
             {displayed.map(card=><article key={card.title} className={`bg-white shadow rounded-2xl p-6 border ${card.state==="NEXT"?"border-indigo-400":card.state==="CHECKED"?"border-green-200":"border-slate-200"}`}>
               <div className="flex flex-wrap gap-2 mb-3"><span className="rounded-full px-3 py-1 text-xs bg-green-100 text-green-800">{categories[card.category]||"Study"}</span><span className="rounded-full px-3 py-1 text-xs bg-indigo-100 text-indigo-800">{states[card.state]||"Study"}</span>{card.phase&&<span className="rounded-full px-3 py-1 text-xs bg-gray-100 text-gray-800">Step {card.phase}</span>}</div>

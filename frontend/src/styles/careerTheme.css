@@ -1,0 +1,227 @@
+/* CareerOS student workspace. Tokens match the DashboardVisual reference.
+   Opt-in presentation classes keep legacy feature data, states and routes untouched. */
+:root {
+  --career-canvas: #f7f8fc;
+  --career-surface: #fff;
+  --career-ink: #202338;
+  --career-secondary-ink: #42465f;
+  --career-muted: #626881;
+  --career-border: #eae8f2;
+  --career-brand: #7367f0;
+  --career-brand-hover: #5e50d8;
+  --career-brand-ink: #5e4bc3;
+  --career-lavender: #f2eeff;
+  --career-radius: 12px;
+  --career-gutter: 24px;
+  --career-shadow: 0 2px 5px #24273c07;
+  --career-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.career-page-layout { background: var(--career-canvas); }
+.career-workspace,
+.career-auth-page,
+.career-onboarding {
+  min-width: 0;
+  min-height: 100vh;
+  background: var(--career-canvas);
+  color: var(--career-ink);
+  font-family: var(--career-sans);
+  font-size: 14px;
+  line-height: 1.55;
+}
+/* All full workspace pages use the original 240px sidebar width.
+   Do not let the legacy 235px/288px utilities introduce artificial gutters. */
+.career-workspace { margin-left: 240px; }
+.career-workspace-inset,
+.career-content { width: auto; max-width: 1510px; margin-right: auto; padding: var(--career-gutter) var(--career-gutter) 42px; }
+.career-content { margin-left: auto; }
+.career-workspace > .career-content { min-width: 0; }
+.career-workspace h1,
+.career-onboarding h1,
+.career-auth-page h1 { font-size: clamp(24px,2.2vw,30px); font-weight: 650; letter-spacing: -.025em; line-height: 1.25; overflow-wrap: anywhere; }
+.career-workspace h2,
+.career-onboarding h2,
+.career-auth-page h2 { font-size: 18px; line-height: 1.4; font-weight: 650; letter-spacing: -.016em; overflow-wrap: anywhere; }
+.career-workspace h3,
+.career-onboarding h3,
+.career-auth-page h3 { font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+/* Use the soft lavender welcome banner throughout the application. */
+.career-hero {
+  color: var(--career-ink);
+  background: linear-gradient(110deg,#fbfaff 8%,#f2efff 48%,#e9e4fb 100%);
+  border: 1px solid #eeeaf9;
+  border-radius: 16px;
+  padding: clamp(18px,2.3vw,28px);
+  box-shadow: none;
+}
+.career-hero h1 { color: var(--career-ink); }
+.career-hero > :is(p, div) { color: var(--career-muted); }
+.career-hero > p:is([class~="uppercase"],[class*="tracking-widest"]) {
+  color: var(--career-brand-ink);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .07em;
+  opacity: 1;
+}
+.career-hero :is(p,span,div)[class*="text-white/"] { color: var(--career-muted); }
+.career-hero :is(span,button,a)[class*="bg-white/"] {
+  color: var(--career-brand-ink);
+  background: #fff;
+  border: 1px solid #e7e2f8;
+  border-radius: 7px;
+}
+.career-hero :is(span,button,a)[class*="bg-white/"]:is(button,a):hover { background: var(--career-lavender); border-color: #cfc6ff; }
+.career-panel,
+.career-auth-card {
+  border: 1px solid var(--career-border);
+  border-radius: var(--career-radius);
+  background: var(--career-surface);
+  box-shadow: var(--career-shadow);
+  min-width: 0;
+}
+.career-panel { padding: clamp(14px,1.7vw,20px); }
+/* Contrast and spacing on explicitly branded buttons; preserve semantic status colors
+   and compact chips, radio/checkbox sizes, text links and bespoke chart styles. */
+:is(.career-workspace,.career-onboarding,.career-auth-page) :is(button,a)[class~="bg-[#7367F0]"],
+:is(.career-workspace,.career-onboarding,.career-auth-page) :is(button,a)[class~="bg-[#6B5CF6]"],
+:is(.career-workspace,.career-onboarding,.career-auth-page) :is(button,a)[class~="bg-indigo-600"] {
+  background: var(--career-brand-hover);
+  color: white;
+  border-radius: 8px;
+}
+:is(.career-workspace,.career-onboarding,.career-auth-page) :is(button,a)[class~="bg-[#7367F0]"]:hover:not(:disabled),
+:is(.career-workspace,.career-onboarding,.career-auth-page) :is(button,a)[class~="bg-[#6B5CF6]"]:hover:not(:disabled),
+:is(.career-workspace,.career-onboarding,.career-auth-page) :is(button,a)[class~="bg-indigo-600"]:hover:not(:disabled) {
+  background: #5145cd;
+}
+:is(.career-workspace,.career-onboarding,.career-auth-page) :is(button,a)[class*="from-indigo-600"][class*="to-purple-600"] {
+  background: var(--career-brand-hover);
+  color: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 5px #5f4ac01a;
+  font-size: 14px;
+}
+:is(.career-workspace,.career-onboarding,.career-auth-page) :is(button,a)[class~="text-[#7367F0]"],
+:is(.career-workspace,.career-onboarding,.career-auth-page) :is(button,a)[class~="text-[#6B5CF6]"] { color: var(--career-brand-ink); }
+:is(.career-workspace,.career-onboarding,.career-auth-page) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea)[class*="border"] {
+  border-color: #ddd9e9;
+  border-radius: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+:is(.career-workspace,.career-onboarding,.career-auth-page,.career-sidebar) :is(a,button,input,select,textarea,summary):focus-visible {
+  outline: 2px solid var(--career-brand-hover);
+  outline-offset: 3px;
+}
+:is(.career-workspace,.career-onboarding,.career-auth-page) input[type="checkbox"],
+:is(.career-workspace,.career-onboarding,.career-auth-page) input[type="radio"] { accent-color: var(--career-brand-hover); }
+:is(.career-workspace,.career-onboarding,.career-auth-page) :is(button,input,select,textarea):disabled { cursor: not-allowed; }
+.career-sidebar {
+  width: 240px;
+  border-color: #eeebf5;
+  font-family: var(--career-sans);
+  font-size: 13px;
+  z-index: 25;
+}
+.career-sidebar .career-nav-link { font-size: 13px; font-weight: 500; line-height: 1.45; border-radius: 8px; padding: 8px 10px; }
+.career-sidebar .career-nav-link[class*="bg-[#F4F2FF]"] { background: #f1edff; color: #5d4cc3; }
+.career-sidebar .career-nav-section { color: #777b92; font-size: 10px; }
+.career-sidebar .career-sidebar-brand { border-color: #eeebf5; }
+.career-topbar {
+  height: auto;
+  min-height: 58px;
+  padding: 10px var(--career-gutter);
+  box-shadow: none;
+  border-color: #eeeaf6;
+  position: relative;
+  z-index: 20;
+  gap: 12px;
+  color: var(--career-secondary-ink);
+  background: #fff;
+}
+.career-topbar-search { flex: 1; max-width: 450px; min-width: 0; }
+.career-topbar-searchbox {
+  width: 100%; min-width: 0; gap: 8px; padding: 8px 11px;
+  color: var(--career-muted); background: #faf9fe; border: 1px solid #eeebf5; border-radius: 7px;
+}
+.career-topbar-searchbox svg { flex: 0 0 auto; width: 16px; }
+.career-topbar-searchbox input { color: var(--career-ink); font-size: 12px; min-width: 0; }
+.career-topbar-controls { min-width: 0; gap: 12px; }
+.career-topbar-avatar { width: 30px; height: 30px; background: var(--career-brand); flex-shrink: 0; }
+.career-topbar-controls p { font-size: 12px; overflow-wrap: anywhere; }
+/* Sign-in keeps the exact form and links. Replace the dark photo treatment
+   with the light lavender palette used at onboarding and throughout CareerOS. */
+.career-auth-page {
+  padding: 20px;
+  background: radial-gradient(ellipse at 85% 10%, #e6e0ff 0%, transparent 43%), linear-gradient(125deg,#fcfbff,#f0edf9);
+}
+.career-auth-login { background-image: radial-gradient(ellipse at 85% 10%, #e2dcff 0%, transparent 45%), linear-gradient(120deg,#fdfcff,#efeafc) !important; }
+.career-auth-login .career-auth-shade { display: none; }
+.career-auth-card { padding: clamp(22px,3vw,32px); }
+.career-auth-login .career-auth-card { color: var(--career-ink); backdrop-filter: none; }
+.career-auth-login .career-auth-card h1 { color: var(--career-brand-ink); font-size: 30px; margin-bottom: 8px; }
+.career-auth-login .career-auth-card :is(label,p,a)[class*="text-white"] { color: var(--career-secondary-ink); }
+.career-auth-login .career-auth-card a { color: var(--career-brand-ink); text-underline-offset: 3px; }
+.career-auth-login .career-auth-card input {
+  color: var(--career-ink); background: #fff; border: 1px solid #ddd9e9; border-radius: 8px; padding: 12px; font-size: 14px;
+}
+.career-auth-login .career-auth-card input::placeholder { color: #73788c; }
+.career-auth-login .career-auth-card button[type="submit"] { color: #fff; background: var(--career-brand-hover); border-radius: 8px; padding: 11px 14px; transform: none; }
+.career-auth-login .career-auth-card button[type="submit"]:hover { background: #5145cd; }
+@media(max-width:1023px) {
+  .career-page-layout { flex-direction: column; }
+  .career-workspace { margin-left: 0; width: 100%; }
+  .career-sidebar {
+    position: static;
+    width: 100%;
+    height: auto;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 12px;
+    border-width: 0 0 1px;
+  }
+  .career-sidebar > .career-sidebar-brand { margin: 0; padding: 0 9px 0 0; border: 0; flex: none; }
+  .career-sidebar > .career-nav-section, .career-sidebar > hr { display: none; }
+  .career-sidebar > :is(div,a,button) { flex: none; }
+  .career-sidebar > .space-y-2 { display: flex; gap: 5px; align-items: center; margin: 0; }
+  .career-sidebar > .space-y-2 > * { margin: 0; }
+  .career-sidebar .career-nav-link { padding: 8px 9px; font-size: 12px; }
+  .career-sidebar > div:has(button):not(.career-sidebar-brand):not(.space-y-2) { display: flex; gap: 8px; align-items: center; }
+  .career-sidebar > div:has(button) p { display: none; }
+  .career-sidebar > div:has(button) button { white-space: nowrap; min-width: 82px; }
+  .career-content,.career-workspace-inset { padding: 19px 19px 30px; }
+}
+@media(max-width:640px) {
+  .career-content,.career-workspace-inset { padding: 12px 12px 26px; }
+  .career-topbar { flex-wrap: wrap; padding: 9px 12px; }
+  .career-topbar-search { order: 2; flex-basis: 100%; max-width: none; }
+  .career-topbar-controls { margin-left: auto; }
+  .career-topbar-controls > div { min-width: 0; }
+  .career-topbar-controls [class~="w-80"] { width: min(18rem,85vw); }
+  .career-panel { padding: 14px; }
+  .career-hero { padding: 18px; }
+  .career-auth-page { padding: 12px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .career-workspace :is(a,button), .career-auth-page :is(a,button), .career-sidebar :is(a,button) { transition: none; }
+}
+/* Profile summary has a fixed desktop layout in the original UI. Keep the
+   avatar treatment and let the cards grow on narrow viewports/long values. */
+.career-profile-summary { background: linear-gradient(125deg,#fff 55%,#f6f2ff); }
+.career-profile-card { height: auto; min-height: 260px; overflow-wrap: anywhere; }
+.career-profile-identity { min-width: 0; overflow-wrap: anywhere; }
+.career-profile-meta { min-width: 0; overflow-wrap: anywhere; }
+@media(max-width:1023px) {
+  .career-profile-summary .career-profile-identity,
+  .career-profile-summary .career-profile-meta { padding: 12px 4px; }
+  .career-sidebar .career-sidebar-support { margin: 0; padding: 0; background: none; }
+  .career-sidebar .career-sidebar-support > div { display: none; }
+}
+@media(max-width:640px) {
+  .career-profile-identity { gap: 12px; }
+  .career-profile-avatar { width: 56px; height: 56px; font-size: 24px; }
+  .career-profile-card { min-height: 0; }
+}

@@ -1,0 +1,35 @@
+package com.careeros.careeros_backend.config;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import java.util.Set;
+
+/** Second independent closed-pilot gate, using resolved handler identity rather than raw URL. */
+@Configuration
+@ConditionalOnProperty(name="careeros.hosted-pilot.enabled",havingValue="true")
+public class HostedPilotMethodGate implements WebMvcConfigurer {
+    private static final Set<String> AUTH_CLOSED=Set.of("signup","requestVerification","confirmVerification","requestReset","confirmReset");
+    private static final Set<String> OUTBOUND_CLOSED=Set.of("JobRecommendationController","InternshipController","PublicRepositoryEvidenceController");
+    @Override public void addInterceptors(InterceptorRegistry registry){
+        registry.addInterceptor(new HandlerInterceptor(){
+            @Override public boolean preHandle(HttpServletRequest req,HttpServletResponse res,Object handler){
+                if(handler instanceof HandlerMethod m){
+                    String controller=m.getBeanType().getSimpleName(),method=m.getMethod().getName();
+                    if("AuthController".equals(controller)&&AUTH_CLOSED.contains(method)||
+                        OUTBOUND_CLOSED.contains(controller)||"PrivacyController".equals(controller)||
+                        "ResumeController".equals(controller)&&"uploadResume".equals(method))
+                        throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Closed synthetic hosted pilot: feature unavailable");
+                }
+                return true;
+            }
+        }).addPathPatterns("/api/**").order(-100);
+    }
+}

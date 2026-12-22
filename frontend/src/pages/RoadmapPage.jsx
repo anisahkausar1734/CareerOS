@@ -2,13 +2,11 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { Map, Target, CheckCircle2, BookOpen, FolderGit2, ArrowRight, RefreshCw } from "lucide-react";
-import Sidebar from "../components/Sidebar";
-import Topbar from "../components/Topbar";
 import { API_ORIGIN } from "../config/apiOrigin.js";
 
 const endpoint = `${API_ORIGIN}/api/roadmap/me`;
 const categories = {foundation:"Foundations", specialization:"Specialization", project:"Portfolio project", review:"Review and demonstrate"};
-const card = "rounded-3xl bg-white border border-[#ECEAF5] p-6 shadow-sm";
+const card = "career-panel rounded-3xl bg-white border border-[#ECEAF5] p-6 shadow-sm";
 
 export default function RoadmapPage(){
   const navigate=useNavigate();
@@ -37,11 +35,11 @@ export default function RoadmapPage(){
   }
   const ready=plan?.status==="READY";
   return <>
-    <Sidebar/>
-    <main className="md:ml-72 min-h-screen bg-[#F5F3F8] text-[#222037]">
-      <Topbar/>
-      <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
-        <section className="rounded-3xl p-8 bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] text-white">
+
+    <main className="career-workspace md:ml-72 min-h-screen bg-[#F5F3F8] text-[#222037]">
+
+      <div className="career-content p-4 md:p-8 max-w-7xl mx-auto space-y-6">
+        <section className="career-hero rounded-3xl p-8 bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] text-white">
           <p className="uppercase tracking-widest text-xs opacity-90">Career planning • Local role rubric</p>
           <h1 className="text-3xl md:text-4xl font-bold mt-3 flex items-center gap-3"><Map/> Career Roadmap</h1>
           <p className="mt-3 opacity-95">Turn your skill gaps into an ordered, practical learning plan.</p>

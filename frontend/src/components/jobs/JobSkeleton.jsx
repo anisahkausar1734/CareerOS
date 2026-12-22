@@ -3,7 +3,7 @@ function JobSkeleton() {
   return (
 
     <div
-      className="
+      className="career-panel
         bg-white
         rounded-xl
         shadow

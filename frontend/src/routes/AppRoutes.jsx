@@ -1,6 +1,9 @@
 import ProjectsPage from "../pages/ProjectsPage";
+import { AccountVerificationPage, PasswordResetPage, AccountSecurityPage } from "../pages/AccountSecurityPages";
 import IntegrationPending from "../components/IntegrationPending";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { IS_HOSTED_BUILD } from "../config/apiOrigin.js";
+import ClosedHostedAccountPage from "../components/ClosedHostedAccountPage";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import ProtectedRoute from "../components/ProtectedRoute";
 
@@ -11,7 +14,6 @@ import InternshipAnalyzerPage from "../pages/InternshipAnalyzerPage";
 import ProjectIntelligencePage from "../pages/ProjectIntelligence/ProjectIntelligencePage";
 import ResumeAnalyzer from "../pages/ResumeAnalyzer";
 import ResumeAnalysisPage from "../pages/ResumeAnalysisPage";
-import AICareerMentor from "../pages/AICareerMentor";
 import RoadmapPage from "../pages/RoadmapPage";
 import SkillGapPage from "../pages/SkillGapPage";
 import CompanyReadinessPage from "../pages/CompanyReadinessPage";
@@ -28,7 +30,6 @@ import StudentProfilePage from "../pages/StudentProfilePage";
 import ResumeCenterPage from "../pages/ResumeCenterPage";
 import ResumeRefinementPage from "../pages/ResumeRefinementPage";
 import InternshipPage from "../pages/InternshipRecommendationsPage";
-import CareerIntelligencePage from "../pages/CareerIntelligencePage";
 import ProfileEditPage from "../pages/ProfileEditPage";
 import DashboardPage from "../pages/DashboardPage";
 import ProfileSetupPage from "../pages/ProfileSetupPage";
@@ -47,9 +48,12 @@ function AppRoutes() {
           element={<LoginPage />}
         />
 
+        <Route path="/verify-email" element={IS_HOSTED_BUILD ? <ClosedHostedAccountPage/> : <AccountVerificationPage/>}/>
+        <Route path="/reset-password" element={IS_HOSTED_BUILD ? <ClosedHostedAccountPage/> : <PasswordResetPage/>}/>
+        <Route path="/account-security" element={<ProtectedRoute><AccountSecurityPage/></ProtectedRoute>}/>
         <Route
           path="/register"
-          element={<RegisterPage />}
+          element={IS_HOSTED_BUILD ? <ClosedHostedAccountPage/> : <RegisterPage />}
         />
 
          <Route
@@ -85,7 +89,7 @@ function AppRoutes() {
 <Route
   path="/profile-setup"
   element={
-    <ProtectedRoute>
+    <ProtectedRoute standalone>
       <ProfileSetupPage />
     </ProtectedRoute>
   }
@@ -103,7 +107,7 @@ function AppRoutes() {
 
 <Route
   path="/resume-refinement"
-  element={<ProtectedRoute><IntegrationPending /></ProtectedRoute>}
+  element={<ProtectedRoute><ResumeRefinementPage /></ProtectedRoute>}
 />
 
 <Route
@@ -158,7 +162,7 @@ function AppRoutes() {
   path="/progress"
   element={
     <ProtectedRoute>
-      <IntegrationPending />
+      <CareerProgressPage />
     </ProtectedRoute>
   }
 />
@@ -213,7 +217,7 @@ function AppRoutes() {
 <Route
     path="/profile/edit"
     element={
-        <ProfileEditPage />
+        <ProtectedRoute><ProfileEditPage /></ProtectedRoute>
     }
 />
 
@@ -223,7 +227,7 @@ function AppRoutes() {
   path="/career-intelligence"
   element={
     <ProtectedRoute>
-      <CareerIntelligencePage />
+      <Navigate to="/copilot?tab=insights" replace />
     </ProtectedRoute>
   }
 />
@@ -251,10 +255,11 @@ function AppRoutes() {
           path="/ai-mentor"
           element={
             <ProtectedRoute>
-              <AICareerMentor />
+              <Navigate to="/copilot?tab=guidance" replace />
             </ProtectedRoute>
           }
         />
+  <Route path="/mentor" element={<ProtectedRoute><Navigate to="/copilot?tab=guidance" replace /></ProtectedRoute>}/>
   <Route
   path="/company-readiness"
   element={

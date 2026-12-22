@@ -2,7 +2,6 @@ import { getIdentity } from "../services/session.js";
 import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import Navbar from "../components/Navbar";
 
 function CompanyReadinessPage() {
 
@@ -43,7 +42,7 @@ function CompanyReadinessPage() {
 
   return (
     <>
-      <Navbar />
+
 
       <div className="p-8 bg-gray-100 min-h-screen">
 

@@ -1,8 +1,8 @@
 package com.careeros.careeros_backend.service.github.cache;
 
 import com.careeros.careeros_backend.dto.github.RepositoryEvidenceResponse;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -25,7 +25,7 @@ public class RepositoryEvidenceSerializerImpl
             );
 
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
 
             throw new RuntimeException(
                     "Failed to serialize repository evidence.",

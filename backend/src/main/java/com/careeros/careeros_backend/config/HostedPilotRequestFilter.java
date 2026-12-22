@@ -1,0 +1,35 @@
+package com.careeros.careeros_backend.config;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.filter.OncePerRequestFilter;
+import java.io.IOException;
+import java.util.Set;
+
+/** Do not derive trust from Forwarded or X-Forwarded-* headers. Render edge terminates HTTPS. */
+final class HostedPilotRequestFilter extends OncePerRequestFilter {
+    private static final Set<String> CLOSED_AUTH=Set.of("/api/auth/signup","/api/auth/verification/request","/api/auth/verification/confirm","/api/auth/password/reset/request","/api/auth/password/reset/confirm");
+    private final HostedPilotPolicy policy;
+    HostedPilotRequestFilter(HostedPilotPolicy policy){this.policy=policy;}
+    @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain next)throws ServletException,IOException {
+        String path=request.getRequestURI(),method=request.getMethod();
+        if ("/healthz".equals(path)&&("GET".equals(method)||"HEAD".equals(method))) { next.doFilter(request,response);return; }
+        // No public deployment fallback based on forwarded host/proto. Platform edge must enforce HTTPS.
+        if(!policy.host().equalsIgnoreCase(request.getHeader("Host"))) {response.setStatus(421);return;}
+        String origin=request.getHeader("Origin");
+        if(origin!=null&&!policy.origin().equals(origin)){response.setStatus(403);return;}
+        if("cross-site".equalsIgnoreCase(request.getHeader("Sec-Fetch-Site"))&&path.startsWith("/api/")){response.setStatus(403);return;}
+        // Origin validation applies to every unsafe method, even an encoded route alias.
+        if(!Set.of("GET","HEAD","OPTIONS").contains(method)&&!policy.origin().equals(origin)){response.setStatus(403);return;}
+        if(path.startsWith("/api/")) {
+            response.setHeader("Cache-Control","no-store");
+            if(CLOSED_AUTH.contains(path)||path.startsWith("/api/jobs/")||path.startsWith("/api/internships/")||
+                path.startsWith("/api/project-evidence/")||path.startsWith("/api/privacy/")||"/api/resumes/upload".equals(path)) {
+                response.setStatus(403);return;
+            }
+        }
+        next.doFilter(request,response);
+    }
+}

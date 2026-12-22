@@ -1,14 +1,12 @@
 import {useEffect,useRef,useState} from "react";
 import axios from "axios";
 import {useNavigate} from "react-router-dom";
-import Sidebar from "../components/Sidebar";
-import Topbar from "../components/Topbar";
 import {API_ORIGIN} from "../config/apiOrigin.js";
 import {compareRequirements,evidencePercent,internshipAnalysisEndpoint,REQUIREMENTS_LIMIT} from "../utils/internshipAnalysis.js";
-const card="bg-white rounded-3xl border border-[#E8E6EF] p-6 md:p-8";
+const card="career-panel bg-white rounded-3xl border border-[#E8E6EF] p-6 md:p-8";
 const btn="px-5 py-3 rounded-xl bg-[#7367F0] text-white font-semibold disabled:opacity-50";
 const outline="px-4 py-2 rounded-xl border border-[#E8E6EF] text-[#7367F0] font-semibold text-sm";
-function MetricCard({title,value,caption}){return <section className="bg-white rounded-3xl border border-[#E8E6EF] p-5"><p className="text-sm text-slate-500">{title}</p><h3 className="text-2xl font-bold mt-3 text-[#7367F0]">{value}</h3><p className="mt-3 text-xs leading-relaxed text-slate-600">{caption}</p></section>;}
+function MetricCard({title,value,caption}){return <section className="career-panel bg-white rounded-3xl border border-[#E8E6EF] p-5"><p className="text-sm text-slate-500">{title}</p><h3 className="text-2xl font-bold mt-3 text-[#7367F0]">{value}</h3><p className="mt-3 text-xs leading-relaxed text-slate-600">{caption}</p></section>;}
 function SectionCard({title,items,empty,description,tone="bg-[#F5F3F8] text-slate-800"}){return <section className={card}><h2 className="text-xl font-bold">{title}</h2>{description&&<p className="mt-2 text-sm text-slate-600">{description}</p>}{items?.length?<div className="flex flex-wrap gap-2 mt-4">{items.map((item,i)=><span key={i} className={"px-4 py-2 rounded-xl text-sm break-words "+tone}>{item}</span>)}</div>:<p className="mt-3 text-sm text-slate-500">{empty}</p>}</section>;}
 export default function InternshipAnalyzerPage(){
  const navigate=useNavigate();
@@ -32,8 +30,8 @@ export default function InternshipAnalyzerPage(){
    finally{if(!controller.signal.aborted&&pending.current===controller)setLoading(false);}
  }
  const d=result?.data,ready=d?.status==="READY",resumeReady=d?.resumeReview.status==="READY";
- return <><Sidebar/><main className="md:ml-72 min-h-screen bg-[#F5F3F8]"><Topbar/><div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
- <section className="bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] rounded-3xl p-8 text-white"><p className="uppercase tracking-wider text-sm text-white/80 font-semibold">Internship Intelligence</p><h1 className="text-3xl md:text-4xl font-bold mt-3">🎯 Internship Analyzer</h1><p className="mt-3 opacity-90 max-w-3xl">Compare your declared skills and private resume terms against a selected reviewed internship role. Identify practice priorities and prepare truthful evidence. No hiring probability or company-specific eligibility is predicted.</p><div className="flex flex-wrap gap-3 mt-5">{["🎯 Declared skill coverage","📄 Resume term evidence","🚀 Local preparation steps"].map(x=><span key={x} className="bg-white/20 px-4 py-2 rounded-xl text-sm">{x}</span>)}</div></section>
+ return <><main className="career-workspace md:ml-72 min-h-screen bg-[#F5F3F8]"><div className="career-content p-4 md:p-8 max-w-7xl mx-auto space-y-6">
+ <section className="career-hero bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] rounded-3xl p-8 text-white"><p className="uppercase tracking-wider text-sm text-white/80 font-semibold">Internship Intelligence</p><h1 className="text-3xl md:text-4xl font-bold mt-3">🎯 Internship Analyzer</h1><p className="mt-3 opacity-90 max-w-3xl">Compare your declared skills and private resume terms against a selected reviewed internship role. Identify practice priorities and prepare truthful evidence. No hiring probability or company-specific eligibility is predicted.</p><div className="flex flex-wrap gap-3 mt-5">{["🎯 Declared skill coverage","📄 Resume term evidence","🚀 Local preparation steps"].map(x=><span key={x} className="bg-white/20 px-4 py-2 rounded-xl text-sm">{x}</span>)}</div></section>
  <section className={card}><h2 className="text-xl font-semibold">Current Resume</h2><p className="mt-3 text-slate-700">{reviewLoading?"Checking your private resume…":reviewError?"Resume status unavailable.":review?.status==="READY"?"Usable text extracted from your private PDF.":review?.message||"No private resume evidence loaded."}</p><p className="mt-2 text-sm text-slate-500">{review?.uploadedAt?"PDF uploaded "+new Date(review.uploadedAt).toLocaleString():"Uses the resume uploaded in Resume Center. No filename or resume content is exposed."}</p><button className={outline+" mt-3"} onClick={()=>navigate("/resume-center")}>Open Resume Center →</button></section>
  <form onSubmit={analyzeInternship} className={card+" space-y-5"}><h2 className="text-2xl font-semibold">Internship Analysis</h2>
  <label className="block text-sm font-medium">Target Internship Role *<input required maxLength={100} disabled={loading} value={targetRole} onChange={e=>{editedRole.current=true;change(setTargetRole,e.target.value);}} placeholder="AI Engineer Intern" className="mt-2 w-full border rounded-xl p-4"/></label>

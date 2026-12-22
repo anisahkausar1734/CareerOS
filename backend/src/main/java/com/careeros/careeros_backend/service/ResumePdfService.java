@@ -1,53 +1,15 @@
 package com.careeros.careeros_backend.service;
 
 import com.careeros.careeros_backend.dto.ResumePdfRequestDTO;
-
-import com.itextpdf.text.Document;
-import com.itextpdf.text.Paragraph;
-import com.itextpdf.text.pdf.PdfWriter;
-
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.io.ByteArrayOutputStream;
-
+/** The legacy refinement export was never released. Retire its iText dependency. */
 @Service
 public class ResumePdfService {
-
-    public byte[] generatePdf(
-            ResumePdfRequestDTO request
-    ) {
-
-        try {
-
-            Document document =
-                    new Document();
-
-            ByteArrayOutputStream outputStream =
-                    new ByteArrayOutputStream();
-
-            PdfWriter.getInstance(
-                    document,
-                    outputStream
-            );
-
-            document.open();
-
-            document.add(
-                    new Paragraph(
-                            request.getRefinedResume()
-                    )
-            );
-
-            document.close();
-
-            return outputStream
-                    .toByteArray();
-
-        } catch (Exception e) {
-
-            throw new RuntimeException(
-                    "PDF generation failed"
-            );
-        }
+    public byte[] generatePdf(ResumePdfRequestDTO request) {
+        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "Legacy résumé export is disabled; use the private Resume Center download.");
     }
 }

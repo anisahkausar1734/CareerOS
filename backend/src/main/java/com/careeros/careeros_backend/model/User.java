@@ -57,6 +57,8 @@ public class User {
     // Account Status
     private Boolean isActive;
     private Boolean isEmailVerified;
+    private Long authVersion;
+    private Boolean deletionPending;
 
     // Timestamps
     private LocalDateTime createdAt;

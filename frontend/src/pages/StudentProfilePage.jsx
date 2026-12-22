@@ -2,7 +2,6 @@ import { getIdentity } from "../services/session.js";
 import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import Sidebar from "../components/Sidebar";
 import ResumeCard from "../components/resume/ResumeCard";
 import { useNavigate } from "react-router-dom";
 import {
@@ -79,16 +78,11 @@ function ProfilePage() {
 
 
     const profileCompletion = [
-
-    true,                               // Personal Information
-
-    !!profile?.dreamRole,               // Career Goal
-
-    (profile?.skills?.length || 0) > 0, // Skills
-
-    !!profile?.hasResume                // Resume Uploaded
-
-];
+        profile.currentYear && profile.currentYear !== "Unknown",
+        !!profile.dreamRole || profile.exploring === true,
+        (profile.skills?.length || 0) > 0,
+        profile.weeklyHours != null
+    ];
 
 const completionPercentage = Math.round(
 
@@ -98,20 +92,19 @@ const completionPercentage = Math.round(
 
     return (
 
-        <div className="min-h-screen bg-[#F7F7FB] flex">
+        <div className="career-page-layout min-h-screen bg-[#F7F7FB] flex">
 
-            <Sidebar />
-<main
-className="
+
+<main className="career-workspace
 ml-[235px]
 min-h-screen
 bg-[#F7F8FC]
-overflow-y-auto
+
 "
 >
 
 <div
-className="
+className="career-content
 max-w-[1350px]
 px-8
 pt-7
@@ -188,7 +181,7 @@ pb-10
                    {/* ================= HERO CARD ================= */}
 
 <div
-    className="
+    className="career-profile-summary career-panel
         relative
         overflow-hidden
         rounded-[26px]
@@ -233,7 +226,7 @@ divide-[#ECEAF5]
        {/* ================= LEFT ================= */}
 
 <div
-className="
+className="career-profile-identity
 flex
 items-center
 gap-6
@@ -245,7 +238,7 @@ py-2
     {/* Avatar */}
 
     <div
-        className="
+        className="career-profile-avatar
             w-[90px]
             h-[90px]
             rounded-full
@@ -291,7 +284,7 @@ py-2
                 text-[#5B46E5]
             "
         >
-            {profile?.dreamRole || "Dream Role"}
+            {profile?.dreamRole || "Still exploring"}
         </p>
 
         {/* Email */}
@@ -356,7 +349,7 @@ py-2
 </div>
         {/* CENTER */}
 
-        <div className="px-10">
+        <div className="career-profile-meta px-10">
 
     <div className="flex items-center gap-2">
 
@@ -383,7 +376,7 @@ py-2
                         text-slate-500
                     "
         >
-            Career Readiness
+            Weekly study time
         </p>
 
 
@@ -399,33 +392,8 @@ py-2
             text-[#6B5CF6]
         "
     >
-        {profile?.careerReadiness || 0}%
+        {profile.weeklyHours == null ? "Flexible" : profile.weeklyHours + " h"}
     </h3>
-
-    <div
-        className="
-            mt-4
-            h-[7px]
-            rounded-full
-            bg-[#ECEEF7]
-            overflow-hidden
-        "
-    >
-
-        <div
-            className="
-                h-full
-                rounded-full
-                bg-gradient-to-r
-                from-[#6B5CF6]
-                to-[#8C72FF]
-            "
-            style={{
-                width: `${profile?.careerReadiness || 0}%`
-            }}
-        />
-
-    </div>
 
     <p
        className="
@@ -436,14 +404,14 @@ py-2
                         break-all
                     "
     >
-        Keep going, you're doing great! 🚀
+        Change your available time whenever you need.
     </p>
 
 </div>
 
         {/* RIGHT */}
 
-        <div className="pl-10">
+        <div className="career-profile-meta pl-10">
 
 
 
@@ -537,7 +505,7 @@ items-start
   {/* ================= PERSONAL INFORMATION ================= */}
 
 <div
-    className="
+    className="career-profile-card career-panel
         bg-white
         border
         border-[#ECEAF5]
@@ -669,7 +637,7 @@ items-start
     {/* ACADEMIC */}
 
     <div
-       className="
+       className="career-profile-card career-panel
 bg-white
 border
 border-[#ECEAF5]
@@ -921,7 +889,7 @@ border-[#F1F2F7]
 {/* ================= CAREER PROFILE ================= */}
 
 <div
-    className="
+    className="career-profile-card career-panel
         bg-white
         border
         border-[#ECEAF5]
@@ -1009,10 +977,12 @@ border-[#F1F2F7]
                         break-all
                     "
             >
-                {profile.dreamRole || "--"}
+                {profile.dreamRole || "Still exploring"}
             </span>
 
         </div>
+
+        <div className="py-3 border-b border-[#F1F2F7] text-sm"><span className="text-slate-500">Interests: </span><span className="break-words">{profile.interests?.length ? profile.interests.join(", ") : "Not specified"}</span></div>
 
         {/* Skills */}
 
@@ -1382,7 +1352,7 @@ border-[#F1F2F7]
                     text-[#1E2340]
                 "
             >
-                Profile Completion
+                Plan preferences
             </h3>
 
             <p
@@ -1394,7 +1364,7 @@ border-[#F1F2F7]
                     max-w-md
                 "
             >
-                Complete the remaining items to unlock the full CareerOS experience and AI features.
+                Record preferences when useful. They are optional and do not determine access or hiring readiness.
             </p>
 
         </div>
@@ -1414,13 +1384,13 @@ border-[#F1F2F7]
     >
 
         <CompletionCheck
-            title="Personal Information"
-            done={true}
+            title="Academic Year (optional)"
+            done={profile.currentYear && profile.currentYear !== "Unknown"}
         />
 
         <CompletionCheck
             title="Career Goal"
-            done={!!profile.dreamRole}
+            done={!!profile.dreamRole || profile.exploring === true}
         />
 
         <CompletionCheck
@@ -1429,8 +1399,8 @@ border-[#F1F2F7]
         />
 
         <CompletionCheck
-            title="Resume Uploaded"
-            done={profile.hasResume}
+            title="Weekly availability (optional)"
+            done={profile.weeklyHours != null}
         />
 
     </div>
@@ -1461,7 +1431,7 @@ border-[#F1F2F7]
                 text-violet-600
             "
         >
-            Complete Your Profile
+            Your Plan Preferences
         </p>
 
         <h4
@@ -1472,7 +1442,7 @@ border-[#F1F2F7]
                 text-[#1E2340]
             "
         >
-            You're {completionPercentage}% done
+            {profileCompletion.filter(Boolean).length} of 4 preferences recorded
         </h4>
 
         <p
@@ -1482,7 +1452,7 @@ border-[#F1F2F7]
                 text-slate-500
             "
         >
-            Complete the remaining steps to unlock all CareerOS features.
+            Optional preferences help tailor suggestions; no résumé required.
         </p>
 
     </div>
@@ -1603,9 +1573,9 @@ hover:shadow-md
 
         <QuickActionCard
             icon={<Brain size={18} />}
-            title="Career Intelligence"
+            title="Career Copilot Insights"
             subtitle="AI insights & recommendations"
-            path="/career-intelligence"
+            path="/copilot?tab=insights"
         />
 
         <QuickActionCard

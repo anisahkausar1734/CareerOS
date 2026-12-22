@@ -57,16 +57,14 @@ public class StudentProfileService {
         );
 
         profile.setCurrentYear(
-                request.getCurrentYear()
+                normalizeYearup(request.getCurrentYear())
         );
 
         profile.setGraduationYear(
                 request.getGraduationYear()
         );
 
-        profile.setDreamRole(
-                request.getDreamRole()
-        );
+        applyGoal(profile, request);
 
         profile.setSkills(
                 request.getSkills()
@@ -167,16 +165,14 @@ public StudentProfileResponse updateProfile(
     );
 
     profile.setCurrentYear(
-            request.getCurrentYear()
+            normalizeYearup(request.getCurrentYear())
     );
 
     profile.setGraduationYear(
             request.getGraduationYear()
     );
 
-    profile.setDreamRole(
-            request.getDreamRole()
-    );
+    applyGoal(profile, request);
 
     profile.setSkills(
             request.getSkills()
@@ -237,6 +233,28 @@ public Integer calculateReadiness(
     return score;
 }
 
+    private static String normalizeYearup(String year) {
+        if (year == null) return "Unknown";
+        return switch (year.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ")) {
+            case "1", "1st", "1st year", "first", "first year", "year 1" -> "1st Year";
+            case "2", "2nd", "2nd year", "second", "second year", "year 2" -> "2nd Year";
+            case "3", "3rd", "3rd year", "third", "third year", "year 3" -> "3rd Year";
+            case "4", "4th", "4th year", "fourth", "fourth year", "final", "final year", "year 4" -> "4th Year";
+            default -> "Unknown";
+        };
+    }
+
+    private static void applyGoal(StudentProfile profile, StudentProfileRequest request) {
+        String role = request.getDreamRole() == null ? "" : request.getDreamRole().trim();
+        boolean exploring = Boolean.TRUE.equals(request.getExploring()) || role.isBlank();
+        profile.setExploring(exploring);
+        profile.setDreamRole(exploring ? null : role);
+        if (request.getInterests() != null)
+            profile.setInterests(request.getInterests().stream().map(String::trim).filter(s -> !s.isEmpty()).distinct().toList());
+        // 0 means no available time, not unknown. Missing preference retains older value.
+        if (request.getWeeklyHours() != null || request.getExploring() != null) profile.setWeeklyHours(request.getWeeklyHours());
+    }
+
     private static void validateProfile(StudentProfileRequest request) {
         for (String value : new String[] {request.getFullName(), request.getPhoneNumber(), request.getCollegeName(), request.getDegree(), request.getBranch(), request.getCurrentYear(), request.getDreamRole()}) {
             if (value != null && value.length() > 150) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "A profile field is too long");
@@ -245,6 +263,10 @@ public Integer calculateReadiness(
         if (request.getSkills() != null && (request.getSkills().size() > 80 || request.getSkills().stream().anyMatch(s -> s == null || s.length() > 80))) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Too many skills or a skill is too long");
         Integer year = request.getGraduationYear();
         if (year != null && (year < 1900 || year > 2100)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Graduation year is invalid");
+        if (request.getInterests() != null && (request.getInterests().size() > 12 || request.getInterests().stream().anyMatch(x -> x == null || x.length() > 80)))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Use up to 12 interests of up to 80 characters each");
+        if (request.getWeeklyHours() != null && (request.getWeeklyHours() < 0 || request.getWeeklyHours() > 40))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Weekly availability must be 0–40 hours");
         normalizeStudentId(request.getStudentId());
     }
     private static String normalizeStudentId(String id) {
@@ -280,7 +302,7 @@ public Integer calculateReadiness(
                         profile.getBranch()
                 )
                 .currentYear(
-                        profile.getCurrentYear()
+                        normalizeYearup(profile.getCurrentYear())
                 )
                 .graduationYear(
                         profile.getGraduationYear()
@@ -288,6 +310,9 @@ public Integer calculateReadiness(
                 .dreamRole(
                         profile.getDreamRole()
                 )
+                .exploring(Boolean.TRUE.equals(profile.getExploring()) || profile.getDreamRole() == null || profile.getDreamRole().isBlank())
+                .interests(profile.getInterests() == null ? java.util.List.of() : profile.getInterests())
+                .weeklyHours(profile.getWeeklyHours())
                 .skills(
                         profile.getSkills()
                 )

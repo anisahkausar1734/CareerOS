@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {copilotSuggestions} from "../src/utils/copilot.js";
+import {guidanceSuggestions,guidanceRequest,guidanceMessage,mapGuidanceLink,COPILOT_ENDPOINT,copilotTab,COPILOT_INSIGHTS,COPILOT_GUIDANCE} from "../src/utils/unifiedCopilot.js";
+import {searchFeatures} from "../src/utils/featureSearch.js";
+const read=path=>readFileSync(new URL("../src/"+path,import.meta.url),"utf8");
+test("all original Copilot and unique mentor topics plus roadmap retained without duplicates",()=>{
+ assert.equal(COPILOT_ENDPOINT,"/api/copilot/me");
+ const prompts=guidanceSuggestions.map(x=>x.prompt);
+ for(const prompt of copilotSuggestions)assert.ok(prompts.includes(prompt));
+ assert.equal(prompts.length,new Set(prompts).size);
+ assert.equal(prompts.filter(x=>/projects should I build/i.test(x)).length,1);
+ assert.equal(prompts.filter(x=>/skills should I learn next/i.test(x)).length,1);
+ assert.equal(guidanceRequest("How can I improve my resume checklist?").extra.path,"/ats");
+ assert.equal(guidanceRequest("How should I track internship applications?").extra.path,"/internship-analyzer");
+ assert.equal(guidanceRequest("How can I practice speaking skills?").speaking,true);
+ assert.equal(guidanceRequest("What is my roadmap?").question,"What is my roadmap?");
+ assert.equal(guidanceRequest(""),null);assert.equal(guidanceRequest("x".repeat(501)),null);
+});
+test("current evidence and optional speaking exercise preserved, external and unknown links rejected",()=>{
+ const data={response:"Fictional local evidence.",supported:true,evidence:["Current rubric"],links:[{label:"Skill Gap",path:"/skill-gap"},{label:"Legacy Mentor",path:"/ai-mentor"},{label:"Intelligence",path:"/career-intelligence"},{label:"Old roadmap",path:"/career-roadmap"},{label:"Unknown",path:"/admin"},{label:"External",path:"https://evil.test"}]};
+ const m=guidanceMessage(data,guidanceRequest("How can I practice speaking skills?"));
+ assert.equal(m.sender,"copilot");assert.match(m.exercise,/does not grade speaking ability/);assert.deepEqual(m.evidence,["Current rubric"]);
+ assert.deepEqual(m.links.map(l=>l.path),["/skill-gap",COPILOT_GUIDANCE,COPILOT_INSIGHTS,"/roadmap","/interview-prep"]);
+ assert.equal(guidanceMessage({...data,supported:false},guidanceRequest("How can I practice speaking skills?")).exercise,"");
+ assert.equal(mapGuidanceLink({label:"Bad",path:"//evil.test"}),null);
+ assert.equal(mapGuidanceLink({label:"Bad",path:"/copilot?tab=evil"}),null);
+});
+test("only one feature search entry, legacy term discovery maps to Copilot",()=>{
+ for(const term of ["career mentor","career intelligence","career copilot"])assert.deepEqual(searchFeatures(term).map(x=>x.path),["/copilot"]);
+ assert.equal(copilotTab("bad"),"insights");assert.equal(copilotTab("guidance"),"guidance");
+ const sidebar=read("components/Sidebar.jsx"),home=read("pages/DashboardPage.jsx");
+ assert.doesNotMatch(sidebar,/to="\/(career-intelligence|ai-mentor)"/);assert.equal((sidebar.match(/to="\/copilot"/g)||[]).length,1);
+ assert.doesNotMatch(home,/\["Career (Mentor|Intelligence)","\/(ai-mentor|career-intelligence)"\]/);
+ const routes=read("routes/AppRoutes.jsx");
+ assert.match(routes,/path="\/career-intelligence"[\s\S]*?<ProtectedRoute>\s*<Navigate to="\/copilot\?tab=insights" replace/);
+ assert.match(routes,/path="\/ai-mentor"[\s\S]*?<ProtectedRoute>\s*<Navigate to="\/copilot\?tab=guidance" replace/);
+ assert.match(routes,/path="\/mentor" element=\{<ProtectedRoute><Navigate to="\/copilot\?tab=guidance" replace/);
+});
+test("accessible tabs share one workspace, guidance remains mounted during Insights and no private history storage",()=>{
+ const page=read("pages/CopilotPage.jsx");
+ assert.match(page,/role="tablist"/);assert.match(page,/role="tab"/);assert.match(page,/role="tabpanel"/);assert.match(page,/aria-selected/);assert.match(page,/ArrowLeft/);assert.match(page,/ArrowRight/);
+ assert.match(page,/hidden=\{tab!=="guidance"\}><GuidancePanel active=\{tab==="guidance"\}/);
+ assert.match(page,/key=\{account.email\}/);assert.match(page,/controller.signal/);assert.match(page,/pending.current\?\.abort/);
+ assert.doesNotMatch(page,/localStorage|sessionStorage|<Sidebar|<Topbar|<HomeTopbar/);
+ assert.match(page,/\{question:request.question\}/);
+ const insights=read("pages/CareerIntelligencePage.jsx");
+ for(const label of ["Refresh Insights","Resume checklist","Role skill coverage","Roadmap milestones","Completed projects","Skills and Learning Plan","Opportunity Tracker","Project Portfolio"])assert.ok(insights.includes(label),label);
+ assert.match(insights,/loadCareerEvidence/);assert.match(insights,/onClick=\{onGuidance\}/);
+});

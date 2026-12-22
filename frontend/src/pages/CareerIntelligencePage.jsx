@@ -1,38 +1,34 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useState} from "react";
 import axios from "axios";
-import Sidebar from "../components/Sidebar";
-import Topbar from "../components/Topbar";
 import {useNavigate} from "react-router-dom";
 import {API_ORIGIN} from "../config/apiOrigin.js";
 import {careerPresentation,formatPercent,loadCareerEvidence} from "../utils/careerIntelligence.js";
-const card="bg-white rounded-3xl border border-[#E8E6EF] p-5 md:p-6 shadow-sm";
+const card="career-panel bg-white rounded-3xl border border-[#E8E6EF] p-5 md:p-6 shadow-sm";
 const btn="rounded-xl px-4 py-2 font-semibold text-sm text-[#7367F0] border border-[#E8E6EF] bg-white";
 const num=n=>n==null?"Not loaded":String(n);
 function Metric({title,value,caption,open}){return <section className={card}><h2 className="text-sm text-slate-500 font-semibold">{title}</h2><p className="text-2xl md:text-3xl font-bold mt-3 text-slate-900">{value}</p><p className="text-xs text-slate-600 mt-2 min-h-8">{caption}</p>{open&&<button className="text-xs text-[#7367F0] font-semibold mt-3" onClick={open}>View details →</button>}</section>;}
 function Bar({label,value}){return <div className="mb-4"><div className="flex justify-between gap-3 text-sm"><span>{label}</span><strong>{formatPercent(value)}</strong></div><div className="w-full rounded-full bg-slate-100 h-2.5 mt-2">{value!=null&&<div role="progressbar" aria-label={label} aria-valuenow={value} className="bg-[#7367F0] rounded-full h-2.5" style={{width:value+"%"}}/>}</div></div>;}
 function Panel({title,items,empty,tone}){return <section className={"rounded-2xl p-5 "+tone}><h3 className="font-bold mb-3">{title}</h3>{items?.length?<ul className="space-y-2 text-sm list-disc pl-4">{items.map((x,i)=><li key={i}>{x}</li>)}</ul>:<p className="text-sm text-slate-600">{empty}</p>}</section>;}
 function Tags({items,empty,tone}){return items.length?<div className="mt-2 flex flex-wrap gap-2">{items.map((x,i)=><span key={i} className={"text-xs px-3 py-1.5 rounded-lg break-all "+tone}>{x}</span>)}</div>:<p className="mt-2 text-sm text-slate-500">{empty}</p>;}
-export default function CareerIntelligencePage(){
- const navigate=useNavigate(),[sources,setSources]=useState(null),[loading,setLoading]=useState(true),[showAllSkills,setShowAllSkills]=useState(false);
- const request=useRef(null);
- async function refresh(){
-  request.current?.abort();
-  const controller=new AbortController();request.current=controller;setLoading(true);setSources(null);
-  const result=await loadCareerEvidence(async(path)=>{const r=await axios.get(API_ORIGIN+path,{signal:controller.signal});return r.data;});
-  if(controller.signal.aborted||request.current!==controller)return;
-  setSources(result);setLoading(false);
- }
- useEffect(()=>{refresh();return ()=>request.current?.abort();},[]);
+export default function CareerIntelligencePage({onGuidance=()=>{}}){
+ const navigate=useNavigate(),[sources,setSources]=useState(null),[loading,setLoading]=useState(true),[showAllSkills,setShowAllSkills]=useState(false),[attempt,setAttempt]=useState(0);
+ function refresh(){setLoading(true);setSources(null);setAttempt(x=>x+1)}
+ useEffect(()=>{
+  const controller=new AbortController();
+  loadCareerEvidence(async(path)=>{const r=await axios.get(API_ORIGIN+path,{signal:controller.signal});return r.data;})
+    .then(result=>{if(!controller.signal.aborted){setSources(result);setLoading(false)}});
+  return ()=>controller.abort();
+ },[attempt]);
  const view=careerPresentation(sources);
- return <div className="min-h-screen bg-[#F5F3F8]"><Sidebar/><main className="md:ml-72 min-h-screen"><Topbar/><div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
- <section className="bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] text-white rounded-3xl p-6 md:p-8">
-   <p className="uppercase tracking-wider text-xs text-white/80 font-semibold">Career Intelligence</p><h1 className="text-3xl md:text-4xl font-bold mt-2">🧠 Career Intelligence</h1>
+ return <div className="space-y-6">
+ <section className={card}>
+   <h2 className="text-2xl font-bold">Your career insights</h2>
    <div className="flex flex-wrap gap-3 mt-5">
-     <div className="bg-white/20 rounded-2xl px-5 py-3"><p className="text-xs text-white/80">Career Readiness</p><p className="text-xl font-bold">Not assessed</p></div>
-     <div className="bg-white/20 rounded-2xl px-5 py-3"><p className="text-xs text-white/80">Target Role</p><p className="text-xl font-bold break-words">{loading?"Loading…":view.role}</p></div>
-     <div className="bg-white/20 rounded-2xl px-5 py-3"><p className="text-xs text-white/80">Academic stage (profile)</p><p className="text-xl font-bold">{loading?"Loading…":view.stage}</p></div>
+     <div className="bg-violet-50 rounded-2xl px-5 py-3"><p className="text-xs text-slate-600">Career Readiness</p><p className="text-xl font-bold">Not assessed</p></div>
+     <div className="bg-violet-50 rounded-2xl px-5 py-3"><p className="text-xs text-slate-600">Target Role</p><p className="text-xl font-bold break-words">{loading?"Loading…":view.role}</p></div>
+     <div className="bg-violet-50 rounded-2xl px-5 py-3"><p className="text-xs text-slate-600">Academic stage (profile)</p><p className="text-xl font-bold">{loading?"Loading…":view.stage}</p></div>
    </div>
-   <p className="mt-4 text-sm text-white/90 leading-relaxed max-w-3xl">{loading?"Loading the current local account evidence…":view.summary}</p>
+   <p className="mt-4 text-sm text-slate-600 leading-relaxed max-w-3xl">{loading?"Loading the current local account evidence…":view.summary}</p>
    <button onClick={refresh} disabled={loading} className="mt-5 bg-white text-[#7367F0] px-5 py-3 rounded-xl font-semibold disabled:opacity-50">{loading?"Refreshing…":"🔄 Refresh Insights"}</button>
  </section>
  {loading&&<p role="status" className={card}>Loading role, roadmap, resume, private portfolio and tracker evidence…</p>}
@@ -51,7 +47,7 @@ export default function CareerIntelligencePage(){
      <Panel title="💡 Key insight" items={["Resume term detection and your declared skill rubric measure different things.","Only mark a milestone or project complete after doing the work."]} tone="bg-blue-50 text-blue-900"/>
      <Panel title="⚠ Important limitation" items={["No recruiter opinion, job suitability, internship readiness or placement forecast is assessed.","Outdated profile details or absent document wording can change these signals without indicating actual proficiency."]} tone="bg-red-50 text-red-900"/>
      <Panel title="🚀 Next opportunity" items={[view.next]} tone="bg-emerald-50 text-emerald-900"/>
-   </div><div className="flex flex-wrap gap-3 mt-5"><button className={btn} onClick={()=>navigate("/copilot")}>Ask Career Copilot →</button><button className={btn} onClick={()=>navigate("/roadmap")}>Open Career Roadmap →</button><button className={btn} onClick={()=>navigate("/resources")}>Find Learning Resources →</button></div>
+   </div><div className="flex flex-wrap gap-3 mt-5"><button className={btn} onClick={onGuidance}>Ask Career Copilot →</button><button className={btn} onClick={()=>navigate("/roadmap")}>Open Career Roadmap →</button><button className={btn} onClick={()=>navigate("/resources")}>Find Learning Resources →</button></div>
  </section>
  <div className="grid lg:grid-cols-2 gap-4">
    <section className={card}><h2 className="text-xl font-bold mb-5">Resume Insights</h2>{view.resume&&!view.resumeReady&&<p className="text-sm text-slate-600 mb-4">{view.resume.message}</p>}{!view.resume&&<p className="text-sm text-slate-600 mb-4">Resume evidence unavailable.</p>}
@@ -71,5 +67,5 @@ export default function CareerIntelligencePage(){
    <section className={card}><h2 className="text-xl font-bold">Opportunity Tracker</h2><p className="mt-2 text-sm text-slate-600">Current self-reported application statuses, not a response rate.</p><div className="grid grid-cols-2 md:grid-cols-3 gap-2 mt-4">{[["Total",view.total],["Saved",view.saved],["Applied",view.applied],["Interview",view.interview],["Offer",view.offer],["Accepted",view.accepted]].map(([label,value])=><div key={label} className="bg-slate-50 rounded-xl p-3"><p className="text-xs text-slate-600">{label}</p><p className="text-lg font-bold mt-1">{num(value)}</p></div>)}</div><p className="mt-4 text-sm text-slate-600">Internship and job readiness: not assessed. No vacancy search was triggered by opening this page.</p><div className="flex flex-wrap gap-2 mt-4"><button className={btn} onClick={()=>navigate("/application-tracker")}>Application Tracker →</button><button className={btn} onClick={()=>navigate("/internships")}>Internships →</button><button className={btn} onClick={()=>navigate("/jobs")}>Jobs →</button></div></section>
  </div>
  </>}
- </div></main></div>;
+ </div>;
 }

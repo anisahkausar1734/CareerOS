@@ -5,17 +5,17 @@ import com.careeros.careeros_backend.config.SecurityConfig;
 import com.careeros.careeros_backend.controller.*;
 import com.careeros.careeros_backend.model.*;
 import com.careeros.careeros_backend.repository.*;
-import com.careeros.careeros_backend.security.AttemptLimiter;
+import com.careeros.careeros_backend.security.*;
 import com.careeros.careeros_backend.security.OwnershipGuard;
 import com.careeros.careeros_backend.service.*;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
@@ -32,13 +32,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Real MVC filters/controllers/services, synthetic in-memory repository doubles; no MongoDB or external services. */
-@WebMvcTest(controllers={AuthController.class,StudentProfileController.class,ApplicationController.class,ResumeController.class,AdminDashboardController.class,ResumeRefinementController.class,ProjectController.class,InterviewController.class,GeminiController.class, JobRecommendationController.class, InternshipController.class, SkillGapController.class, LocalRoadmapController.class, LocalResumeReviewController.class, LocalOpportunityController.class, LearningResourceController.class, YouTubeController.class, LocalPortfolioController.class, PublicRepositoryEvidenceController.class, LocalCareerCopilotController.class, LocalInternshipAnalysisController.class}, properties={"server.address=127.0.0.1","careeros.allowed-origins=http://localhost:5173"})
-@Import({SecurityConfig.class,LocalApiReleaseGate.class,AuthService.class,StudentProfileService.class,ApplicationService.class,ResumeService.class,AttemptLimiter.class,OwnershipGuard.class,JobRecommendationService.class,InternshipRecommendationService.class,JSearchErrorHandler.class, LocalSkillGapService.class, LocalRoadmapService.class, LocalResumeReviewService.class, LocalOpportunityService.class, LearningResourceService.class, LocalPortfolioService.class, LocalCareerCopilotService.class, LocalInternshipAnalysisService.class})
+@WebMvcTest(controllers={PrivacyController.class,AuthController.class,StudentProfileController.class,ApplicationController.class,ResumeController.class,AdminDashboardController.class,ResumeRefinementController.class,ProjectController.class,InterviewController.class,GeminiController.class, JobRecommendationController.class, InternshipController.class, SkillGapController.class, LocalRoadmapController.class, LocalResumeReviewController.class, LocalOpportunityController.class, LearningResourceController.class, YouTubeController.class, ResumePdfController.class, LocalPortfolioController.class, PublicRepositoryEvidenceController.class, LocalCareerCopilotController.class, LocalInternshipAnalysisController.class}, properties={"server.address=127.0.0.1","careeros.allowed-origins=http://localhost:5173","careeros.auth.allow-unverified-local=true"})
+@Import({SecurityConfig.class,LocalApiReleaseGate.class,AuthService.class,StudentProfileService.class,ApplicationService.class,ResumeService.class,ResumePdfService.class,AttemptLimiter.class,OwnershipGuard.class,JobRecommendationService.class,InternshipRecommendationService.class,JSearchErrorHandler.class, LocalSkillGapService.class, LocalRoadmapService.class, LocalResumeReviewService.class, LocalOpportunityService.class, LearningResourceService.class, LocalPortfolioService.class, LocalCareerCopilotService.class, LocalInternshipAnalysisService.class, LocalAccountPolicy.class, AuthSessionGuard.class, AccountActionsService.class,LocalPrivacySerialGate.class})
 class AccountIsolationTests {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired PasswordEncoder encoder;
     @MockitoBean UserRepository users;
+    @MockitoBean LocalPrivacyService privacy;
+    @MockitoBean AuthRateStore authRateStore;
+    @MockitoBean AccountTokenStore accountTokens;
+    @MockitoBean AccountCredentialStore accountCredentials;
+    @MockitoBean AccountMailDelivery accountMail;
+    private final Map<String,AccountToken> tokenMap=new HashMap<>();
+    private final Map<String,String> mailCodes=new HashMap<>();
     @MockitoBean StudentProfileRepository profiles;
     @MockitoBean ApplicationRepository applications;
     @MockitoBean ResumeRepository resumes;
@@ -68,6 +75,11 @@ class AccountIsolationTests {
     private final String A="student-a-"+UUID.randomUUID()+"@example.test", B="student-b-"+UUID.randomUUID()+"@example.test", PASS="SyntheticPass123!";
     record Session(MockHttpSession cookie, String csrf) {}
     @BeforeEach void fixtures(){
+        doAnswer(i->{String email=i.getArgument(0),accountId=i.getArgument(1),purpose=i.getArgument(2),digest=i.getArgument(3);long version=i.getArgument(4);java.time.Instant expires=i.getArgument(5);tokenMap.put(email+"|"+purpose,new AccountToken(email+"|"+purpose,email,accountId,purpose,digest,version,expires));return null;}).when(accountTokens).issue(anyString(),anyString(),anyString(),anyString(),anyLong(),any());
+        when(accountTokens.consume(anyString(),anyString(),any())).thenAnswer(i->{String purpose=i.getArgument(0),digest=i.getArgument(1);java.time.Instant now=i.getArgument(2);var found=tokenMap.values().stream().filter(t->t.purpose().equals(purpose)&&t.digest().equals(digest)&&t.expiresAt().isAfter(now)).findFirst();found.ifPresent(t->tokenMap.remove(t.id()));return found;});
+        when(accountCredentials.replace(anyString(),anyLong(),anyString(),anyBoolean())).thenAnswer(i->{String id=i.getArgument(0);long expected=i.getArgument(1);String hash=i.getArgument(2);boolean verify=i.getArgument(3);User u=userMap.get(id);if(u==null||AccountCredentialStore.version(u)!=expected)return false;u.setPassword(hash);u.setAuthVersion(expected+1);if(verify)u.setIsEmailVerified(true);return true;});
+        doAnswer(i->{mailCodes.put(i.getArgument(0)+"|"+i.getArgument(1),i.getArgument(2));return null;}).when(accountMail).send(anyString(),anyString(),anyString());
+
         when(roadmapCompletions.findAllById(any())).thenAnswer(i->{Iterable<String> ids=i.getArgument(0);List<LocalRoadmapCompletion> rows=new ArrayList<>();ids.forEach(id->{if(roadmapMap.containsKey(id))rows.add(roadmapMap.get(id));});return rows;});
         when(roadmapCompletions.save(any(LocalRoadmapCompletion.class))).thenAnswer(i->{LocalRoadmapCompletion row=i.getArgument(0);roadmapMap.put(row.id(),row);return row;});
         doAnswer(i->{roadmapMap.remove(i.getArgument(0));return null;}).when(roadmapCompletions).deleteById(anyString());
@@ -107,6 +119,20 @@ class AccountIsolationTests {
         return csrf(signed);
     }
     private String profile(String email,String studentId)throws Exception{return mapper.writeValueAsString(Map.of("fullName","Fictional student","email",email,"studentId",studentId,"collegeName","Example College","skills",List.of("Java"),"hasResume",true));}
+    @Test void yearAwareProfilePreferencesArePrivateAndValidated() throws Exception {
+        Session a=registerAndLogin(A), b=registerAndLogin(B);
+        var body=mapper.createObjectNode().put("fullName","Fictional explorer").put("currentYear","first year").put("exploring",true).put("dreamRole","Unwanted role").put("weeklyHours",0);
+        body.putArray("interests").add(" Robotics ").add("Robotics");
+        mvc.perform(post("/api/student-profile").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.currentYear").value("1st Year")).andExpect(jsonPath("$.exploring").value(true)).andExpect(jsonPath("$.dreamRole").doesNotExist()).andExpect(jsonPath("$.weeklyHours").value(0)).andExpect(jsonPath("$.interests.length()").value(1));
+        mvc.perform(get("/api/student-profile/"+A).session(b.cookie())).andExpect(status().isForbidden());
+        body.put("weeklyHours",41);
+        mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isBadRequest());
+        body.put("weeklyHours",3).put("currentYear","final year").put("exploring",false).put("dreamRole","Backend Developer");
+        mvc.perform(put("/api/student-profile/"+A).session(b.cookie()).header("X-CSRF-TOKEN",b.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isForbidden());
+        mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.currentYear").value("4th Year")).andExpect(jsonPath("$.exploring").value(false)).andExpect(jsonPath("$.dreamRole").value("Backend Developer")).andExpect(jsonPath("$.weeklyHours").value(3));
+        mvc.perform(post("/api/student-profile").session(b.cookie()).header("X-CSRF-TOKEN",b.csrf()).contentType("application/json").content(profile(B,"SYNTH-002"))).andExpect(status().isOk()).andExpect(jsonPath("$.currentYear").value("Unknown")).andExpect(jsonPath("$.exploring").value(true)).andExpect(jsonPath("$.weeklyHours").doesNotExist());
+        assertEquals(3,profileMap.get(A).getWeeklyHours());
+    }
     @Test void realAccountBoundaryAndPrivateFiles() throws Exception {
         mvc.perform(get("/api/student-profile/"+A)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/resumes/file")).andExpect(status().isUnauthorized());
@@ -159,6 +185,7 @@ class AccountIsolationTests {
         profileMap.get(B).setSkills(List.of("Python"));
         mvc.perform(post("/api/jobs/search").session(b.cookie()).header("X-CSRF-TOKEN",b.csrf()).contentType("application/json").content(search)).andExpect(status().isOk()).andExpect(jsonPath("$.jobs[0].declaredSkillTerms").isEmpty());
         mvc.perform(get("/api/internships/recommend/"+A).session(a.cookie())).andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/api/resume-pdf/download").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content("{}")).andExpect(status().isServiceUnavailable());
         mvc.perform(post("/api/gemini/ask").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content("{\"prompt\":\"synthetic\"}")).andExpect(status().isServiceUnavailable());verifyNoInteractions(gemini);
         mvc.perform(post("/api/auth/logout").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf())).andExpect(status().isNoContent());assertTrue(a.cookie().isInvalid());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
@@ -387,5 +414,112 @@ class AccountIsolationTests {
         mvc.perform(post(endpoint).session(b.cookie()).header("X-CSRF-TOKEN",b.csrf()).contentType("application/json").content(payload)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SKILLS_REQUIRED")).andExpect(jsonPath("$.declaredCoverage").doesNotExist());
         mvc.perform(post(endpoint).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(mapper.writeValueAsString(Map.of("targetRole","x".repeat(101))))).andExpect(status().isBadRequest());
         verifyNoInteractions(gemini,jobProvider,publicEvidence);
+    }
+
+    private MvcResult guestPost(String api,Session s,Map<String,String> payload,int expected)throws Exception{
+        return mvc.perform(post(api).session(s.cookie()).header("X-CSRF-TOKEN",s.csrf()).contentType("application/json").content(mapper.writeValueAsString(payload))).andExpect(status().is(expected)).andReturn();
+    }
+    private Session loginVerified(String email,String password)throws Exception{
+        Session start=csrf(null);var result=guestPost("/api/auth/login",start,Map.of("email",email,"password",password),200);return csrf((MockHttpSession)result.getRequest().getSession(false));
+    }
+    @Test void verificationResetAndRevocationWithSyntheticMail() throws Exception {
+        String email="fictional-"+UUID.randomUUID()+"@example.invalid", unknown="absent@example.invalid", newer="NewSyntheticPass123!", latest="AnotherSyntheticPass456!";
+        when(accountMail.availableFor(email)).thenReturn(true);
+        Session guest=csrf(null);
+        String signup=guestPost("/api/auth/signup",guest,Map.of("email",email,"password",PASS),201).getResponse().getContentAsString();
+        assertFalse(userMap.get(email).getIsEmailVerified());String first=mailCodes.get(email+"|VERIFY");assertNotNull(first);
+        assertFalse(signup.contains(first));assertNotEquals(first,tokenMap.get(email+"|VERIFY").digest());
+        guestPost("/api/auth/login",guest,Map.of("email",email,"password",PASS),401);
+        String duplicate=guestPost("/api/auth/signup",guest,Map.of("email",email,"password",PASS),201).getResponse().getContentAsString();assertEquals(signup,duplicate);
+        String absent=guestPost("/api/auth/verification/request",guest,Map.of("email",unknown),200).getResponse().getContentAsString();
+        String present=guestPost("/api/auth/verification/request",guest,Map.of("email",email),200).getResponse().getContentAsString();assertEquals(absent,present);
+        String second=mailCodes.get(email+"|VERIFY");assertNotEquals(first,second);
+        guestPost("/api/auth/verification/confirm",guest,Map.of("token",first,"newPassword",newer),400);
+        var old=tokenMap.get(email+"|VERIFY");tokenMap.put(old.id(),new AccountToken(old.id(),old.email(),old.accountId(),old.purpose(),old.digest(),old.authVersion(),java.time.Instant.now().minusSeconds(1)));
+        guestPost("/api/auth/verification/confirm",guest,Map.of("token",second,"newPassword",newer),400);
+        guestPost("/api/auth/verification/request",guest,Map.of("email",email),200);String valid=mailCodes.get(email+"|VERIFY");
+        mvc.perform(post("/api/auth/verification/confirm").session(guest.cookie()).contentType("application/json").content(mapper.writeValueAsString(Map.of("token",valid,"newPassword",newer)))).andExpect(status().isForbidden());
+        guestPost("/api/auth/verification/confirm",guest,Map.of("token",valid,"newPassword",newer),200);
+        assertTrue(userMap.get(email).getIsEmailVerified());assertEquals(1L,userMap.get(email).getAuthVersion());
+        guest=csrf(null);guestPost("/api/auth/verification/confirm",guest,Map.of("token",valid,"newPassword",newer),400);
+        guestPost("/api/auth/login",guest,Map.of("email",email,"password",PASS),401);
+        Session a=loginVerified(email,newer),b=loginVerified(email,newer);
+        String resetAbsent=guestPost("/api/auth/password/reset/request",guest,Map.of("email",unknown),200).getResponse().getContentAsString();
+        String resetPresent=guestPost("/api/auth/password/reset/request",guest,Map.of("email",email),200).getResponse().getContentAsString();assertEquals(resetAbsent,resetPresent);
+        String resetCode=mailCodes.get(email+"|RESET");
+        guestPost("/api/auth/verification/confirm",guest,Map.of("token",resetCode,"newPassword",latest),400);
+        guestPost("/api/auth/password/reset/confirm",guest,Map.of("token",resetCode,"newPassword",latest),200);
+        mvc.perform(get("/api/auth/me").session(a.cookie())).andExpect(status().isUnauthorized());mvc.perform(get("/api/student-profile/"+email).session(b.cookie())).andExpect(status().isUnauthorized());
+        guest=csrf(null);guestPost("/api/auth/password/reset/confirm",guest,Map.of("token",resetCode,"newPassword",latest),400);
+        Session current=loginVerified(email,latest),other=loginVerified(email,latest);
+        guestPost("/api/auth/password/change",current,Map.of("currentPassword","wrong","newPassword",PASS),400);
+        guestPost("/api/auth/password/change",current,Map.of("currentPassword",latest,"newPassword",PASS),200);
+        mvc.perform(get("/api/auth/me").session(other.cookie())).andExpect(status().isUnauthorized());
+        Session finalSession=loginVerified(email,PASS);
+        mvc.perform(get("/api/auth/me").session(finalSession.cookie())).andExpect(status().isOk()).andExpect(jsonPath("$.emailVerified").value(true));
+    }
+
+    @Test void localBypassIsExplicitAndRateControlsAreDurableInterface(){
+        User fake=User.builder().email("student@example.test").isEmailVerified(false).build();
+        assertFalse(new LocalAccountPolicy("127.0.0.1",false,"").permits(fake));
+        var local=new LocalAccountPolicy("127.0.0.1",true,"dev@example.invalid");
+        assertTrue(local.permits(fake));assertFalse(Boolean.TRUE.equals(fake.getIsEmailVerified()));
+        assertTrue(local.isLocalTestAccount("a@example.com"));assertTrue(local.isLocalTestAccount("dev@example.invalid"));
+        assertFalse(local.isLocalTestAccount("other@example.invalid"));assertThrows(IllegalStateException.class,()->new LocalAccountPolicy("0.0.0.0",true,""));
+        AuthRateStore durable=mock(AuthRateStore.class);var limiter=new AttemptLimiter(durable);
+        limiter.check("student@example.test","192.0.2.1");
+        verify(durable).reserve("login-signup|remote:192.0.2.1",30,java.time.Duration.ofMinutes(10));
+        verify(durable).reserve("login-signup|account:student@example.test",8,java.time.Duration.ofMinutes(10));
+        limiter.emailAction("verify","student@example.test","192.0.2.1");
+        verify(durable).reserve("mail-verify|account:student@example.test",4,java.time.Duration.ofHours(1));
+        limiter.tokenAction("reset","192.0.2.1");
+        verify(durable).reserve("token-reset|remote:192.0.2.1",20,java.time.Duration.ofMinutes(10));
+    }
+
+    @Test void accountIncarnationAndPrivacyBoundary() throws Exception {
+        when(accountMail.availableFor(A)).thenReturn(true);
+        Session a=registerAndLogin(A);
+        String oldCode=mailCodes.get(A+"|VERIFY");assertNotNull(oldCode);
+        mvc.perform(get("/api/privacy/export")).andExpect(status().isUnauthorized());
+        when(privacy.export(A)).thenReturn(Map.of("scope","synthetic"));
+        mvc.perform(get("/api/privacy/export").session(a.cookie())).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"));
+        verify(privacy).export(A);
+        mvc.perform(post("/api/privacy/erase").session(a.cookie()).contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        verify(privacy,never()).erase(any(),any(),any());
+        var replacement=User.builder().id("new-account-incarnation").email(A).isActive(true).isEmailVerified(false).authVersion(0L).build();
+        userMap.put(A,replacement);
+        mvc.perform(get("/api/auth/me").session(a.cookie())).andExpect(status().isUnauthorized());
+        guestPost("/api/auth/verification/confirm",csrf(null),Map.of("token",oldCode,"newPassword",PASS),400);
+    }
+    @Test void pendingErasureClearsSession() throws Exception {
+        Session a=registerAndLogin(A);
+        when(privacy.erase(A,PASS,"DELETE MY ACCOUNT")).thenReturn(false);
+        mvc.perform(post("/api/privacy/erase").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json")
+          .content(mapper.writeValueAsString(Map.of("currentPassword",PASS,"confirmation","DELETE MY ACCOUNT","email",B))))
+          .andExpect(status().isAccepted()).andExpect(jsonPath("$.status").value("PENDING_LOCAL_ERASURE"));
+        verify(privacy).erase(A,PASS,"DELETE MY ACCOUNT");
+        assertTrue(a.cookie().isInvalid());
+    }
+
+    @Test void serialGateDrainsInFlightApiBeforeErasure() throws Exception {
+        Session a=registerAndLogin(A);Session b=registerAndLogin(B);
+        var inFlight=new java.util.concurrent.CountDownLatch(1);
+        var release=new java.util.concurrent.CountDownLatch(1);
+        var attempted=new java.util.concurrent.CountDownLatch(1);
+        var entered=new java.util.concurrent.CountDownLatch(1);
+        when(privacy.export(A)).thenAnswer(i->{inFlight.countDown();if(!release.await(5,java.util.concurrent.TimeUnit.SECONDS))throw new AssertionError("gate test timed out");return Map.of("scope","synthetic");});
+        when(privacy.erase(B,PASS,"DELETE MY ACCOUNT")).thenAnswer(i->{entered.countDown();return true;});
+        var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first=pool.submit(()->mvc.perform(get("/api/privacy/export").session(a.cookie())).andExpect(status().isOk()));
+            assertTrue(inFlight.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            String body=mapper.writeValueAsString(Map.of("currentPassword",PASS,"confirmation","DELETE MY ACCOUNT"));
+            var second=pool.submit(()->{attempted.countDown();return mvc.perform(post("/api/privacy/erase").session(b.cookie()).header("X-CSRF-TOKEN",b.csrf()).contentType("application/json").content(body)).andExpect(status().isOk());});
+            assertTrue(attempted.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            assertFalse(entered.await(200,java.util.concurrent.TimeUnit.MILLISECONDS));
+            release.countDown();
+            first.get(5,java.util.concurrent.TimeUnit.SECONDS);second.get(5,java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(0L,entered.getCount());
+        }finally{release.countDown();pool.shutdownNow();}
     }
 }

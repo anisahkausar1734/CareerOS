@@ -3,8 +3,8 @@ package com.careeros.careeros_backend.service.github.parser.npm;
 import com.careeros.careeros_backend.dto.github.dependency.DependencyDescriptor;
 import com.careeros.careeros_backend.dto.github.source.RepositorySourceFile;
 import com.careeros.careeros_backend.service.github.parser.DependencyParser;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -108,7 +108,7 @@ public class PackageJsonDependencyParser
         }
 
         Iterator<Map.Entry<String, JsonNode>> iterator =
-                node.fields();
+                node.properties().iterator();
 
         while (iterator.hasNext()) {
 

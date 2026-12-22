@@ -1,0 +1,42 @@
+# Explicit closed synthetic hosted staging; not a real-student production profile.
+server:
+  address: 0.0.0.0
+  port: ${PORT:10000}
+  forward-headers-strategy: none
+  request:
+    header:
+      forwarded:
+        strategy: none
+  servlet:
+    session:
+      timeout: 20m
+      tracking-modes: cookie
+      cookie:
+        name: JSESSIONID
+        secure: true
+        http-only: true
+        same-site: lax
+  tomcat:
+    threads:
+      max: 16
+      min-spare: 2
+    max-connections: 32
+    accept-count: 16
+    max-swallow-size: 3MB
+spring:
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:}
+  mongodb:
+    uri: ${MONGODB_URI:}
+careeros:
+  auth:
+    allow-unverified-local: false
+    mailpit-enabled: false
+  privacy:
+    single-instance-erase: false
+  hosted-pilot:
+    enabled: true
+    synthetic-ack: ${CAREEROS_HOSTED_SYNTHETIC_ACK:false}
+    origin: ${CAREEROS_HOSTED_PILOT_ORIGIN:}
+    emails: ${CAREEROS_HOSTED_PILOT_EMAILS:}

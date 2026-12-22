@@ -10,3 +10,8 @@ test('local development defaults to the Spring API', () => {
 test('a configured origin is used and trailing slashes are normalized', () => {
   assert.equal(normalizeApiOrigin(' https://example.com/// '), 'https://example.com');
 });
+
+test('production ignores external API configuration and uses relative same-origin paths', () => {
+  assert.equal(normalizeApiOrigin(undefined, true), '');
+  assert.equal(normalizeApiOrigin('https://wrong.example.test', true), '');
+});

@@ -9,7 +9,7 @@ import com.careeros.careeros_backend.model.StudentProfile;
 import com.careeros.careeros_backend.repository.ProjectRepository;
 import com.careeros.careeros_backend.repository.RoadmapRepository;
 import com.careeros.careeros_backend.repository.StudentProfileRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 
 import java.util.ArrayList;

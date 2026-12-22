@@ -42,17 +42,16 @@ try {
     navigate("/dashboard");
 
 }
-catch {
+catch (error) {
 
-    navigate("/profile-setup");
+    navigate(error.response?.status===404?"/profile-setup":"/dashboard");
 
 }
 
 } catch (error) {
 
   alert(
-    error.response?.data?.message ||
-    error.message
+    error.response?.status===429 ? "Too many attempts. Try again later." : "Sign-in failed. Check your credentials or verify your email."
   );
 
 }
@@ -63,6 +62,7 @@ catch {
 return (
 <div
   className="
+    career-auth-page career-auth-login
     min-h-screen
     bg-cover
     bg-center
@@ -81,7 +81,7 @@ return (
   className="
     absolute
     inset-0
-    bg-black/60
+    career-auth-shade bg-black/60
     pointer-events-none
   "
 />
@@ -93,7 +93,7 @@ return (
       w-full
       max-w-lg
       mx-4
-      backdrop-blur-xl
+      career-auth-card backdrop-blur-xl
       bg-white/10
       border
       border-white/20
@@ -126,7 +126,8 @@ return (
   AI-Powered Career Growth Platform
 </p>
 
-    <form
+    {location.state?.accountMessage&&<p role="status" className="text-sm mb-4 bg-white/20 rounded-xl p-3">{location.state.accountMessage}</p>}
+<form
       onSubmit={handleSubmit}
       className="space-y-5"
     >
@@ -219,6 +220,7 @@ return (
       </button>
 
     </form>
+<div className="flex flex-wrap justify-between gap-3 mt-4 text-sm"><Link to="/verify-email" className="underline">Verify email / resend code</Link><Link to="/reset-password" className="underline">Forgot password?</Link></div>
 
     <p
       className="

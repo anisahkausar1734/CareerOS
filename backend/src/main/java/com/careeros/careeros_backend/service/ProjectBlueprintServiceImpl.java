@@ -3,7 +3,7 @@ package com.careeros.careeros_backend.service;
 import com.careeros.careeros_backend.dto.ProjectBlueprintResponse;
 import com.careeros.careeros_backend.model.ProjectBlueprint;
 import com.careeros.careeros_backend.repository.ProjectBlueprintRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
 

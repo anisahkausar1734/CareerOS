@@ -16,9 +16,10 @@ import java.util.Set;
 @Configuration
 public class LocalApiReleaseGate implements WebMvcConfigurer {
     private static final Map<String, Set<String>> LOCAL = Map.ofEntries(
-        Map.entry("AuthController", Set.of("test","csrf","signup","login","me")),
+        Map.entry("PrivacyController", Set.of("exportOwn","eraseOwn")),
+        Map.entry("AuthController", Set.of("test","csrf","signup","login","me","requestVerification","confirmVerification","requestReset","confirmReset","changePassword")),
         Map.entry("StudentProfileController", Set.of("saveProfile","getProfile","updateProfile")),
-        Map.entry("UserProfileController", Set.of("getProfile","updateProfile")),
+        Map.entry("UserProfileController", Set.of("getProfile")), // legacy full-record writes can overwrite credential versions,
         Map.entry("ApplicationController", Set.of("addApplication","getApplications","updateStatus","deleteApplication","listOwn","editOwn")),
         Map.entry("ResumeController", Set.of("uploadResume","downloadOwnResume","getResume","deleteResume")),
         Map.entry("ProjectController", Set.of("getProjects","getProjectById","deleteProject")),

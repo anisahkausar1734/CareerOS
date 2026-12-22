@@ -98,8 +98,8 @@ class JSearchJobProviderTest {
         assertEquals(43200,java.time.Duration.between(first.fetchedAt(),first.expiresAt()).getSeconds());
         assertEquals(1,second.jobs().size());verify(budget,times(1)).reserve();server.verify();
         var wrongCity=new JobSearchRequest(); wrongCity.setRole("Java Intern");wrongCity.setCity("Visakhapatnam");
-        try { assertTrue(JSearchJobProvider.parse(new com.fasterxml.jackson.databind.ObjectMapper().readTree(RESPONSE),JSearchJobProvider.normalize(wrongCity,true)).isEmpty()); }
-        catch (com.fasterxml.jackson.core.JsonProcessingException ex){fail(ex);}
+        try { assertTrue(JSearchJobProvider.parse(new tools.jackson.databind.ObjectMapper().readTree(RESPONSE),JSearchJobProvider.normalize(wrongCity,true)).isEmpty()); }
+        catch (tools.jackson.core.JacksonException ex){fail(ex);}
     }
 
     @Test void statusDiagnosticsNeverEchoUpstreamBodyOrCredentialsAndNeverRetry() {

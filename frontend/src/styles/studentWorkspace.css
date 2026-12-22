@@ -1,0 +1,36 @@
+/* A single document scroll for active student routes; sidebar independently retains its offset. */
+.student-workspace{min-width:0;min-height:100vh;background:var(--career-canvas,#f7f8fc)}
+.student-workspace-column{margin-left:240px;min-width:0;max-width:100%;min-height:100vh}
+.student-workspace-content{min-width:0;max-width:100%;overflow:visible}
+.student-workspace-content .career-workspace,
+.student-workspace-content .career-workspace-inset,
+.student-workspace-content .home-shell{margin-left:0!important;min-height:0;max-width:none;min-width:0;flex:1;overflow:visible;width:100%}
+.student-workspace-content .career-page-layout{min-height:0;width:100%;min-width:0}
+.student-workspace-content .career-content{max-width:1510px;margin-inline:auto}
+.student-workspace-content .career-onboarding{min-height:0}
+.student-workspace-content .career-workspace-inset{padding:var(--career-gutter,24px)}
+.student-workspace-content #student-workspace-main:focus{outline:none}
+.career-shared-topbar{position:sticky;top:0;z-index:20;min-height:54px}
+.career-shared-topbar .home-search-results[hidden]{display:none}
+.career-shared-topbar :is(a,button,input,summary):focus-visible{outline:2px solid #7367f0;outline-offset:3px}
+.student-workspace-content [id]{scroll-margin-top:76px}
+.workspace-skip{position:absolute;left:10px;top:10px;z-index:40;transform:translateY(-180%);background:white;color:#5145cd;border:1px solid #7367f0;border-radius:6px;padding:8px}
+.workspace-skip:focus{transform:none;outline:2px solid #7367f0}
+@media(max-width:1023px){
+ .student-workspace-column{margin-left:0;min-height:0}
+ .student-workspace .career-sidebar{overscroll-behavior-x:contain}
+}
+@media(max-width:700px){.student-workspace-content [id]{scroll-margin-top:110px}}
+@media(prefers-reduced-motion:reduce){.career-shared-topbar *{scroll-behavior:auto;transition:none}}
+/* The shared mobile nav already displays the CareerOS brand. Avoid a second logo,
+   and keep search/account controls side by side at narrow widths. */
+.career-shared-topbar .home-brand-mobile{display:none}
+@media(max-width:700px){
+ .career-shared-topbar{flex-wrap:nowrap;gap:8px}
+ .career-shared-topbar .home-search{order:0;flex:1;max-width:100%;min-width:0}
+ .career-shared-topbar .home-account{margin-left:auto;flex:none}
+}
+/* The shell supplies the full-height canvas. Short content must not add a
+   second viewport's worth of blank height underneath the shared header. */
+.student-workspace-content #student-workspace-main > .min-h-screen{min-height:0}
+.student-workspace-content #student-workspace-main > .min-h-screen.flex.items-center.justify-center{min-height:160px}

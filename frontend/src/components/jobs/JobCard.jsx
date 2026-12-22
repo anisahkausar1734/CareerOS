@@ -14,7 +14,7 @@ export default function JobCard({job}) {
   }
   const roleTerms=Array.isArray(job.roleTerms)?job.roleTerms:[];
   const skillTerms=Array.isArray(job.declaredSkillTerms)?job.declaredSkillTerms:[];
-  return <article className="bg-white rounded-2xl shadow hover:shadow-lg transition p-6">
+  return <article className="career-panel bg-white rounded-2xl shadow hover:shadow-lg transition p-6">
     <h2 className="text-xl font-bold">{job.title}</h2>
     <p className="text-gray-600 mt-2">🏢 {job.company}</p>
     <p className="text-gray-600">📍 {job.location}</p>

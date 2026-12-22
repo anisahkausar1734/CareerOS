@@ -19,4 +19,6 @@ public class AuthResponse {
 
     private String fullName;
     private String role;
+    private Boolean emailVerified;
+    private Boolean localTestAccess;
 }

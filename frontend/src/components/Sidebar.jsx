@@ -1,4 +1,6 @@
-import { getIdentity, logout } from "../services/session.js";
+import { getAccount, getIdentity, subscribeAccount } from "../services/session.js";
+import { useLayoutEffect, useRef } from "react";
+import { rememberSidebarScroll, restoreSidebarScroll, resetSidebarScroll } from "../utils/sidebarScroll.js";
 import {
   LayoutDashboard,
   User,
@@ -12,13 +14,10 @@ import {
   Briefcase,
   ClipboardList,
   SearchCheck,
-  Mic,
   FileSearch,
   TrendingUp,
-  Brain,
   Bot,
   MessageSquare,
-  LogOut,
   Sparkles
 } from "lucide-react";
 
@@ -29,6 +28,9 @@ import {
   useNavigate
 } from "react-router-dom";
 
+// Any sign-in/sign-out or account refresh clears this non-sensitive UI state.
+subscribeAccount(resetSidebarScroll);
+
 function Sidebar() {
 
   const navigate = useNavigate();
@@ -38,15 +40,21 @@ function Sidebar() {
   const role =
     getIdentity("role");
 
-  const handleLogout = async () => {
-
-    await logout();
-
-    navigate("/");
-
-  };
+  const scrollRef=useRef(null);
+  useLayoutEffect(()=>{
+    const element=scrollRef.current;
+    if(!element)return;
+    restoreSidebarScroll(element);
+    const resized=()=>restoreSidebarScroll(element);
+    window.addEventListener("resize",resized);
+    return ()=>{
+      window.removeEventListener("resize",resized);
+      if(getAccount())rememberSidebarScroll(element);
+    };
+  },[]);
 
   const menuClass = (path) => `
+career-nav-link
 flex
 items-center
 gap-3
@@ -74,8 +82,13 @@ hover:text-slate-900
 
   return (
 
-    <div
+    <nav
+ref={scrollRef}
+aria-label="CareerOS navigation"
+onScroll={e=>rememberSidebarScroll(e.currentTarget)}
+onClickCapture={e=>rememberSidebarScroll(e.currentTarget)}
 className="
+career-sidebar
 fixed
 left-0
 top-0
@@ -94,6 +107,7 @@ py-4
 
       <div
 className="
+career-sidebar-brand
 flex
 items-center
 gap-2
@@ -137,39 +151,31 @@ text-slate-800
       {/* CORE */}
 
       <Section title="CORE" />
+<Link to="/account-security" className={menuClass("/account-security")} aria-current={location.pathname === "/account-security" ? "page" : undefined}>Account Security</Link>
 
 <div className="space-y-2">
 
   <Link
     to="/dashboard"
-    className={menuClass("/dashboard")}
+    className={menuClass("/dashboard")} aria-current={location.pathname === "/dashboard" ? "page" : undefined}
   >
     <LayoutDashboard size={16}
 strokeWidth={1.8}/>
-    Dashboard
+    Home
   </Link>
 
   <Link
     to="/profile"
-    className={menuClass("/profile")}
+    className={menuClass("/profile")} aria-current={location.pathname === "/profile" ? "page" : undefined}
   >
     <User size={16}
 strokeWidth={1.8}/>
     My Profile
   </Link>
 
-  <Link
-    to="/career-intelligence"
-    className={menuClass("/career-intelligence")}
-  >
-    <Brain size={16}
-strokeWidth={1.8}/>
-    Career Intelligence
-  </Link>
-
-  <Link
+<Link
     to="/copilot"
-    className={menuClass("/copilot")}
+    className={menuClass("/copilot")} aria-current={location.pathname === "/copilot" ? "page" : undefined}
   >
     <Bot size={16}
 strokeWidth={1.8}/>
@@ -186,7 +192,7 @@ strokeWidth={1.8}/>
 
         <Link
           to="/skill-gap"
-          className={menuClass("/skill-gap")}
+          className={menuClass("/skill-gap")} aria-current={location.pathname === "/skill-gap" ? "page" : undefined}
         >
           <Target size={16}
 strokeWidth={1.8}/>
@@ -195,7 +201,7 @@ strokeWidth={1.8}/>
 
         <Link
           to="/roadmap"
-          className={menuClass("/roadmap")}
+          className={menuClass("/roadmap")} aria-current={location.pathname === "/roadmap" ? "page" : undefined}
         >
           <Map size={16}
 strokeWidth={1.8}/>
@@ -204,7 +210,7 @@ strokeWidth={1.8}/>
 
         <Link
           to="/resources"
-          className={menuClass("/resources")}
+          className={menuClass("/resources")} aria-current={location.pathname === "/resources" ? "page" : undefined}
         >
           <BookOpen size={16}
 strokeWidth={1.8}/>
@@ -223,7 +229,7 @@ strokeWidth={1.8}/>
 
   <Link
     to="/project-intelligence"
-    className={menuClass("/project-intelligence")}
+    className={menuClass("/project-intelligence")} aria-current={location.pathname === "/project-intelligence" ? "page" : undefined}
   >
     <FolderGit2 size={16}
 strokeWidth={1.8}/>
@@ -232,7 +238,7 @@ strokeWidth={1.8}/>
 
   <Link
     to="/resume-center"
-    className={menuClass("/resume-center")}
+    className={menuClass("/resume-center")} aria-current={location.pathname === "/resume-center" ? "page" : undefined}
   >
     <FileText size={16}
 strokeWidth={1.8}/>
@@ -241,7 +247,7 @@ strokeWidth={1.8}/>
 
   <Link
     to="/resume-refinement"
-    className={menuClass("/resume-refinement")}
+    className={menuClass("/resume-refinement")} aria-current={location.pathname === "/resume-refinement" ? "page" : undefined}
   >
     <PenSquare size={16}
 strokeWidth={1.8}/>
@@ -250,7 +256,7 @@ strokeWidth={1.8}/>
 
   <Link
     to="/ats"
-    className={menuClass("/ats")}
+    className={menuClass("/ats")} aria-current={location.pathname === "/ats" ? "page" : undefined}
   >
     <BarChart size={16}
 strokeWidth={1.8}/>
@@ -268,7 +274,7 @@ strokeWidth={1.8}/>
 
   <Link
     to="/jobs"
-    className={menuClass("/jobs")}
+    className={menuClass("/jobs")} aria-current={location.pathname === "/jobs" ? "page" : undefined}
   >
     <Briefcase size={16}
 strokeWidth={1.8}/>
@@ -277,7 +283,7 @@ strokeWidth={1.8}/>
 
   <Link
     to="/internships"
-    className={menuClass("/internships")}
+    className={menuClass("/internships")} aria-current={location.pathname === "/internships" ? "page" : undefined}
   >
     <ClipboardList size={16}
 strokeWidth={1.8}/>
@@ -286,7 +292,7 @@ strokeWidth={1.8}/>
 
   <Link
     to="/internship-analyzer"
-    className={menuClass("/internship-analyzer")}
+    className={menuClass("/internship-analyzer")} aria-current={location.pathname === "/internship-analyzer" ? "page" : undefined}
   >
     <SearchCheck size={16}
 strokeWidth={1.8}/>
@@ -295,7 +301,7 @@ strokeWidth={1.8}/>
 
   <Link
     to="/application-tracker"
-    className={menuClass("/application-tracker")}
+    className={menuClass("/application-tracker")} aria-current={location.pathname === "/application-tracker" ? "page" : undefined}
   >
     <FileSearch size={16}
 strokeWidth={1.8}/>
@@ -316,17 +322,8 @@ strokeWidth={1.8}/>
 <div className="space-y-2">
 
   <Link
-    to="/interview"
-    className={menuClass("/interview")}
-  >
-    <Mic size={16}
-strokeWidth={1.8}/>
-    Mock Interview
-  </Link>
-
-  <Link
     to="/interview-prep"
-    className={menuClass("/interview-prep")}
+    className={menuClass("/interview-prep")} aria-current={location.pathname === "/interview-prep" ? "page" : undefined}
   >
     <MessageSquare size={16}
 strokeWidth={1.8}/>
@@ -345,7 +342,7 @@ strokeWidth={1.8}/>
 
   <Link
     to="/progress"
-    className={menuClass("/progress")}
+    className={menuClass("/progress")} aria-current={location.pathname === "/progress" ? "page" : undefined}
   >
     <TrendingUp size={16}
 strokeWidth={1.8}/>
@@ -354,25 +351,10 @@ strokeWidth={1.8}/>
 
 
 </div>
-      {/* AI */}
-
-     <Section title="AI TOOLS" />
-
-<div className="space-y-2">
-
-  <Link
-    to="/ai-mentor"
-    className={menuClass("/ai-mentor")}
-  >
-    <MessageSquare size={16}
-strokeWidth={1.8}/>
-    Career Mentor
-  </Link>
-
-</div>
 
 <div
   className="
+    career-sidebar-support
     mt-8
     rounded-2xl
     bg-gradient-to-br
@@ -408,7 +390,7 @@ strokeWidth={1.8}/>
   </div>
 
   <button
-    onClick={() => navigate("/copilot")}
+    onClick={() => navigate("/copilot?tab=guidance")}
     className="
       w-full
       bg-[#7367F0]
@@ -431,7 +413,7 @@ strokeWidth={1.8}/>
 
             <Link
               to="/admin"
-              className={menuClass("/admin")}
+              className={menuClass("/admin")} aria-current={location.pathname === "/admin" ? "page" : undefined}
             >
               <User size={16}
 strokeWidth={1.8}/>
@@ -443,19 +425,8 @@ strokeWidth={1.8}/>
 
      
 
-    </div>
+    </nav>
 
-  );
-
-}
-
-function Divider() {
-
-  return (
-    <hr className="
-      my-7
-      border-white/10
-    " />
   );
 
 }
@@ -464,6 +435,7 @@ function Section({ title }) {
   return (
     <p
       className="
+      career-nav-section
       px-3
       mt-6
       mb-2

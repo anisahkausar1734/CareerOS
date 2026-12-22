@@ -15,10 +15,13 @@ spring:
     multipart:
       max-file-size: 2MB
       max-request-size: 3MB
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://127.0.0.1:27017/careeros}
+  jackson:
+    use-jackson2-defaults: true
   data:
     mongodb:
       auto-index-creation: true
-      uri: ${MONGODB_URI:mongodb://127.0.0.1:27017/careeros}
 careeros:
   allowed-origins: ${CAREEROS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173}
 cloudinary:
