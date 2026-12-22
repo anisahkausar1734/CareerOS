@@ -1,5 +1,6 @@
 package com.careeros.careeros_backend.controller;
 
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.ResumeGapResponse;
 import com.careeros.careeros_backend.service.ResumeGapService;
 
@@ -19,6 +20,7 @@ public class ResumeGapController {
     public ResumeGapResponse analyzeGap(
             @PathVariable String email
     ) {
+        email = AccountAccess.requireEmail(email);
 
         return resumeGapService
                 .analyzeGap(email);

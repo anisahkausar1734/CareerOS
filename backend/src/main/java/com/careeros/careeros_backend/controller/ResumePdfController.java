@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/resume-pdf")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class ResumePdfController {
 
     private final ResumePdfService

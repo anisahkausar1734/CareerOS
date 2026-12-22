@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/github")
 @RequiredArgsConstructor
-@CrossOrigin("*")
 public class GithubInspectionController {
 
     private final GithubInspectionService

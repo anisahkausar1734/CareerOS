@@ -1,3 +1,5 @@
+import ProjectsPage from "../pages/ProjectsPage";
+import IntegrationPending from "../components/IntegrationPending";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import ProtectedRoute from "../components/ProtectedRoute";
@@ -38,6 +40,7 @@ function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
+          <Route path="/projects" element={<ProtectedRoute><ProjectsPage /></ProtectedRoute>}/>
 
         <Route
           path="/"
@@ -51,7 +54,7 @@ function AppRoutes() {
 
          <Route
         path="/project-intelligence/:projectId"
-        element={<ProjectReportPage />}
+        element={<ProtectedRoute><ProjectIntelligencePage /></ProtectedRoute>}
     />
 
 
@@ -100,22 +103,25 @@ function AppRoutes() {
 
 <Route
   path="/resume-refinement"
-  element={<ResumeRefinementPage />}
+  element={<ProtectedRoute><IntegrationPending /></ProtectedRoute>}
 />
 
 <Route
   path="/resume-center"
-  element={<ResumeCenterPage />}
+  element={<ProtectedRoute><ResumeCenterPage /></ProtectedRoute>}
 />
 
 <Route
     path="/interview"
-    element={<InterviewPage />}
+    element={<ProtectedRoute><IntegrationPending /></ProtectedRoute>}
 />
+
+<Route path="/interview-prep" element={<ProtectedRoute><InterviewQuestionsPage /></ProtectedRoute>}/>
+<Route path="/interview-questions" element={<ProtectedRoute><InterviewQuestionsPage /></ProtectedRoute>}/>
 
 <Route
     path="/interview-report"
-    element={<InterviewReportPage />}
+    element={<ProtectedRoute><IntegrationPending /></ProtectedRoute>}
 />
 
 
@@ -131,28 +137,28 @@ function AppRoutes() {
 
 <Route
     path="/copilot"
-    element={<CopilotPage />}
+    element={<ProtectedRoute><CopilotPage /></ProtectedRoute>}
 />
 
 <Route
   path="/admin"
   element={
     <ProtectedRoute>
-      <AdminDashboardPage />
+      <IntegrationPending />
     </ProtectedRoute>
   }
 />
 
 <Route
     path="/application-tracker"
-    element={<ApplicationTrackerPage />}
+    element={<ProtectedRoute><ApplicationTrackerPage /></ProtectedRoute>}
 />
 
 <Route
   path="/progress"
   element={
     <ProtectedRoute>
-      <CareerProgressPage />
+      <IntegrationPending />
     </ProtectedRoute>
   }
 />
@@ -168,12 +174,12 @@ function AppRoutes() {
 
        <Route
   path="/internship-analyzer"
-  element={<InternshipAnalyzerPage />}
+  element={<ProtectedRoute><InternshipAnalyzerPage /></ProtectedRoute>}
 />
 
      <Route
     path="/project-intelligence"
-    element={<ProjectIntelligencePage />}
+    element={<ProtectedRoute><ProjectIntelligencePage /></ProtectedRoute>}
 />
 
         <Route
@@ -181,15 +187,6 @@ function AppRoutes() {
   element={
     <ProtectedRoute>
       <RoadmapPage />
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/interview"
-  element={
-    <ProtectedRoute>
-      <InterviewQuestionsPage />
     </ProtectedRoute>
   }
 />
@@ -236,7 +233,7 @@ function AppRoutes() {
           path="/resume"
           element={
             <ProtectedRoute>
-              <ResumeAnalyzer />
+              <ResumeCenterPage />
             </ProtectedRoute>
           }
         />
@@ -245,7 +242,7 @@ function AppRoutes() {
           path="/resume-analysis"
           element={
             <ProtectedRoute>
-              <ResumeAnalysisPage />
+              <ResumeCenterPage />
             </ProtectedRoute>
           }
         />

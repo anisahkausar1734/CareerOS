@@ -1,4 +1,5 @@
 package com.careeros.careeros_backend.controller;
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.InternshipReadinessResponse;
 import com.careeros.careeros_backend.service.InternshipReadinessService;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,7 @@ public class InternshipReadinessController {
     getReadiness(
             @PathVariable String email
     ) {
+        email = AccountAccess.requireEmail(email);
 
         return readinessService
                 .getReadiness(email);

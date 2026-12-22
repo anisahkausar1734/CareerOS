@@ -1,21 +1,11 @@
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import axios from "axios";
-
-const API_URL = "http://localhost:8080/api/auth";
-
-export const registerUser = async (userData) => {
-  const response = await axios.post(
-    `${API_URL}/signup`,
-    userData
-  );
-
-  return response.data;
-};
-
+import { setAccount, invalidateCsrf } from "./session.js";
+const API_URL = `${API_ORIGIN}/api/auth`;
+export const registerUser = async (userData) => (await axios.post(`${API_URL}/signup`, userData)).data;
 export const loginUser = async (userData) => {
-  const response = await axios.post(
-    `${API_URL}/login`,
-    userData
-  );
-
+  const response = await axios.post(`${API_URL}/login`, userData);
+  invalidateCsrf();
+  setAccount(response.data);
   return response.data;
 };

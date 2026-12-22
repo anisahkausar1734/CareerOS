@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/projects/blueprint")
 @RequiredArgsConstructor
-@CrossOrigin("*")
 public class ProjectBlueprintController {
 
     private final ProjectBlueprintService

@@ -1,8 +1,10 @@
 package com.careeros.careeros_backend.controller;
 
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.JobRecommendationResponse;
 import com.careeros.careeros_backend.dto.JobSearchRequest;
-import com.careeros.careeros_backend.service.InternshipRecommendationService;
+import com.careeros.careeros_backend.service.LocalOpportunityService;
+import org.springframework.http.*;
 
 import lombok.RequiredArgsConstructor;
 
@@ -11,35 +13,18 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/internships")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class InternshipController {
 
-    private final InternshipRecommendationService
-            internshipRecommendationService;
-
-    @GetMapping("/recommend/{email}")
-    public JobRecommendationResponse
-    getRecommendations(
-            @PathVariable
-            String email
-    ) {
-
-        return internshipRecommendationService
-                .getInternships(
-                        email
-                );
-    }
+    private final LocalOpportunityService opportunities;
 
     @PostMapping("/search")
-    public JobRecommendationResponse
-    search(
-            @RequestBody
-            JobSearchRequest request
-    ) {
-
-        return internshipRecommendationService
-                .searchJobs(
-                        request
-                );
+    public ResponseEntity<JobRecommendationResponse> search(@RequestBody JobSearchRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+            opportunities.search(AccountAccess.currentEmail(),request,true));
+    }
+    @GetMapping("/recommend/{email}")
+    public ResponseEntity<Void> getRecommendations(@PathVariable String email) {
+        AccountAccess.requireEmail(email);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
     }
 }

@@ -48,6 +48,7 @@ private Integer repositoryQualityScore;
 private LocalDateTime createdAt;
 
 private String analysisStatus;
+private String portfolioStatus;
 
 private LocalDateTime updatedAt;
 

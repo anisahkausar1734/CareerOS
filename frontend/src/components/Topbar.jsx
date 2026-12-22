@@ -1,3 +1,4 @@
+import { getIdentity, logout } from "../services/session.js";
 import {
   Bell,
   Search,
@@ -17,7 +18,7 @@ function Topbar() {
   const navigate = useNavigate();
 
   const fullName =
-    localStorage.getItem("fullName");
+    getIdentity("fullName");
 
   const [search, setSearch] =
     useState("");
@@ -109,9 +110,9 @@ function Topbar() {
 
   ];
 
-  const logout = () => {
+  const handleLogout = async () => {
 
-    localStorage.clear();
+    await logout();
 
     navigate("/");
 
@@ -443,7 +444,7 @@ function Topbar() {
                 </button>
 
                 <button
-                  onClick={logout}
+                  onClick={handleLogout}
                   className="
                     w-full
                     text-left

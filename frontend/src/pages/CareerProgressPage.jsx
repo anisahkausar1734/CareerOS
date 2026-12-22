@@ -1,3 +1,5 @@
+import { getIdentity } from "../services/session.js";
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Sidebar from "../components/Sidebar";
@@ -18,11 +20,11 @@ function CareerProgressPage() {
     try {
 
       const email =
-        localStorage.getItem("email");
+        getIdentity("email");
 
       const response =
         await axios.get(
-          `http://localhost:8080/api/progress/${email}`
+          `${API_ORIGIN}/api/progress/${email}`
         );
 
       setData(response.data);

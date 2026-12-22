@@ -17,7 +17,7 @@ public class JobRecommendationService {
 
     private final UserRepository userRepository;
 
-    private final AdzunaJobService adzunaJobService;
+    private final JSearchJobProvider jobProvider;
 
     public JobRecommendationResponse getRecommendations(
             String email
@@ -42,11 +42,9 @@ public class JobRecommendationService {
                     "Software Engineer";
         }
 
-        List<JobListing> jobs =
-                adzunaJobService.searchJobs(
-        targetRole,
-        ""
-);
+        JobSearchRequest search = new JobSearchRequest();
+        search.setRole(targetRole);
+        List<JobListing> jobs = jobProvider.search(search, false);
 
         return JobRecommendationResponse
                 .builder()
@@ -59,54 +57,7 @@ public class JobRecommendationService {
             JobSearchRequest request
     ) {
 
-        StringBuilder query =
-                new StringBuilder();
-
-        if (request.getRole() != null
-                && !request.getRole().isBlank()) {
-
-            query.append(
-                    request.getRole()
-            ).append(" ");
-        }
-
-        if (request.getCity() != null
-                && !request.getCity().isBlank()) {
-
-            query.append(
-                    request.getCity()
-            ).append(" ");
-        }
-
-        if (request.getWorkMode() != null
-                && !request.getWorkMode().isBlank()) {
-
-            query.append(
-                    request.getWorkMode()
-            ).append(" ");
-        }
-
-        if (request.getExperience() != null
-                && !request.getExperience().isBlank()) {
-
-            query.append(
-                    request.getExperience()
-            ).append(" ");
-        }
-
-        if (request.getDreamCompany() != null
-                && !request.getDreamCompany().isBlank()) {
-
-            query.append(
-                    request.getDreamCompany()
-            );
-        }
-
-       List<JobListing> jobs =
-        adzunaJobService.searchJobs(
-                request.getRole(),
-                request.getCity()
-        );
+        List<JobListing> jobs = jobProvider.search(request, false);
 
         return JobRecommendationResponse
                 .builder()

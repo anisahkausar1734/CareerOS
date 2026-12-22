@@ -1,3 +1,5 @@
+import { getIdentity } from "../services/session.js";
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Sidebar from "../components/Sidebar";
@@ -27,7 +29,7 @@ function ProfilePage() {
     const [profile, setProfile] = useState(null);
 
     const email =
-        localStorage.getItem("email");
+        getIdentity("email");
 
     useEffect(() => {
 
@@ -41,7 +43,7 @@ function ProfilePage() {
 
             const response =
                 await axios.get(
-                    `http://localhost:8080/api/student-profile/${email}`
+                    `${API_ORIGIN}/api/student-profile/${email}`
                 );
 
             setProfile(

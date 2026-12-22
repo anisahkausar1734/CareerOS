@@ -1,201 +1,40 @@
-import { useEffect, useState } from "react";
-
-import HeroSection from "./components/HeroSection";
-import AnalyzeProjectCard from "./components/AnalyzeProjectCard";
-import ProjectStats from "./components/ProjectStats";
-import ProjectLibrary from "./components/ProjectLibrary";
-import Sidebar from "../../components/Sidebar";
-import { reAnalyzeProject } from "../../services/projectIntelligenceService";
-import { useNavigate } from "react-router-dom";
-
-import {
-    createAndAnalyzeProject,
-    getProjects
-
-} from "../../services/projectIntelligenceService";
-
-export default function ProjectIntelligencePage() {
-
-    const navigate = useNavigate();
-
-    const [projects, setProjects] = useState([]);
-
-    const [analysisResult, setAnalysisResult] =
-    useState(null);
-
-    const [loading, setLoading] = useState(false);
-
-    const [analyzing, setAnalyzing] = useState(false);
-
-    const loadProjects = async () => {
-
-    try {
-
-        setLoading(true);
-
-        const email =
-    localStorage.getItem("email");
-
-if (!email) {
-
-    alert("Please login again.");
-
-    return;
-
+import {useEffect,useRef,useState} from "react";
+import axios from "axios";
+import {useNavigate,useParams} from "react-router-dom";
+import {Layers,FileText,Download,RefreshCw,Target,CheckCircle2,AlertCircle} from "lucide-react";
+import {API_ORIGIN} from "../../config/apiOrigin.js";
+import {safeApplyUrl} from "../../components/jobs/opportunityUtils.js";
+import {RecordLayout,RecordNotice,RecordField,panel,field,primary,secondary} from "../../components/private-records/RecordLayout.jsx";
+import {normalizeRepository,reviewError} from "../../utils/repositoryEvidence.js";
+const endpoint=`${API_ORIGIN}/api/project-evidence/analyze`;
+const states={OBSERVED:"Detected filename signal",NOT_FOUND:"Signal not found",NOT_ASSESSED:"Not assessed"};
+function downloadReport(report){
+ const lines=["CareerOS — Public repository evidence review",report.repositoryUrl,"Retrieved: "+report.fetchedAt,"Tree scope: "+report.treeStatus,"Evidence coverage: "+(report.evidenceCoverage==null?"Not assessed":report.evidenceCoverage+"%"),report.review,...report.assessments.map(a=>a.category+" — "+states[a.status]+": "+a.evidence+" "+a.action),"Resume suggestions:",...report.resumeSuggestions];
+ const url=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="careeros-project-evidence.txt";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-
-        if (!email) {
-            return;
-        }
-
-        const data = await getProjects(email);
-
-        setProjects(data);
-
-    } catch (error) {
-
-        console.error("Failed to load projects", error);
-
-    } finally {
-
-        setLoading(false);
-
-    }
-
-};
-
-const handleReAnalyze = async (projectId) => {
-
-    try {
-
-        setAnalyzing(true);
-
-        const analysis = await reAnalyzeProject(projectId);
-
-        console.log("Re-analysis:", analysis);
-
-        await loadProjects();
-
-        navigate(`/project-intelligence/${projectId}`);
-
-    } catch (error) {
-
-        console.error(error);
-
-        alert("Re-analysis failed.");
-
-    } finally {
-
-        setAnalyzing(false);
-
-    }
-
-};
-
-const handleAnalyzeProject = async (data) => {
-    try {
-        setAnalyzing(true);
-
-        const email = localStorage.getItem("email");
-
-        if (!email) {
-            alert("Please login again.");
-            return;
-        }
-
-        const analysis = await createAndAnalyzeProject({
-            email,
-            githubUrl: data.githubUrl,
-            liveUrl: data.liveUrl,
-        });
-
-        console.log("Analysis Response:", analysis);
-
-        setAnalysisResult(analysis);
-
-        alert("Project analyzed successfully!");
-
-        await loadProjects();
-
-    } catch (error) {
-        console.error("Project Analysis Error:", error);
-
-        alert(
-            error.response?.data?.message ||
-            "Project analysis failed."
-        );
-
-    } finally {
-        setAnalyzing(false);
-    }
-};
-
-   
-useEffect(() => {
-
-    loadProjects();
-
-}, []);
-
-   return (
-
-    <div className="min-h-screen bg-[#F7F7FB] flex">
-
-        <Sidebar />
-
-        <main
-            className="
-                ml-[235px]
-                min-h-screen
-                flex-1
-                bg-[#F7F8FC]
-                overflow-y-auto
-            "
-        >
-
-          <div
-    className="
-        w-full
-        max-w-[1700px]
-        mx-auto
-        px-10
-        xl:px-14
-        pt-8
-        pb-12
-        space-y-10
-    "
->
-                {/* ================= HERO ================= */}
-
-                <HeroSection />
-
-                {/* ================= ANALYZE PROJECT ================= */}
-
-                <AnalyzeProjectCard
-                    analyzing={analyzing}
-                    onAnalyze={handleAnalyzeProject}
-                />
-
-                {/* ================= PROJECT STATS ================= */}
-
-                <ProjectStats
-                    projects={projects}
-                />
-
-                {/* ================= PROJECT LIBRARY ================= */}
-
-               <ProjectLibrary
-    projects={projects}
-    loading={loading}
-    onReAnalyze={handleReAnalyze}
-/>
-
-            </div>
-
-        </main>
-
-    </div>
-
-);
-
+export default function ProjectIntelligencePage(){
+ const navigate=useNavigate(),{projectId}=useParams(),[repo,setRepo]=useState(""),[live,setLive]=useState(""),[report,setReport]=useState(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),pending=useRef(false);
+ useEffect(()=>{if(projectId){axios.get(`${API_ORIGIN}/api/portfolio/me/${encodeURIComponent(projectId)}`).then(({data})=>{setRepo(data.githubUrl||"");setLive(data.liveUrl||"");}).catch(()=>setError("Unable to load that private portfolio entry."));}},[projectId]);
+ async function analyze(e,refresh=false){
+   e?.preventDefault();if(pending.current)return;setError("");setNotice("");setReport(null);
+   const url=normalizeRepository(repo);if(!url){setError("Enter a public GitHub repository URL such as https://github.com/owner/repo.");return;}
+   pending.current=true;setBusy(true);
+   try{const {data}=await axios.post(endpoint,{repositoryUrl:url,refresh});setReport(data);setNotice(data.cacheHit?"Showing a recent cached public evidence review.":"Public repository evidence retrieved.");}
+   catch(err){setError(reviewError(err));}finally{pending.current=false;setBusy(false);}
+ }
+ const liveLink=safeApplyUrl(live);
+ return <RecordLayout title="Project Intelligence" eyebrow="Engineering portfolio" description="Analyze the observable structure of a public GitHub repository and identify what you can document, test and explain. This is evidence-based portfolio guidance, not an automated judgment of engineering quality.">
+ <div className="flex flex-wrap gap-3"><button className={primary}>Project Intelligence</button><button className={secondary} onClick={()=>navigate("/projects")}>My private portfolio</button></div>
+ <form onSubmit={analyze} className={panel+" space-y-4"}><h2 className="text-xl font-bold flex gap-2 items-center"><FileText/> Analyze your project</h2><RecordField label="Public GitHub repository URL"><input required type="url" className={field} placeholder="https://github.com/owner/repo" value={repo} maxLength={160} disabled={busy} onChange={e=>{setRepo(e.target.value);setReport(null);setNotice("");}}/></RecordField><RecordField label="Live demo URL (optional, not fetched)"><input type="url" className={field} placeholder="https://your-demo.example" value={live} maxLength={2000} onChange={e=>setLive(e.target.value)}/></RecordField><p className="text-sm text-slate-600">Only the explicitly entered public repository name is sent to GitHub. No API token, account data, source code, README contents, private repository or live-site request. Shared free budget: up to 12 API calls per UTC hour, normally two per fresh review; cached reports last 30 minutes.</p><div className="flex flex-wrap gap-3"><button className={primary} disabled={busy}>{busy?"Checking public evidence…":"Analyze Project"}</button>{report&&<button type="button" className={secondary+" flex items-center gap-2"} onClick={e=>analyze(e,true)} disabled={busy}><RefreshCw size={17}/>Refresh evidence</button>}</div></form>
+ <RecordNotice text={error} error/><RecordNotice text={notice}/>
+ {report&&<>
+ <section className={panel}><div className="flex flex-wrap justify-between items-start gap-4"><div><p className="text-xs uppercase font-semibold text-[#6B5CF6]">Repository summary</p><h2 className="mt-2 text-2xl font-bold break-all">{report.repositoryName}</h2><p className="mt-2 text-sm text-slate-600">Default branch: {report.defaultBranch} · Primary language (GitHub): {report.primaryLanguage}</p><p className="mt-2 text-xs text-slate-500">Retrieved {new Date(report.fetchedAt).toLocaleString()} · {report.cacheHit?"Cached":"Fresh"} · Tree: {report.treeStatus}</p></div><div className="flex flex-wrap gap-2"><a href={normalizeRepository(report.repositoryUrl)||undefined} target="_blank" rel="noopener noreferrer" className={secondary}>View repository ↗</a>{liveLink&&<a href={liveLink} target="_blank" rel="noopener noreferrer" className={secondary}>View live demo ↗</a>}<button className={secondary+" flex gap-2 items-center"} onClick={()=>downloadReport(report)}><Download size={16}/>Download report</button></div></div><div className="mt-4 flex flex-wrap gap-2">{report.stackSignals?.length?report.stackSignals.map(s=><span key={s} className="rounded-xl px-3 py-2 text-sm bg-violet-50 text-violet-800">{s}</span>):<p className="text-sm text-slate-500">No manifest signals detected in inspected paths.</p>}</div></section>
+ <div className="grid md:grid-cols-3 gap-4"><section className={panel}><Target className="text-[#7367F0]"/><p className="mt-3 text-sm text-slate-600">Observable evidence coverage</p><strong className="text-3xl">{report.evidenceCoverage==null?"Not assessed":report.evidenceCoverage+"%"}</strong><p className="text-xs mt-2 text-slate-600">Detected signals ÷ seven checklist categories, not engineering score.</p></section><section className={panel}><CheckCircle2 className="text-[#7367F0]"/><p className="mt-3 text-sm text-slate-600">Detected signals</p><strong className="text-3xl">{report.observedSignals}/{report.totalSignals}</strong><p className="text-xs mt-2 text-slate-600">Filename indicators, not verified practices.</p></section><section className={panel}><Layers className="text-[#7367F0]"/><p className="mt-3 text-sm text-slate-600">Examined tree entries</p><strong className="text-3xl">{report.inspectedEntries??"Unavailable"}</strong><p className="text-xs mt-2 text-slate-600">Up to 5,000 entries. Not code size or effort.</p></section></div>
+ <section className={panel}><h2 className="text-xl font-bold">Project overview and engineering review</h2><p className="mt-3 text-slate-600">{report.review}</p>{report.treeStatus!=="COMPLETE"&&<p className="mt-3 p-3 rounded-xl bg-amber-50 text-amber-800">Tree incomplete or unavailable. Missing signals cannot be inferred; overall coverage is not computed.</p>}</section>
+ <section className={panel}><h2 className="text-xl font-bold mb-5">Engineering assessment cards</h2><div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{report.assessments.map(a=><article key={a.category} className="rounded-2xl border border-[#ECEAF5] p-4 space-y-3"><h3 className="font-bold">{a.category}</h3><span className={"inline-block px-3 py-1 rounded-lg text-xs font-medium "+(a.status==="OBSERVED"?"bg-emerald-50 text-emerald-800":a.status==="NOT_FOUND"?"bg-amber-50 text-amber-800":"bg-slate-100 text-slate-600")}>{states[a.status]}</span><p className="text-sm text-slate-600">{a.evidence}</p><p className="text-sm"><strong>What to do:</strong> {a.action}</p></article>)}</div></section>
+ <div className="grid lg:grid-cols-2 gap-4"><section className={panel}><h2 className="text-xl font-bold flex gap-2"><CheckCircle2 className="text-emerald-600"/> Observed strengths</h2>{report.strengths.length?<ul className="list-disc pl-5 mt-4 space-y-2 text-sm">{report.strengths.map(s=><li key={s}>{s}</li>)}</ul>:<p className="mt-4 text-sm text-slate-600">No checklist signals detected in the available evidence.</p>}</section><section className={panel}><h2 className="text-xl font-bold flex gap-2"><AlertCircle className="text-amber-600"/> Improvement areas</h2>{report.improvementIdeas.length?<ul className="list-disc pl-5 mt-4 space-y-2 text-sm">{report.improvementIdeas.map(s=><li key={s}>{s}</li>)}</ul>:<p className="mt-4 text-sm text-slate-600">All checklist signals observed. Review their actual contents and results independently.</p>}</section></div>
+ <section className={panel}><h2 className="text-xl font-bold">Career impact and resume suggestions</h2><p className="mt-2 text-slate-600">Career impact is not scored. Use real implementation and testing evidence to communicate your own contribution.</p><ul className="list-disc pl-5 mt-4 space-y-2">{report.resumeSuggestions.map(s=><li key={s}>{s}</li>)}</ul><div className="flex flex-wrap gap-3 mt-5"><button className={secondary} onClick={()=>navigate("/projects")}>Document in my portfolio</button><button className={secondary} onClick={()=>navigate("/resume-analysis")}>Review my resume</button><button className={secondary} onClick={()=>navigate("/roadmap")}>View career roadmap</button></div></section>
+ <p className="text-xs text-slate-500">Source: anonymous GitHub REST API repository metadata and git tree endpoints. Review version: {report.version}. <a className="text-[#6B5CF6]" href="https://docs.github.com/en/rest/git/trees" target="_blank" rel="noopener noreferrer">GitHub documentation ↗</a></p>
+ </>}
+ </RecordLayout>;
 }

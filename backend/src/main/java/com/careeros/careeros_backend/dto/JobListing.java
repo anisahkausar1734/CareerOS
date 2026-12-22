@@ -11,6 +11,13 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class JobListing {
 
+    private String id;
+    private String source;
+    private String publisher;
+    private String employmentType;
+    private String postedAt;
+    private Boolean remote;
+
     private String title;
 
     private String company;
@@ -20,4 +27,6 @@ public class JobListing {
     private String applyLink;
 
     private String description;
+    private java.util.List<String> roleTerms;
+    private java.util.List<String> declaredSkillTerms;
 }

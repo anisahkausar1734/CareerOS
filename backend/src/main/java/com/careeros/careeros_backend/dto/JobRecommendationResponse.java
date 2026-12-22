@@ -16,4 +16,9 @@ public class JobRecommendationResponse {
     private String targetRole;
 
     private List<JobListing> jobs;
+    private Boolean cacheHit;
+    private String fetchedAt;
+    private String expiresAt;
+    private String personalization;
+    private String source;
 }

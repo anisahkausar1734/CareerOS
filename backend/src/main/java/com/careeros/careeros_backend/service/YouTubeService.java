@@ -30,6 +30,7 @@ public class YouTubeService {
     searchVideos(
             String skill
     ) {
+        requireReviewedIntegration();
 
         var cached =
                 learningVideoRepository
@@ -207,5 +208,8 @@ JSONArray items =
         );
 
         return videos;
+    }
+    private static void requireReviewedIntegration() {
+        throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "External integration is disabled pending privacy, consent and configuration review");
     }
 }

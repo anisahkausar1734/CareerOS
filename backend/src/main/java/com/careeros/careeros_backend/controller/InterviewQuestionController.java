@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/interview")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "http://localhost:5173")
 public class InterviewQuestionController {
 
     private final InterviewQuestionService

@@ -30,6 +30,7 @@ public class AdzunaJobService {
             String role,
             String city
     ) {
+        requireReviewedIntegration();
 
         try {
 
@@ -142,5 +143,8 @@ System.out.println(
 
             return List.of();
         }
+    }
+    private static void requireReviewedIntegration() {
+        throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "External integration is disabled pending privacy, consent and configuration review");
     }
 }

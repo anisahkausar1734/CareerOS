@@ -1,28 +1,22 @@
 package com.careeros.careeros_backend.controller;
 
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.LearningResourceResponse;
 import com.careeros.careeros_backend.service.LearningResourceService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/resources")
 @RequiredArgsConstructor
-@CrossOrigin(
-        origins = "http://localhost:5173"
-)
 public class LearningResourceController {
-
-    private final LearningResourceService
-            learningResourceService;
-
+    private final LearningResourceService service;
+    @GetMapping("/me")
+    public ResponseEntity<LearningResourceResponse> getOwnResources(){return privateReport(service.getResources(AccountAccess.currentEmail()));}
     @GetMapping("/{email}")
-    public LearningResourceResponse
-    getResources(
-            @PathVariable String email
-    ) {
-
-        return learningResourceService
-                .getResources(email);
+    public ResponseEntity<LearningResourceResponse> getResources(@PathVariable String email){return privateReport(service.getResources(AccountAccess.requireEmail(email)));}
+    private static ResponseEntity<LearningResourceResponse> privateReport(LearningResourceResponse report){
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(report);
     }
 }

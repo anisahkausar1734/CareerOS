@@ -1,3 +1,5 @@
+import { getIdentity, logout } from "../services/session.js";
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -48,7 +50,7 @@ import {
 
 function DashboardPage() {
 
-const navigate = useNavigate();  
+const navigate = useNavigate();
 
 const [profile, setProfile] =
   useState(null);
@@ -62,8 +64,8 @@ const [projectIntel, setProjectIntel] =
 const [resumeAnalysis, setResumeAnalysis] =
   useState(null);
 
-const [internshipScore, setInternshipScore] =
-  useState(0);
+const [trackedCount, setTrackedCount] =
+  useState(null);
 
 const [search, setSearch] = useState("");
 
@@ -77,7 +79,7 @@ const menuRef = useRef(null);
 
 const fullName =
   profile?.fullName ||
-  localStorage.getItem("fullName") ||
+  getIdentity("fullName") ||
   "CareerOS User";
 
 const firstName =
@@ -119,8 +121,8 @@ const currentMilestone = (() => {
     if (!profile?.hasResume)
         return "Upload your resume";
 
-    if (!resumeAnalysis)
-        return "Improve your ATS score";
+    if (resumeAnalysis?.status !== "READY")
+        return "Review your resume";
 
     return "Start applying for opportunities";
 
@@ -223,6 +225,7 @@ const pages = [
     name: "Mock Interview",
     path: "/interview"
   },
+  {name: "Interview Prep", path: "/interview-prep"},
 
   {
     name: "Career Progress",
@@ -230,11 +233,11 @@ const pages = [
   },
 
   {
-    name: "AI Career Mentor",
+    name: "Career Mentor",
     path: "/ai-mentor"
   }
 
-];  
+];
 
 const filteredPages = useMemo(() => {
 
@@ -284,7 +287,7 @@ const journeyCards = [
     title: "Learn",
     description: "Gain industry-ready skills through guided resources.",
     status:
-      roadmap?.completionPercentage
+      roadmap?.completionPercentage != null
         ? `${roadmap.completionPercentage}% Complete`
         : "Not Started",
     progress: roadmap?.completionPercentage ?? 0,
@@ -296,10 +299,10 @@ const journeyCards = [
     number: "4",
     icon: <FileText size={22} />,
     title: "Prepare",
-    description: "Strengthen projects, resume and ATS score.",
+    description: "Strengthen projects and review your resume.",
     status:
-      `${resumeAnalysis?.atsScore ?? 0}% ATS`,
-    progress: resumeAnalysis?.atsScore ?? 0,
+      `${resumeAnalysis?.reviewScore == null ? "Not assessed" : resumeAnalysis.reviewScore+"% checklist"}`,
+    progress: resumeAnalysis?.reviewScore ?? 0,
     active: profile?.currentStage === "RESUME_COMPLETED",
     route: "/resume-center"
   },
@@ -310,8 +313,8 @@ const journeyCards = [
     title: "Apply",
     description: "Discover internships and jobs aligned with your profile.",
     status:
-      `${internshipScore}% Ready`,
-    progress: internshipScore,
+      `${trackedCount == null ? "Not loaded" : trackedCount+" tracked"}`,
+    progress: 0,
     active: profile?.currentStage === "JOBS_COMPLETED",
     route: "/jobs"
   },
@@ -345,8 +348,8 @@ const journeyCards = [
         icon: "⚠️",
         title: "Needs Attention",
         value:
-            resumeAnalysis?.weaknesses?.[0] ??
-            "No weaknesses detected",
+            resumeAnalysis?.gaps?.[0] ??
+            "Review your document",
         color: "amber"
     },
 
@@ -361,9 +364,9 @@ const journeyCards = [
 
     {
         icon: "🚀",
-        title: "Top Priority Skill",
+        title: "Next Roadmap Milestone",
         value:
-            roadmap?.topPrioritySkills?.[0] ??
+            roadmap?.milestones?.find(m=>!m.completed)?.title ??
             "Skill analysis pending",
         color: "blue"
     }
@@ -417,17 +420,15 @@ const journeyCards = [
   try {
 
     const email =
-      localStorage.getItem(
-        "email"
-      );
+      getIdentity("email");
 
 
      const results = await Promise.allSettled([
-    axios.get(`http://localhost:8080/api/student-profile/${email}`),
-    axios.get(`http://localhost:8080/api/resume-analysis/cached/${email}`),
-    axios.get(`http://localhost:8080/api/roadmap/cached/${email}`),
-    axios.get(`http://localhost:8080/api/internship/${email}`),
-    axios.get(`http://localhost:8080/api/projects/intelligence/${email}`)
+    axios.get(`${API_ORIGIN}/api/student-profile/${email}`),
+    axios.get(`${API_ORIGIN}/api/resume-analysis/me`),
+    axios.get(`${API_ORIGIN}/api/roadmap/me`),
+    axios.get(`${API_ORIGIN}/api/applications/me`),
+    axios.get(`${API_ORIGIN}/api/portfolio/me`)
 ]);
 
 const [
@@ -438,14 +439,11 @@ const [
     projectResponse
 ] = results;
 
-
-console.log("Profile Loaded:", profileResponse.data);
    if (profileResponse.status === "fulfilled") {
 
     setProfile(profileResponse.value.data);
 
 }
-    console.log("setProfile executed");
 
    if (resumeResponse.status === "fulfilled") {
 
@@ -455,7 +453,7 @@ console.log("Profile Loaded:", profileResponse.data);
 
    if (roadmapResponse.status === "fulfilled") {
 
-    setRoadmap(roadmapResponse.value.data);
+    setRoadmap(roadmapResponse.value.data?.status === "READY" ? roadmapResponse.value.data : null);
 
 }
 
@@ -467,21 +465,19 @@ console.log("Profile Loaded:", profileResponse.data);
 
    if (internshipResponse.status === "fulfilled") {
 
-    setInternshipScore(
-        internshipResponse.value.data?.readinessScore || 0
-    );
+    setTrackedCount(Array.isArray(internshipResponse.value.data) ? internshipResponse.value.data.length : null);
   }
 
   }
   catch(error)
   {
-    console.log(error);
+
   }
-  
+
 };
 
 
-  
+
 const careerFocus = (() => {
 
     if (!profile)
@@ -805,8 +801,6 @@ ml-[240px]
             <button
              onClick={() => {
 
-    console.log("Edit button clicked");
-
     navigate("/profile/edit");
 
     setShowMenu(false);
@@ -834,9 +828,9 @@ ml-[240px]
             <div className="border-t border-slate-100" />
 
             <button
-              onClick={() => {
+              onClick={async () => {
 
-                localStorage.clear();
+                await logout().catch(()=>{ alert("Could not log out. Please retry while the server is available."); throw new Error("Logout failed"); });
 
                 navigate("/");
 
@@ -978,7 +972,7 @@ ml-[240px]
 
     </span>
 
-    
+
 
 </h1>
 
@@ -1199,7 +1193,7 @@ ml-[240px]
     "
 >
 
-    
+
 
     Your Snapshot
 
@@ -1320,7 +1314,7 @@ font-medium">
 
         </div>
 
-    
+
         <p
             className="
                 mt-3
@@ -1338,7 +1332,7 @@ font-medium">
 
 </div>
 
-    
+
 
 {/* VALUE PREPOSITION */}
 
@@ -1458,12 +1452,12 @@ Follow the next learning milestones towards your dream role.
 />
 
 <ActionCard
-  title="Practice Mock Interview"
+  title="Practice Interview Questions"
   description="
-Prepare for technical and HR interviews with AI guidance.
+Practice curated technical questions with hints and answer checkpoints.
 "
-  buttonText="Start Interview"
-  route="/interview"
+  buttonText="Start Practice"
+  route="/interview-prep"
 />
 
   </div>
@@ -1738,8 +1732,8 @@ badge="Projects"
 title="Project Portfolio"
 
 description="
-Build industry-grade projects
-and improve project intelligence.
+Document the projects you built
+and your individual contributions.
 "
 
 route="/projects"
@@ -1770,15 +1764,14 @@ icon={<User size={22}/>}
 
 badge="Interview"
 
-title="Mock Interview"
+title="Interview Prep"
 
 description="
-Practice technical
-and HR interviews
-with AI.
+Practice curated technical questions
+with local hints and checkpoints.
 "
 
-route="/interview"
+route="/interview-prep"
 
 />
 
@@ -1863,12 +1856,13 @@ route="/career-intelligence"
     "
   >
 
-  
+
 <SnapshotCard
 
-title="ATS Score"
+title="Role terms mentioned"
 
-value={resumeAnalysis?.atsScore ?? 0}
+value={resumeAnalysis?.roleCoverage ?? null}
+neutral
 
 icon={<BarChart3 size={22}/>}
 
@@ -1876,15 +1870,16 @@ iconBg="bg-blue-50"
 iconColor="text-blue-600"
 progressColor="bg-blue-500"
 
-subtitle="Compatibility with ATS systems."
+subtitle="Local role term mentions, not ATS compatibility."
 
 />
 
 <SnapshotCard
 
-title="Resume Score"
+title="Document checklist"
 
-value={resumeAnalysis?.resumeScore ?? 0}
+value={resumeAnalysis?.reviewScore ?? null}
+neutral
 
 icon={<FileText size={22}/>}
 
@@ -1892,7 +1887,7 @@ iconBg="bg-violet-50"
 iconColor="text-violet-600"
 progressColor="bg-violet-500"
 
-subtitle="AI evaluation of your resume."
+subtitle="Five text checklist signals; not recruiter evaluation."
 
 />
 
@@ -1900,9 +1895,10 @@ subtitle="AI evaluation of your resume."
 
 <SnapshotCard
 
-title="Project Score"
+title="Documented projects"
 
-value={projectIntel?.overallProjectScore ?? 0}
+value={Array.isArray(projectIntel) ? projectIntel.length : null}
+countOnly
 
 icon={<Rocket size={22}/>}
 
@@ -1910,15 +1906,16 @@ iconBg="bg-emerald-50"
 iconColor="text-emerald-600"
 progressColor="bg-emerald-500"
 
-subtitle="Overall quality of your projects."
+subtitle="Private, self-reported project records."
 
 />
 
 <SnapshotCard
 
-title="Internship Readiness"
+title="Tracked opportunities"
 
-value={internshipScore ?? 0}
+value={trackedCount}
+countOnly
 
 icon={<Briefcase size={22}/>}
 
@@ -1926,15 +1923,16 @@ iconBg="bg-amber-50"
 iconColor="text-amber-600"
 progressColor="bg-amber-500"
 
-subtitle="Likelihood of internship success."
+subtitle="Entries in your personal tracker, not applications sent."
 
 />
 
 <SnapshotCard
 
-title="Role Alignment"
+title="Completed projects"
 
-value={projectIntel?.averageRoleAlignment ?? 0}
+value={Array.isArray(projectIntel) ? projectIntel.filter(p=>p.status==="COMPLETED").length : null}
+countOnly
 
 icon={<Target size={22}/>}
 
@@ -1942,7 +1940,7 @@ iconBg="bg-pink-50"
 iconColor="text-pink-600"
 progressColor="bg-pink-500"
 
-subtitle="Alignment with your dream role."
+subtitle="Projects marked completed by you."
 
 />
 
@@ -2360,14 +2358,17 @@ iconBg,
 
 iconColor,
 
-progressColor
+progressColor,
+neutral = false,
+countOnly = false
 
 })
 
 {
 
     const getStatus = () => {
-
+        if (countOnly) return value == null ? "Not loaded" : "Private records";
+        if (neutral) return value == null ? "Not assessed" : "Local review";
         if (value >= 85)
             return "Excellent";
 
@@ -2384,7 +2385,7 @@ progressColor
 
 
     const getStatusColor = () => {
-
+        if (neutral || countOnly) return "bg-violet-100 text-violet-700";
         if (value >= 85)
             return "bg-emerald-100 text-emerald-700";
 
@@ -2470,10 +2471,10 @@ progressColor
                     text-slate-900
                 "
             >
-                {value}%
+                {value == null ? "—" : countOnly ? value : value+"%"}
             </h2>
 
-            <div
+            {!countOnly && <div
                 className="
                     mt-5
                     h-2
@@ -2486,7 +2487,7 @@ progressColor
                 <div
 
                     style={{
-                        width: `${value}%`
+                        width: `${value ?? 0}%`
                     }}
 
                     className={`
@@ -2499,7 +2500,7 @@ progressColor
 `}
                 />
 
-            </div>
+            </div>}
 
             <p
                 className="
@@ -2613,7 +2614,7 @@ function ActionCard({
 
   const navigate = useNavigate();
 
- 
+
 
   return (
 

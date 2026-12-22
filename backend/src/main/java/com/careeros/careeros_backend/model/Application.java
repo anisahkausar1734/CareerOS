@@ -28,4 +28,8 @@ public class Application {
     private LocalDate applicationDate;
 
     private String notes;
+    private String listingId;
+    private String listingUrl;
+    private LocalDate savedDate;
+    private LocalDate updatedDate;
 }

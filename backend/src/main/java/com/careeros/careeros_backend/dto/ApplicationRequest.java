@@ -10,4 +10,7 @@ public class ApplicationRequest {
     private String role;
     private String status;
     private String notes;
+    private String listingId;
+    private String listingUrl;
+    private java.time.LocalDate applicationDate;
 }

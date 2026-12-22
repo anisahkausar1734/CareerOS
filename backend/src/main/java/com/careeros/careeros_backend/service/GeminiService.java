@@ -22,6 +22,7 @@ public class GeminiService {
     public String askGemini(
             String prompt
     ) {
+        requireReviewedIntegration();
 
         String url =
                 "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="
@@ -108,6 +109,7 @@ public class GeminiService {
 public String askGeminiCustom(
         String prompt
 ) {
+        requireReviewedIntegration();
 
     try {
 
@@ -201,4 +203,7 @@ public String askGeminiCustom(
     throw new RuntimeException(e);
 }
 }
+    private static void requireReviewedIntegration() {
+        throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "External integration is disabled pending privacy, consent and configuration review");
+    }
 }

@@ -1,3 +1,5 @@
+import { getIdentity } from "../services/session.js";
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Sidebar from "../components/Sidebar";
@@ -37,7 +39,7 @@ function ProfilePage() {
 
     const [profile, setProfile] = useState(null);
 
-    const email = localStorage.getItem("email");
+    const email = getIdentity("email");
 
     const navigate = useNavigate();
 
@@ -50,14 +52,12 @@ function ProfilePage() {
         try {
 
             const response = await axios.get(
-                `http://localhost:8080/api/student-profile/${email}`
+                `${API_ORIGIN}/api/student-profile/${email}`
             );
 
             setProfile(response.data);
 
         } catch (error) {
-
-            console.error(error);
 
         }
 
@@ -118,7 +118,7 @@ pt-7
 pb-10
 "
 >
-    
+
                        {/* ================= PAGE HEADER ================= */}
 
 <div
@@ -132,7 +132,7 @@ pb-10
 
     <div>
 
-       
+
        <h1
             className="
                 text-[34px]
@@ -228,7 +228,7 @@ divide-[#ECEAF5]
 "
 >
 
-        
+
 
        {/* ================= LEFT ================= */}
 
@@ -315,7 +315,7 @@ py-2
                 className="
                     text-[14px]
                     text-slate-800
-                    
+
                 "
             >
                 {profile?.email}
@@ -343,7 +343,7 @@ py-2
             <p
                 className="
                     text-[14px]
-                    text-slate-800 
+                    text-slate-800
                 "
             >
                 {profile?.phoneNumber || "Not Added"}
@@ -386,7 +386,7 @@ py-2
             Career Readiness
         </p>
 
-      
+
 
     </div>
 
@@ -909,15 +909,15 @@ border-[#F1F2F7]
 
     </div>
 
-   
+
 
 </div>
-       
+
     </div>
 
 
 
-    
+
 {/* ================= CAREER PROFILE ================= */}
 
 <div

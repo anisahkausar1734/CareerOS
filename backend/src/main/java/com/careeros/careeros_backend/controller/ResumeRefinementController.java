@@ -1,5 +1,7 @@
 package com.careeros.careeros_backend.controller;
 
+import com.careeros.careeros_backend.security.OwnershipGuard;
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.ResumeRefinementRequestDTO;
 import com.careeros.careeros_backend.dto.ResumeRefinementResponseDTO;
 import com.careeros.careeros_backend.service.ResumeRefinementService;
@@ -14,8 +16,8 @@ import org.springframework.web.bind.annotation.*;
         "/api/resume-refinement"
 )
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class ResumeRefinementController {
+    private final OwnershipGuard ownershipGuard;
 
     private final ResumeRefinementService
             resumeRefinementService;
@@ -27,6 +29,7 @@ public class ResumeRefinementController {
             @RequestBody
             ResumeRefinementRequestDTO request
     ) {
+        request.setEmail(AccountAccess.ownOrReject(request.getEmail()));
 
         return ResponseEntity.ok(
                 resumeRefinementService
@@ -42,6 +45,7 @@ getHistory(
         @PathVariable
         String email
 ) {
+        email = AccountAccess.requireEmail(email);
 
     return ResponseEntity.ok(
             resumeRefinementService
@@ -57,6 +61,7 @@ getVersion(
         @PathVariable
         String id
 ) {
+        ownershipGuard.refinement(id);
 
     return ResponseEntity.ok(
             resumeRefinementService

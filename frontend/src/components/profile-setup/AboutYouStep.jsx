@@ -99,7 +99,7 @@ function AboutYouStep({
                 />
 
                 <Input
-                    label="Phone Number"
+                    label="Phone Number (optional)"
                     name="phoneNumber"
                     value={formData.phoneNumber}
                     onChange={handleChange}
@@ -111,6 +111,11 @@ function AboutYouStep({
                     value={formData.collegeName}
                     onChange={handleChange}
                 />
+
+                <div>
+                    <Input label="Student ID (optional, private)" name="studentId" value={formData.studentId || ""} onChange={handleChange}/>
+                    <p className="text-sm text-slate-500 mt-1">Self-reported. Not university-verified or used to sign in.</p>
+                </div>
 
                 <Input
                     label="Degree"

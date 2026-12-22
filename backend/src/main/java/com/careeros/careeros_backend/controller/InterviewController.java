@@ -1,5 +1,7 @@
 package com.careeros.careeros_backend.controller;
 
+import com.careeros.careeros_backend.security.OwnershipGuard;
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.*;
 import com.careeros.careeros_backend.service.InterviewService;
 import lombok.RequiredArgsConstructor;
@@ -9,8 +11,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/interview")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class InterviewController {
+    private final OwnershipGuard ownershipGuard;
 
     private final InterviewService interviewService;
 
@@ -19,6 +21,7 @@ public class InterviewController {
             @RequestBody
             StartInterviewRequest request
     ) {
+        request.setEmail(AccountAccess.ownOrReject(request.getEmail()));
         return interviewService
                 .startInterview(request);
     }
@@ -28,6 +31,7 @@ public class InterviewController {
             @RequestBody
             SubmitAnswerRequest request
     ) {
+        ownershipGuard.interview(request.getSessionId());
         return interviewService
                 .submitAnswer(request);
     }
@@ -37,6 +41,7 @@ public InterviewReportResponse endInterview(
         @RequestBody
         EndInterviewRequest request
 ) {
+        ownershipGuard.interview(request.getSessionId());
 
     return interviewService.generateReport(
             request.getSessionId()
@@ -47,7 +52,7 @@ public List<InterviewHistoryResponse>
 getInterviewHistory() {
 
     return interviewService
-            .getInterviewHistory();
+            .getInterviewHistory(AccountAccess.currentEmail());
 }
 
 }

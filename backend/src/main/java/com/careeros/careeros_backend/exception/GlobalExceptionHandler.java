@@ -58,6 +58,14 @@ handleResumeAnalysisException(
             HttpStatus.BAD_REQUEST
     );
 }
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<AuthResponse> handleStatus(org.springframework.web.server.ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(AuthResponse.builder().success(false).message(ex.getReason()).build());
+    }
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<AuthResponse> handleUploadSize(org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        return ResponseEntity.status(413).body(AuthResponse.builder().success(false).message("PDF exceeds upload limit").build());
+    }
     @ExceptionHandler(Exception.class)
     public ResponseEntity<AuthResponse> handleException(
             Exception ex
@@ -65,7 +73,7 @@ handleResumeAnalysisException(
 
         AuthResponse response = AuthResponse.builder()
                 .success(false)
-                .message("Something went wrong: " + ex.getMessage())
+                .message("Something went wrong. Please try again later.")
                 .build();
 
         return new ResponseEntity<>(

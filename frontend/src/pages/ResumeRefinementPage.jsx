@@ -1,3 +1,5 @@
+import { getIdentity } from "../services/session.js";
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
 
@@ -38,13 +40,11 @@ const [compareB, setCompareB] =
   try {
 
     const email =
-      localStorage.getItem(
-        "email"
-      );
+      getIdentity("email");
 
     const response =
       await axios.get(
-        `http://localhost:8080/api/resumes/${email}`
+        `${API_ORIGIN}/api/resumes/${email}`
       );
 
     setResume(
@@ -65,13 +65,11 @@ const loadHistory =
     try {
 
       const email =
-        localStorage.getItem(
-          "email"
-        );
+        getIdentity("email");
 
       const response =
         await axios.get(
-          `http://localhost:8080/api/resume-refinement/history/${email}`
+          `${API_ORIGIN}/api/resume-refinement/history/${email}`
         );
 
       setHistory(
@@ -95,13 +93,11 @@ const loadHistory =
         setLoading(true);
 
         const email =
-          localStorage.getItem(
-            "email"
-          );
+          getIdentity("email");
 
         const response =
           await axios.post(
-            "http://localhost:8080/api/resume-refinement/generate",
+            `${API_ORIGIN}/api/resume-refinement/generate`,
             {
               email,
               companyName,
@@ -150,7 +146,7 @@ const loadVersion =
 
       const response =
         await axios.get(
-          `http://localhost:8080/api/resume-refinement/history/version/${id}`
+          `${API_ORIGIN}/api/resume-refinement/history/version/${id}`
         );
 
       setResult(
@@ -175,7 +171,7 @@ const loadVersion =
 
       const response =
         await axios.get(
-          `http://localhost:8080/api/resume-refinement/history/version/${id}`
+          `${API_ORIGIN}/api/resume-refinement/history/version/${id}`
         );
 
       if(side === "A") {
@@ -207,7 +203,7 @@ const downloadPdf =
 
       const response =
         await axios.post(
-          "http://localhost:8080/api/resume-pdf/download",
+          `${API_ORIGIN}/api/resume-pdf/download`,
           {
             refinedResume:
               result.refinedResume
@@ -419,7 +415,7 @@ const downloadPdf =
       </div>
 
       <a
-        href={resume.resumeUrl}
+        href={`${API_ORIGIN}${resume.resumeUrl}`}
         target="_blank"
         rel="noreferrer"
         className="

@@ -1,5 +1,6 @@
 package com.careeros.careeros_backend.controller;
 
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.*;
 import com.careeros.careeros_backend.service.InternshipMatchService;
 
@@ -12,20 +13,20 @@ import org.springframework.web.bind.annotation.*;
         "/api/internship-match"
 )
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class InternshipMatchController {
 
     private final InternshipMatchService
             internshipMatchService;
 
-   
+
     @PostMapping("/analyze")
 public InternshipMatchResponseDTO analyze(
         @RequestBody
         InternshipMatchRequestDTO request
 ) {
+        request.setEmail(AccountAccess.ownOrReject(request.getEmail()));
 
-    System.out.println(request);
+
 
     return internshipMatchService
             .analyzeMatch(request);

@@ -1,3 +1,5 @@
+import { getIdentity } from "../services/session.js";
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Navbar from "../components/Navbar";
@@ -15,11 +17,11 @@ function CompanyReadinessPage() {
     try {
 
       const email =
-        localStorage.getItem("email");
+        getIdentity("email");
 
       const response =
         await axios.get(
-          `http://localhost:8080/api/career/company-readiness/${email}`
+          `${API_ORIGIN}/api/career/company-readiness/${email}`
         );
 
       setData(response.data);

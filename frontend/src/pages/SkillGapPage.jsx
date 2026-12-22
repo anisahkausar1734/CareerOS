@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Sidebar from "../components/Sidebar";
@@ -33,225 +34,36 @@ FileText
 
 
 
-const getSkillLevelMessage = (level) => {
-
-    if (level < 25) {
-
-        return {
-            title: "Building Foundation",
-subtitle: "Start with core skills.",
-            color: "#EF4444"
-        };
-
-    }
-
-    if (level < 50) {
-
-        return {
-            title: "Making Progress",
-subtitle: "Keep building momentum.",
-            color: "#F59E0B"
-        };
-
-    }
-
-    if (level < 75) {
-
-        return {
-           title: "Growing Strong",
-subtitle: "Focus on advanced skills.",
-            color: "#3B82F6"
-        };
-
-    }
-
-    return {
-
-        title: "Nearly Ready",
-subtitle: "Polish with projects.",
-        color: "#22C55E"
-
-    };
-
-};
-
-const getCurrentLevel = (skillLevel) => {
-
-   if (skillLevel < 25)
-    return {
-        title: "Foundation",
-        subtitle: "Build your foundation.",
-        badge: "Level 1 of 5",
-        badgeBg: "#F3F4F6",
-        badgeText: "#6B7280"
-    };
-
-    if (skillLevel < 50)
-        return {
-            title: "Foundation",
-            subtitle: "Core skills are taking shape.",
-            badge: "Level 2 of 5",
-            badgeBg: "#EAF2FF",
-            badgeText: "#2563EB"
-        };
-
-    if (skillLevel < 75)
-        return {
-            title: "Intermediate",
-            subtitle: "You're becoming job capable.",
-            badge: "Level 3 of 5",
-            badgeBg: "#F3EEFF",
-            badgeText: "#7C3AED"
-        };
-
-    if (skillLevel < 90)
-        return {
-            title: "Advanced",
-            subtitle: "You're almost industry ready.",
-            badge: "Level 4 of 5",
-            badgeBg: "#E8F8EE",
-            badgeText: "#16A34A"
-        };
-
-    return {
-        title: "Industry Ready",
-        subtitle: "Ready to compete for top roles.",
-        badge: "Level 5 of 5",
-        badgeBg: "#FFF7E8",
-        badgeText: "#D97706"
-    };
-
-};
-
-
-const getLearningPace = (skillLevel, timeToJobReady) => {
-
-    if (skillLevel < 25)
-        return {
-            title: "Accelerated",
-            subtitle: "Focus on core foundations",
-            badge: "High Priority",
-            badgeBg: "#FEF3C7",
-            badgeText: "#D97706"
-        };
-
-    if (skillLevel < 50)
-        return {
-            title: "Balanced",
-            subtitle: "Steady weekly progress",
-            badge: "On Track",
-            badgeBg: "#DBEAFE",
-            badgeText: "#2563EB"
-        };
-
-    if (skillLevel < 75)
-        return {
-            title: "Consistent",
-            subtitle: "Continue building projects",
-            badge: "Good Progress",
-            badgeBg: "#F3E8FF",
-            badgeText: "#7C3AED"
-        };
-
-    if (skillLevel < 90)
-        return {
-            title: "Advanced",
-            subtitle: "Focus on specialization",
-            badge: "Excellent",
-            badgeBg: "#DCFCE7",
-            badgeText: "#16A34A"
-        };
-
-    return {
-        title: "Industry Ready",
-        subtitle: "Ready for internships and placements",
-        badge: "Outstanding",
-        badgeBg: "#FFF7ED",
-        badgeText: "#EA580C"
-    };
-
-};
-
-
-const getMissingSkillStatus = (count) => {
-
-    if (count <= 2)
-        return {
-            title: "Excellent",
-            subtitle: "Almost complete.",
-            badge: "Nearly Complete",
-            badgeBg: "#DCFCE7",
-            badgeText: "#16A34A"
-        };
-
-    if (count <= 5)
-        return {
-            title: "Moderate",
-            subtitle: "Keep learning.",
-            badge: "Keep Learning",
-            badgeBg: "#DBEAFE",
-            badgeText: "#2563EB"
-        };
-
-    if (count <= 8)
-        return {
-            title: "Significant",
-            subtitle: "Focus.",
-            badge: "High Priority",
-            badgeBg: "#FEF3C7",
-            badgeText: "#D97706"
-        };
-
-    return {
-        title: "Critical",
-        subtitle: "Start immediately.",
-        badge: "Start Now",
-        badgeBg: "#FEE2E2",
-        badgeText: "#DC2626"
-    };
-
-};
-
-
+const missingStatus = count => ({
+  title: count === 0 ? "No stated gaps" : "Skills to practice",
+  subtitle: count === 0 ? "Validate skills in practice" : "Unlisted in your profile",
+  badge: "Role rubric", badgeBg: "#F0EDFF", badgeText: "#6B5CF6"
+});
 
 function SkillGapPage() {
 
-  const [data, setData] =
-    useState(null);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const navigate = useNavigate();
+  const endpoint = `${API_ORIGIN}/api/career/skill-gap/me`;
 
-  
-    const navigate = useNavigate();
-
-  const [loading, setLoading] =
-    useState(true);
-
-  useEffect(() => {
-    loadSkillGap();
-  }, []);
-
-  const loadSkillGap = async () => {
-
-    try {
-
-      const email =
-        localStorage.getItem("email");
-
-      const response =
-        await axios.get(
-          `http://localhost:8080/api/career/skill-gap/${email}`
-        );
-
-      setData(response.data);
-
-    } catch (error) {
-
-      console.log(error);
-
-    } finally {
-
-      setLoading(false);
-    }
-  };
+  async function loadSkillGap() {
+    setLoading(true); setError(""); setNotice(""); setData(null);
+    try { const response = await axios.get(endpoint); setData(response.data); }
+    catch (e) { setError(e.response?.status === 401 ? "Please sign in again." : "Analysis is unavailable. Please retry or check that the updated local backend is running."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { loadSkillGap(); }, []);
+  async function saveReport() {
+    if (saving) return;
+    setSaving(true); setNotice("");
+    try { const response = await axios.post(endpoint, {}); setData(response.data); setNotice(response.data.saved ? "Report saved privately to your account." : "Update your profile before saving a report."); }
+    catch (e) { setNotice("Could not save this report. Please try again."); }
+    finally { setSaving(false); }
+  }
 
 const InsightCard = ({
     title,
@@ -338,30 +150,10 @@ const InsightCard = ({
 
 );
 
-const skillLevel =
-    data?.skillMatchPercentage || 0;
-
-const currentLevel =
-    getCurrentLevel(skillLevel);
-
-const currentLearningStep = 1;    
-
-const learningPace =
-    getLearningPace(
-        skillLevel,
-        data?.timeToJobReady
-    );
-
-const totalMissingSkills =
-    (data?.foundationSkills?.length || 0) +
-    (data?.advancedSkills?.length || 0);  
-    
-const hasSkills =
-    data?.currentSkills?.length > 0;
-
-const missingSkillStatus =
-    getMissingSkillStatus(totalMissingSkills);    
-
+const skillLevel = data?.skillMatchPercentage ?? 0;
+const totalMissingSkills = data?.missingSkills?.length ?? 0;
+const hasSkills = (data?.currentSkills?.length ?? 0) > 0;
+const missingSkillStatus = missingStatus(totalMissingSkills);
 
 const StatCard = ({
     icon,
@@ -461,7 +253,7 @@ footerColor
                     <div
                         className="h-full rounded-full"
                         style={{
-                            width: `${Math.max(progress || 0,2)}%`,
+                            width: `${Math.max(0, Math.min(100, progress || 0))}%`,
                             background: iconColor
                         }}
                     />
@@ -713,18 +505,17 @@ const ResourceCard = ({
 
 );
 
-const skillInsight =
-    getSkillLevelMessage(
-        data?.skillMatchPercentage || 0
-    );
-
-  if (loading) {
-
-    return (
-      <h2 className="text-center mt-10">
-        Loading Skill Gap Analysis...
-      </h2>
-    );
+  // Never render ordinary score cards for a missing profile, unsupported role, or failed request.
+  if (loading || error || data?.analysisStatus !== "READY") {
+    return <div className="min-h-screen bg-[#F7F8FC]"><Sidebar/><main className="ml-[235px] p-8 max-w-[1350px]">
+      <h1 className="text-[34px] font-bold text-[#1E2340]">Skill Gap Analysis</h1>
+      <section className="mt-7 bg-white border border-[#ECEAF5] rounded-[26px] p-7" aria-live="polite">
+        <h2 className="text-xl font-semibold text-[#1E2340]">{loading ? "Loading skill gap analysis…" : error ? "Analysis unavailable" : "Complete your career profile to continue"}</h2>
+        {!loading && <><p className="mt-3 text-slate-600">{error || data?.scoreExplanation || "No report is available yet."}</p>
+        {!error && data?.supportedRoles?.length > 0 && <><p className="mt-5 font-semibold text-[#1E2340]">Supported learning rubrics</p><div className="flex flex-wrap gap-2 mt-3">{data.supportedRoles.map(role=><span key={role} className="bg-violet-50 text-violet-700 rounded-full px-3 py-1 text-sm">{role}</span>)}</div></>}
+        <div className="mt-6 flex flex-wrap gap-3"><button onClick={()=>navigate("/profile/edit")} className="rounded-xl px-5 py-3 bg-[#6B5CF6] text-white font-semibold">Edit goal and skills</button><button onClick={loadSkillGap} className="rounded-xl px-5 py-3 border border-violet-200 text-[#6B5CF6] font-semibold">Retry analysis</button></div></>}
+        <p className="mt-5 text-sm text-slate-500">Rule-generated locally from your declared skills. No resume text, external AI or job-readiness prediction.</p>
+      </section></main></div>;
   }
 
   return (
@@ -736,6 +527,8 @@ const skillInsight =
     <main
         className="
             ml-[235px]
+            flex-1
+            min-w-0
             min-h-screen
             bg-[#F7F8FC]
             overflow-y-auto
@@ -776,12 +569,21 @@ const skillInsight =
             max-w-4xl
         "
     >
-        Here's your personalized skill gap summary for becoming a{" "}
+        Your declared skills compared with a curated learning rubric for{" "}
         <span className="font-semibold text-[#6B5CF6]">
             {data?.targetRole}
         </span>
     </p>
 
+<div className="mt-5 rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm leading-6 text-slate-700">
+  <p><strong className="text-[#6B5CF6]">Rule-generated guidance · {data.rubricVersion}</strong> — no external AI or resume data used.</p>
+  <p className="mt-1">{data.scoreExplanation}</p>
+  <div className="mt-3 flex flex-wrap items-center gap-3">
+    <button onClick={saveReport} disabled={saving || data.saved} className="rounded-xl px-4 py-2 bg-[#6B5CF6] text-white font-semibold disabled:opacity-60">{saving ? "Saving…" : data.saved ? "Report saved privately" : "Save this report"}</button>
+    <button onClick={loadSkillGap} className="rounded-xl px-4 py-2 bg-white border border-violet-200 text-[#6B5CF6] font-semibold">Refresh analysis</button>
+    {notice && <span role="status">{notice}</span>}
+  </div>
+</div>
 </div>
 
 {/* ================= QUICK STATS ================= */}
@@ -798,9 +600,9 @@ const skillInsight =
     icon={<Target size={18} />}
     iconBg="#FDECEC"
     iconColor="#E5484D"
-    title="Skill Level"
+    title="Skill Match"
     value={`${skillLevel}%`}
-    subtitle={skillInsight.subtitle}
+    subtitle="Declared coverage, not tested proficiency"
     progress={skillLevel}
 />
 
@@ -809,11 +611,11 @@ const skillInsight =
         iconBg="#EAFBF2"
         iconColor="#22C55E"
         title="Current Level"
-        value={currentLevel.title}
-        subtitle={currentLevel.subtitle}
-        footer={currentLevel.badge}
-footerBg={currentLevel.badgeBg}
-footerColor={currentLevel.badgeText}
+        value={data.currentStage}
+        subtitle="Coverage band, not proficiency level"
+        footer="Rubric band"
+footerBg="#F0EDFF"
+footerColor="#6B5CF6"
         footerType="badge"
     />
 
@@ -821,12 +623,12 @@ footerColor={currentLevel.badgeText}
         icon={<Clock3 size={18} />}
         iconBg="#EEF5FF"
         iconColor="#3B82F6"
-        title="Learning Pace"
-        value={learningPace.title}
-        subtitle={learningPace.subtitle}
-        footer={learningPace.badge}         
-        footerBg={learningPace.badgeBg}
-        footerColor={learningPace.badgeText}
+        title="Estimated Time"
+        value="Not estimated"
+        subtitle="Depends on practice and study schedule"
+        footer="No job-ready prediction"
+        footerBg="#EEF5FF"
+        footerColor="#2563EB"
         footerType="badge"
     />
 
@@ -938,6 +740,13 @@ footerColor={currentLevel.badgeText}
 
 
 
+    <div className="grid md:grid-cols-2 gap-4">
+  <SkillSection title="Top Gaps / Priority Skills" color="red" skills={data.prioritySkills}/>
+  <SkillSection title="Matched Requirements" color="emerald" skills={data.matchedSkills}/>
+  <SkillSection title="Core Requirements" color="violet" skills={data.coreSkills}/>
+  <SkillSection title="Entered Skills Outside This Rubric" color="blue" skills={data.unmappedSkills}/>
+</div>
+
     {/* ================= MISSING SKILLS ================= */}
 
     <div
@@ -967,7 +776,7 @@ footerColor={currentLevel.badgeText}
                 text-slate-500
             "
         >
-            Focus on these skills walking towards {" "}
+            Requirements not declared in your profile for {" "}
             <span className="font-medium">
                 {data?.targetRole}
             </span>
@@ -983,13 +792,13 @@ footerColor={currentLevel.badgeText}
         >
 
 <SkillSection
-    title="Foundation Skills"
+    title="Missing Foundation Skills"
     color="violet"
     skills={data?.foundationSkills}
 />
 
           <SkillSection
-    title="Advanced Skills"
+    title="Missing Advanced Skills"
     color="blue"
     skills={data?.advancedSkills}
 />
@@ -1056,7 +865,7 @@ footerColor={currentLevel.badgeText}
                     text-slate-500
                 "
             >
-                AI recommends learning these skills in this order for the fastest path to your dream role.
+                Suggested learning order: missing foundations before later specialization. Practice at a pace that fits your schedule.
             </p>
 
         </div>
@@ -1065,8 +874,9 @@ footerColor={currentLevel.badgeText}
 
 
 {/* Roadmap */}
+{data.learningOrder.length === 0 && <p className="mt-5 rounded-2xl bg-emerald-50 p-4 text-emerald-800">No stated gaps against this rubric. Practice and test the skills to verify proficiency.</p>}
 
-<div
+<div id="skill-gap-learning-order"
     className="
         mt-10
         flex
@@ -1241,7 +1051,7 @@ footerColor={currentLevel.badgeText}
                     text-[#1E2340]
                 "
             >
-                AI Career Guidance
+                Rule-Generated Career Guidance
             </h2>
 
             <p
@@ -1251,7 +1061,7 @@ footerColor={currentLevel.badgeText}
                     text-slate-500
                 "
             >
-                Personalized recommendations based on your current skills and career goal.
+                Practice guidance from the selected role rubric and your self-reported skills. It is not a live job-market analysis.
             </p>
 
         </div>
@@ -1274,7 +1084,7 @@ footerColor={currentLevel.badgeText}
     />
 
     <InsightCard
-        title="Employer Expectations"
+        title="Practice Expectations"
         icon={<BadgeCheck size={18} />}
         items={data?.employerExpectations ?? []}
     />
@@ -1316,7 +1126,7 @@ footerColor={currentLevel.badgeText}
     />
 
     <ResourceCard
-        title="Recommended Certifications"
+        title="Certification Guidance"
         icon={<Award size={20} />}
         items={data?.recommendedCertifications?.slice(0,6)}
     />
@@ -1328,6 +1138,8 @@ footerColor={currentLevel.badgeText}
     />
 
 </div>
+
+<div className="mt-4"><button onClick={()=>navigate("/resources")} className="rounded-xl px-5 py-3 bg-[#6B5CF6] text-white font-semibold">Open personalized Learning Resources</button></div>
 
 {/* ================= ROADMAP CTA ================= */}
 {/* ================= NEXT STEP ================= */}
@@ -1384,7 +1196,7 @@ footerColor={currentLevel.badgeText}
                     text-[#1E2340]
                 "
             >
-                Build Your Personalized Career Roadmap
+                Plan Your Next Learning Steps
             </h2>
 
             <p
@@ -1395,16 +1207,7 @@ footerColor={currentLevel.badgeText}
                     text-slate-600
                 "
             >
-                Based on your current skills and career goal, you're approximately
-                <span className="font-semibold text-[#6B5CF6]">
-                    {" "}{data?.timeToJobReady}
-                </span>
-                {" "}away from becoming job-ready.
-
-                Generate your AI-powered roadmap to receive
-                weekly milestones, recommended learning resources,
-                projects and progress tracking designed specifically
-                for your journey.
+                Open your roadmap to work through current gaps, build a project, and save milestone progress privately. The roadmap is based on the local role rubric, not AI predictions.
             </p>
 
         </div>
@@ -1450,7 +1253,7 @@ footerColor={currentLevel.badgeText}
     "
 >
     <span className="relative z-10">
-        Build Career Roadmap
+        View Career Roadmap
     </span>
 
     <ArrowRight
@@ -1617,6 +1420,7 @@ function SkillSection({
 
             <div className="flex flex-wrap gap-1.5">
 
+                {(!skills || skills.length === 0) && <p className="text-sm text-slate-500">None in this group.</p>}
                 {skills?.map((skill,index)=>(
 
                     <span

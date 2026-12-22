@@ -9,7 +9,7 @@ public interface InterviewSessionRepository
         extends MongoRepository<InterviewSession, String> {
 
     List<InterviewSession>
-    findByActiveFalseOrderByEndedAtDesc();
+    findByEmailAndActiveFalseOrderByEndedAtDesc(String email);
     
 
 }

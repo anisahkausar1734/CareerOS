@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Navbar from "../components/Navbar";
@@ -16,7 +17,7 @@ function AdminDashboardPage() {
 
       const response =
         await axios.get(
-          "http://localhost:8080/api/admin/dashboard"
+          `${API_ORIGIN}/api/admin/dashboard`
         );
 
       setData(response.data);

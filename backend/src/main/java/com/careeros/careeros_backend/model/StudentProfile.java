@@ -21,6 +21,7 @@ public class StudentProfile {
     @Id
     private String id;
 
+    @org.springframework.data.mongodb.core.index.Indexed(unique = true)
     private String email;
 
     private String fullName;
@@ -28,6 +29,8 @@ public class StudentProfile {
     private String phoneNumber;
 
     private String collegeName;
+    @lombok.ToString.Exclude
+    private String studentId;
 
     private String degree;
 

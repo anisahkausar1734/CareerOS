@@ -689,10 +689,10 @@ session.setFinalImprovements(
 }
 
 public List<InterviewHistoryResponse>
-getInterviewHistory() {
+getInterviewHistory(String email) {
 
     return interviewSessionRepository
-            .findByActiveFalseOrderByEndedAtDesc()
+            .findByEmailAndActiveFalseOrderByEndedAtDesc(email)
             .stream()
             .map(session ->
                     new InterviewHistoryResponse(

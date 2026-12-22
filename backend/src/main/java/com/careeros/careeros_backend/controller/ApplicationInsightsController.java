@@ -1,5 +1,6 @@
 package com.careeros.careeros_backend.controller;
 
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.ApplicationInsightsResponse;
 import com.careeros.careeros_backend.service.ApplicationInsightsService;
 
@@ -10,7 +11,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/application-insights")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class ApplicationInsightsController {
 
     private final ApplicationInsightsService
@@ -20,6 +20,7 @@ public class ApplicationInsightsController {
     public ApplicationInsightsResponse analyze(
             @PathVariable String email
     ) {
+        email = AccountAccess.requireEmail(email);
 
         return applicationInsightsService
                 .analyze(email);

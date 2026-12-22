@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../config/apiOrigin.js";
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { toast } from "react-hot-toast";
@@ -37,23 +38,17 @@ const loadResume = async () => {
         setLoading(true);
 
       const response = await axios.get(
-    `http://localhost:8080/api/resumes/${email}`
+    `${API_ORIGIN}/api/resumes/${email}`
 );
-
-console.log("Resume Response:", response.data);
 
 if (
     response.data &&
     response.data.resumeFileName
 ) {
 
-    console.log("Resume Found");
-
     setResume(response.data);
 
 } else {
-
-    console.log("No Resume Found");
 
     setResume(null);
 
@@ -61,8 +56,6 @@ if (
     }
 
    catch (error) {
-
-    console.log("Resume Error:", error);
 
     setResume(null);
 
@@ -83,23 +76,19 @@ const handleSelectedFile = (selectedFile) => {
 
         "application/pdf",
 
-        "application/msword",
-
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-
-    ];
+        ];
 
     if (!allowed.includes(selectedFile.type)) {
 
-        toast.error("Please upload a PDF or DOC/DOCX file.");
+        toast.error("Please upload a PDF file only.");
 
         return;
 
     }
 
-    if (selectedFile.size > 5 * 1024 * 1024) {
+    if (selectedFile.size > 2 * 1024 * 1024) {
 
-        toast.error("Maximum file size is 5 MB.");
+        toast.error("Maximum PDF size is 2 MB.");
 
         return;
 
@@ -137,7 +126,7 @@ const uploadResume = async () => {
 
         await axios.post(
 
-            "http://localhost:8080/api/resumes/upload",
+            `${API_ORIGIN}/api/resumes/upload`,
 
             formData,
 
@@ -188,8 +177,6 @@ useEffect(() => {
 
 }, []);
 
-console.log("Current Resume State:", resume);
-console.log("Loading:", loading);
 
 return (
 
@@ -388,7 +375,7 @@ items-center
 
     <a
 
-        href={resume.resumeUrl}
+        href={`${API_ORIGIN}${resume.resumeUrl}`}
 
         target="_blank"
 
@@ -445,7 +432,7 @@ items-center
 
     type="file"
 
-    accept=".pdf,.doc,.docx"
+    accept="application/pdf,.pdf"
 
     className="hidden"
 
@@ -469,7 +456,7 @@ items-center
 
         await axios.post(
 
-            "http://localhost:8080/api/resumes/upload",
+            `${API_ORIGIN}/api/resumes/upload`,
 
             formData,
 
@@ -578,7 +565,7 @@ items-center
     <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.doc,.docx"
+        accept="application/pdf,.pdf"
         className="hidden"
        onChange={(e) =>
     handleSelectedFile(e.target.files[0])
@@ -636,7 +623,7 @@ items-center
 
 </div>
 
-   
+
 
     <button
 

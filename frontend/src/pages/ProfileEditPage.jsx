@@ -1,25 +1,28 @@
+import { getIdentity } from "../services/session.js";
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useState, useEffect } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import ResumeCard from "../components/resume/ResumeCard";
 
-function ProfileEditPage() { 
+function ProfileEditPage() {
 
   const navigate = useNavigate();
 
   const email =
-    localStorage.getItem("email");
+    getIdentity("email");
 
   const [formData, setFormData] =
     useState({
 
       fullName:
-        localStorage.getItem("fullName") || "",
+        getIdentity("fullName") || "",
 
       phoneNumber: "",
 
       collegeName: "",
+      studentId: "",
 
       degree: "",
 
@@ -59,13 +62,11 @@ const fetchProfile = async () => {
     try {
 
         const email =
-                localStorage.getItem(
-                        "email"
-                );
+                getIdentity("email");
 
         const response =
                 await axios.get(
-                        `http://localhost:8080/api/student-profile/${email}`
+                        `${API_ORIGIN}/api/student-profile/${email}`
                 );
 
         setFormData({
@@ -78,6 +79,7 @@ const fetchProfile = async () => {
 
             collegeName:
                 response.data.collegeName || "",
+            studentId: response.data.studentId || "",
 
             degree:
                 response.data.degree || "",
@@ -101,8 +103,6 @@ const fetchProfile = async () => {
 
     } catch(error) {
 
-        console.error(error);
-
     }
 
     finally {
@@ -119,7 +119,7 @@ const fetchProfile = async () => {
     try {
 
       await axios.put(
-  `http://localhost:8080/api/student-profile/${email}`,
+  `${API_ORIGIN}/api/student-profile/${email}`,
   {
     email,
 
@@ -131,6 +131,7 @@ const fetchProfile = async () => {
 
     collegeName:
       formData.collegeName,
+    studentId: formData.studentId,
 
     degree:
       formData.degree,
@@ -165,8 +166,6 @@ navigate("/profile");
 
     } catch (error) {
 
-      console.log(error);
-
       toast.error(
     "Unable to update profile."
 );
@@ -198,7 +197,7 @@ if(loading) {
 
     );
 }
-  
+
   return (
 
    <div
@@ -274,7 +273,7 @@ more accurate career guidance and recommendations.
     </div>
 
 </div>
-       
+
 
        <form
   onSubmit={handleSubmit}
@@ -354,7 +353,7 @@ py-3
     focus:ring-indigo-100
     outline-none
     transition
-"            required
+"
           />
 
 
@@ -391,6 +390,8 @@ py-3
     transition
 "            required
           />
+<label className="self-center uppercase tracking-wide text-[11px] font-semibold text-slate-400">Student ID (optional, private)</label>
+<input type="text" name="studentId" value={formData.studentId} onChange={handleChange} maxLength={40} className="px-5 py-3 rounded-2xl border border-slate-200 bg-slate-50" placeholder="Self-reported; not university verified" />
 <label
 className="
     self-center
@@ -615,7 +616,7 @@ py-3
             outline-none
             transition
         "
-        
+
     />
 
     <p className="text-sm text-slate-500 mt-2">

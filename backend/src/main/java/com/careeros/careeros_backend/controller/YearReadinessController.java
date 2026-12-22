@@ -1,5 +1,6 @@
 package com.careeros.careeros_backend.controller;
 
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.YearReadinessResponse;
 import com.careeros.careeros_backend.service.YearExpectationService;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,7 @@ public class YearReadinessController {
     public YearReadinessResponse getYearReadiness(
             @PathVariable String email
     ) {
+        email = AccountAccess.requireEmail(email);
 
         return yearExpectationService
                 .getYearReadiness(email);

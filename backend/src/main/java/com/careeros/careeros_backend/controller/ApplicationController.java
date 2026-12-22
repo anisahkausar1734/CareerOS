@@ -1,5 +1,7 @@
 package com.careeros.careeros_backend.controller;
 
+import com.careeros.careeros_backend.security.OwnershipGuard;
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.ApplicationRequest;
 import com.careeros.careeros_backend.model.Application;
 import com.careeros.careeros_backend.service.ApplicationService;
@@ -13,8 +15,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/applications")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class ApplicationController {
+    private final OwnershipGuard ownershipGuard;
 
     private final ApplicationService applicationService;
 
@@ -22,6 +24,7 @@ public class ApplicationController {
     public Application addApplication(
             @RequestBody ApplicationRequest request
     ) {
+        request.setEmail(AccountAccess.ownOrReject(request.getEmail()));
 
         return applicationService.addApplication(request);
     }
@@ -30,6 +33,7 @@ public class ApplicationController {
     public List<Application> getApplications(
             @PathVariable String email
     ) {
+        email = AccountAccess.requireEmail(email);
 
         return applicationService.getApplications(email);
     }
@@ -39,6 +43,7 @@ public class ApplicationController {
             @PathVariable String id,
             @RequestParam String status
     ) {
+        ownershipGuard.application(id);
 
         return applicationService.updateStatus(
                 id,
@@ -50,7 +55,17 @@ public class ApplicationController {
     public void deleteApplication(
             @PathVariable String id
     ) {
+        ownershipGuard.application(id);
 
         applicationService.deleteApplication(id);
+    }
+    @GetMapping("/me")
+    public org.springframework.http.ResponseEntity<List<Application>> listOwn(){
+        return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(applicationService.getApplications(AccountAccess.currentEmail()));
+    }
+
+    @PutMapping("/{id}/details")
+    public Application editOwn(@PathVariable String id,@RequestBody ApplicationRequest request){
+        return applicationService.editApplication(AccountAccess.currentEmail(),id,request);
     }
 }

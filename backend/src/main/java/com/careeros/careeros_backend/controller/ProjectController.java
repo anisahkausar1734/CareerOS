@@ -1,5 +1,7 @@
 package com.careeros.careeros_backend.controller;
 
+import com.careeros.careeros_backend.security.OwnershipGuard;
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.CreateProjectRequest;
 import com.careeros.careeros_backend.dto.ProjectIntelligenceResponse;
 import com.careeros.careeros_backend.dto.ProjectResponse;
@@ -13,8 +15,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/projects")
 @RequiredArgsConstructor
-@CrossOrigin("*")
 public class ProjectController {
+    private final OwnershipGuard ownershipGuard;
 
     private final ProjectService projectService;
 
@@ -22,6 +24,7 @@ public class ProjectController {
 public ProjectAnalysisResponse createAndAnalyze(
         @RequestBody CreateProjectRequest request
 ) {
+        request.setEmail(AccountAccess.ownOrReject(request.getEmail()));
     return projectService.createAndAnalyze(request);
 }
 
@@ -29,6 +32,7 @@ public ProjectAnalysisResponse createAndAnalyze(
     public ProjectResponse createProject(
             @RequestBody CreateProjectRequest request
     ) {
+        request.setEmail(AccountAccess.ownOrReject(request.getEmail()));
         return projectService.createProject(request);
     }
 
@@ -36,6 +40,7 @@ public ProjectAnalysisResponse createAndAnalyze(
     public ProjectAnalysisResponse analyzeProject(
             @PathVariable String projectId
     ) {
+        ownershipGuard.project(projectId);
         return projectService.analyzeProject(projectId);
     }
 
@@ -43,6 +48,7 @@ public ProjectAnalysisResponse createAndAnalyze(
 public ProjectAnalysisResponse reAnalyzeProject(
         @PathVariable String projectId
 ) {
+        ownershipGuard.project(projectId);
     return projectService.reAnalyzeProject(projectId);
 }
 
@@ -50,6 +56,7 @@ public ProjectAnalysisResponse reAnalyzeProject(
     public ProjectIntelligenceResponse getProjectIntelligence(
             @PathVariable String email
     ) {
+        email = AccountAccess.requireEmail(email);
         return projectService.getProjectIntelligence(email);
     }
 
@@ -57,6 +64,7 @@ public ProjectAnalysisResponse reAnalyzeProject(
     public List<ProjectResponse> getProjects(
             @PathVariable String email
     ) {
+        email = AccountAccess.requireEmail(email);
         return projectService.getProjects(email);
     }
 
@@ -64,6 +72,7 @@ public ProjectAnalysisResponse reAnalyzeProject(
 public ProjectResponse getProjectById(
         @PathVariable String projectId
 ) {
+        ownershipGuard.project(projectId);
     return projectService.getProjectById(projectId);
 }
 
@@ -71,6 +80,7 @@ public ProjectResponse getProjectById(
     public void deleteProject(
             @PathVariable String projectId
     ) {
+        ownershipGuard.project(projectId);
         projectService.deleteProject(projectId);
     }
 }

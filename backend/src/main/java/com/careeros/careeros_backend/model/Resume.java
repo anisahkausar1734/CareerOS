@@ -20,6 +20,7 @@ public class Resume {
     @Id
     private String id;
 
+    @org.springframework.data.mongodb.core.index.Indexed(unique = true)
     private String email;
 
     private String resumeFileName;
@@ -28,5 +29,11 @@ public class Resume {
 
     private LocalDateTime uploadedAt;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @lombok.ToString.Exclude
     private String resumeText;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @lombok.ToString.Exclude
+    private byte[] pdfBytes;
 }

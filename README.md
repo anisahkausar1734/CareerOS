@@ -80,12 +80,12 @@ Receive personalized suggestions for skills, learning resources, certifications,
 
 * Spring Boot
 * Spring Security
-* JWT Authentication
+* Password-based login (server-side authorization still pending)
 * RESTful APIs
 
 ### Database
 
-* MySQL
+* MongoDB
 
 ### Development Tools
 
@@ -113,7 +113,7 @@ Client Application (React)
        Data Access Layer
             │
             ▼
-        MySQL Database
+        MongoDB Database
 ```
 
 ---
@@ -172,3 +172,8 @@ CareerOS is actively being developed with an initial focus on authentication, pr
 Anisah
 
 CareerOS is being developed as a modern career intelligence platform that empowers students to make informed career decisions through structured planning, skill development, and AI-assisted guidance.
+
+
+## Running locally and deployment checklist
+
+See [docs/LOCAL-TO-DEPLOYMENT.md](docs/LOCAL-TO-DEPLOYMENT.md). The API is local-only for now: do not deploy it publicly or store real student data until the access-control milestone is complete.

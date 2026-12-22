@@ -1,5 +1,6 @@
 package com.careeros.careeros_backend.controller;
 
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.StudentProfileRequest;
 import com.careeros.careeros_backend.dto.StudentProfileResponse;
 import com.careeros.careeros_backend.service.StudentProfileService;
@@ -19,6 +20,7 @@ public class StudentProfileController {
             @RequestBody
             StudentProfileRequest request
     ) {
+        request.setEmail(AccountAccess.ownOrReject(request.getEmail()));
 
         return studentProfileService
                 .saveProfile(
@@ -31,6 +33,7 @@ public class StudentProfileController {
             @PathVariable
             String email
     ) {
+        email = AccountAccess.requireEmail(email);
 
         return studentProfileService
                 .getProfile(
@@ -43,6 +46,8 @@ public StudentProfileResponse updateProfile(
         @PathVariable String email,
         @RequestBody StudentProfileRequest request
 ) {
+        email = AccountAccess.requireEmail(email);
+        request.setEmail(AccountAccess.ownOrReject(request.getEmail()));
 
     return studentProfileService
             .updateProfile(

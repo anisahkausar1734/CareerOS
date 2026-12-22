@@ -1,3 +1,4 @@
+import { getIdentity } from "../services/session.js";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -26,9 +27,10 @@ function ProfileSetupPage() {
 
     const [formData, setFormData] = useState({
 
-    fullName: "",
+    fullName: getIdentity("fullName") || "",
 
     phoneNumber: "",
+    studentId: "",
 
     collegeName: "",
 
@@ -83,7 +85,7 @@ function ProfileSetupPage() {
 
        await saveStudentProfile({
 
-    email: localStorage.getItem("email"),
+    email: getIdentity("email"),
 
     ...profileData
 
@@ -106,8 +108,6 @@ function ProfileSetupPage() {
 
     catch (error) {
 
-        console.error(error);
-
         alert("Unable to save profile.");
 
     }
@@ -122,7 +122,7 @@ function ProfileSetupPage() {
 
             !formData.fullName ||
 
-            !formData.phoneNumber ||
+
 
             !formData.collegeName ||
 
@@ -173,8 +173,6 @@ if (step < 4) {
 }
 
 handleCompleteSetup();
-
-navigate("/dashboard");
 
 };
 
@@ -510,7 +508,7 @@ Start your journey today.
 
         </div>
 
-        </div>   
+        </div>
 
     );
 

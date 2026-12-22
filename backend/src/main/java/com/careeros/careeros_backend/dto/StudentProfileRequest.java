@@ -20,6 +20,8 @@ public class StudentProfileRequest {
     private String phoneNumber;
 
     private String collegeName;
+    @lombok.ToString.Exclude
+    private String studentId;
 
     private String degree;
 

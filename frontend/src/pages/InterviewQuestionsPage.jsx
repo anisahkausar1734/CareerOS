@@ -1,141 +1,23 @@
-import { useState } from "react";
-import axios from "axios";
-import Navbar from "../components/Navbar";
-
-function InterviewQuestionsPage() {
-
-  const [role, setRole] =
-    useState("Backend Developer");
-
-  const [level, setLevel] =
-    useState("Beginner");
-
-  const [questions, setQuestions] =
-    useState("");
-
-  const [loading, setLoading] =
-    useState(false);
-
-  const generateQuestions =
-    async () => {
-
-      try {
-
-        setLoading(true);
-
-        const response =
-          await axios.post(
-            "http://localhost:8080/api/interview/generate",
-            {
-              role,
-              level
-            }
-          );
-
-        setQuestions(
-          response.data.questions
-        );
-
-      } catch (error) {
-
-        console.log(error);
-
-      } finally {
-
-        setLoading(false);
-      }
-    };
-
-  return (
-    <>
-      <Navbar />
-
-      <div className="p-8 bg-gray-100 min-h-screen">
-
-        <div className="max-w-5xl mx-auto">
-
-          <h1 className="text-3xl font-bold mb-6">
-            AI Interview Questions
-          </h1>
-
-          <div className="bg-white p-6 rounded-xl shadow mb-6">
-
-            <label className="block mb-2 font-semibold">
-              Role
-            </label>
-
-            <input
-              type="text"
-              value={role}
-              onChange={(e) =>
-                setRole(e.target.value)
-              }
-              className="border p-2 w-full rounded mb-4"
-            />
-
-            <label className="block mb-2 font-semibold">
-              Level
-            </label>
-
-            <select
-              value={level}
-              onChange={(e) =>
-                setLevel(e.target.value)
-              }
-              className="border p-2 w-full rounded"
-            >
-              <option>
-                Beginner
-              </option>
-
-              <option>
-                Intermediate
-              </option>
-
-              <option>
-                Advanced
-              </option>
-
-            </select>
-
-            <button
-              onClick={generateQuestions}
-              className="bg-blue-600 text-white px-4 py-2 rounded mt-4"
-            >
-              Generate Questions
-            </button>
-
-          </div>
-
-          {loading && (
-
-            <div className="bg-white p-6 rounded-xl shadow">
-              Generating Questions...
-            </div>
-
-          )}
-
-          {questions && (
-
-            <div className="bg-white p-6 rounded-xl shadow">
-
-              <h2 className="text-2xl font-semibold mb-4">
-                Questions
-              </h2>
-
-              <pre className="whitespace-pre-wrap">
-                {questions}
-              </pre>
-
-            </div>
-
-          )}
-
-        </div>
-
-      </div>
-    </>
-  );
+import {useState} from "react";
+import Sidebar from "../components/Sidebar";
+import Topbar from "../components/Topbar";
+import {useNavigate} from "react-router-dom";
+import {levels,practiceSet,supportedPracticeRoles} from "../utils/interviewBank.js";
+const card="bg-white rounded-3xl border border-[#E8E6EF] p-6 md:p-8 shadow-sm";
+const button="px-5 py-3 rounded-xl font-semibold bg-[#7367F0] text-white disabled:opacity-50";
+const outline="px-4 py-2 rounded-xl text-sm font-semibold border border-[#E8E6EF] text-[#7367F0] bg-white";
+function PracticeQuestion({question,index}){
+ const [hint,setHint]=useState(false),[answer,setAnswer]=useState(false);
+ return <article className="rounded-2xl border border-[#E8E6EF] p-5 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-xl px-3 py-1.5 bg-violet-50 text-violet-800 text-sm font-semibold">Question {index+1}</span><span className="text-xs uppercase tracking-wide text-slate-500">{question.topic}</span></div><h3 className="font-bold text-lg">{question.question}</h3><p className="text-sm text-slate-600">Try explaining your reasoning, trade-offs and a practical example before revealing the checkpoints.</p><div className="flex flex-wrap gap-2"><button type="button" className={outline} aria-expanded={hint} onClick={()=>setHint(x=>!x)}>{hint?"Hide Hint":"Show Hint"}</button><button type="button" className={outline} aria-expanded={answer} onClick={()=>setAnswer(x=>!x)}>{answer?"Hide Answer Checkpoints":"Reveal Answer Checkpoints"}</button></div>{hint&&<p className="bg-amber-50 text-amber-900 text-sm p-4 rounded-xl"><strong>Hint:</strong> {question.hint}</p>}{answer&&<div className="bg-emerald-50 text-emerald-900 rounded-xl p-4"><h4 className="font-semibold text-sm">Answer checkpoints (not a model script)</h4><ul className="list-disc pl-5 mt-2 space-y-2 text-sm">{question.checkpoints.map((p,i)=><li key={i}>{p}</li>)}</ul></div>}</article>;
 }
-
-export default InterviewQuestionsPage;
+export default function InterviewQuestionsPage(){
+ const navigate=useNavigate(),[role,setRole]=useState("Backend Developer"),[level,setLevel]=useState("Beginner"),[result,setResult]=useState(null),[error,setError]=useState(""),[generation,setGeneration]=useState(0);
+ function change(setter,value){setter(value);setResult(null);setError("");setGeneration(0);}
+ function generate(e,next=false){e?.preventDefault();const round=next&&result?result.round+1:0;const set=practiceSet(role,level,round);if(!set){setResult(null);setError("That role is not in the reviewed practice bank. Choose a supported role listed below; no questions were invented.");return;}setError("");setResult(set);setGeneration(g=>g+1);}
+ return <><Sidebar/><main className="md:ml-72 min-h-screen bg-[#F5F3F8]"><Topbar/><div className="p-4 md:p-8 max-w-6xl mx-auto space-y-6">
+ <section className="bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] rounded-3xl p-8 text-white"><p className="uppercase text-sm tracking-wider opacity-80">Interview Preparation</p><h1 className="text-3xl md:text-4xl font-bold mt-3">Interview Prep</h1><p className="max-w-3xl mt-3 text-white/90">Practice curated technical questions for your chosen role and difficulty. Try answering independently, reveal a hint when needed, then compare your explanation with the checkpoints.</p><p className="mt-4 text-sm opacity-90">Reviewed local practice bank • Not employer-specific questions • No AI or external API • No recorded answers or automated scores</p></section>
+ <form onSubmit={generate} className={card+" space-y-5"}><h2 className="text-xl font-semibold">Choose your practice</h2><label className="block text-sm font-semibold">Role<input required maxLength={100} list="prep-roles" value={role} onChange={e=>change(setRole,e.target.value)} className="mt-2 w-full bg-white border border-[#E8E6EF] rounded-xl px-4 py-3"/></label><datalist id="prep-roles">{supportedPracticeRoles.map(r=><option value={r} key={r}/>)}</datalist><p className="text-xs text-slate-600">Supported roles: {supportedPracticeRoles.join(", ")}. Common aliases and Intern/Internship suffixes are accepted.</p><label className="block text-sm font-semibold">Level<select value={level} onChange={e=>change(setLevel,e.target.value)} className="mt-2 w-full bg-white border border-[#E8E6EF] rounded-xl px-4 py-3">{levels.map(l=><option key={l}>{l}</option>)}</select></label><button disabled={!role.trim()} type="submit" className={button}>Generate Questions</button></form>
+ {error&&<p role="alert" className="rounded-xl bg-amber-50 text-amber-900 p-4">{error}</p>}
+ {result?<section className={card}><div className="flex flex-wrap justify-between items-start gap-3 mb-5"><div><h2 className="text-2xl font-bold">Questions</h2><p className="text-sm mt-2 text-slate-600">{result.role} · {result.level} · curated set {(result.round%result.setCount)+1} / {result.setCount}</p></div><button type="button" className={outline} onClick={e=>generate(e,true)}>Another Practice Set</button></div><p className="text-sm text-slate-500 mb-5">Choose another set to rotate through the finite reviewed bank. Some questions repeat between sets; these are not generated on demand.</p><div className="space-y-4">{result.questions.map((q,i)=><PracticeQuestion key={generation+":"+q.id} question={q} index={i}/>)}</div><div className="mt-6 p-4 rounded-xl bg-[#F5F3FE]"><h3 className="font-bold">Review your practice</h3><p className="text-sm mt-2 text-slate-600">Say your answer aloud. Explain one real example, limitation or edge case. If a checkpoint is unfamiliar, practice it before repeating. No score is calculated and no answer has been saved.</p><div className="flex flex-wrap gap-2 mt-4"><button className={outline} onClick={()=>navigate("/resources")}>Learning Resources →</button><button className={outline} onClick={()=>navigate("/ai-mentor")}>Career Mentor →</button><button className={outline} onClick={()=>navigate("/roadmap")}>Career Roadmap →</button></div></div></section>:<section className={card+" text-center text-slate-600"}><h2 className="text-xl font-bold text-slate-900">Your practice set appears here</h2><p className="mt-3">Select a role and level, then click Generate Questions. No account data or external service is needed.</p></section>}
+ </div></main></>;
+}

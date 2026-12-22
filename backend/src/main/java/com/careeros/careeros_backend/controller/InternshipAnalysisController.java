@@ -1,5 +1,6 @@
 package com.careeros.careeros_backend.controller;
 
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.dto.InternshipAnalysisRequestDTO;
 import com.careeros.careeros_backend.dto.InternshipAnalysisResponseDTO;
 import com.careeros.careeros_backend.service.InternshipAnalysisService;
@@ -14,7 +15,6 @@ import org.springframework.web.bind.annotation.*;
 "/api/internship-analysis"
 )
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class InternshipAnalysisController {
 
 
@@ -28,6 +28,7 @@ public ResponseEntity<
         @RequestBody
         InternshipAnalysisRequestDTO request
 ) {
+        request.setEmail(AccountAccess.ownOrReject(request.getEmail()));
 
     return ResponseEntity.ok(
             internshipAnalysisService

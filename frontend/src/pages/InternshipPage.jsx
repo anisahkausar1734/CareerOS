@@ -1,3 +1,5 @@
+import { getIdentity } from "../services/session.js";
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Navbar from "../components/Navbar";
@@ -11,10 +13,10 @@ function InternshipPage() {
 
   const fetchReadiness = async () => {
     try {
-      const email = localStorage.getItem("email");
+      const email = getIdentity("email");
 
       const response = await axios.get(
-        `http://localhost:8080/api/internship/${email}`
+        `${API_ORIGIN}/api/internship/${email}`
       );
 
       setData(response.data);

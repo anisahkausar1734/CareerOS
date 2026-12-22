@@ -13,11 +13,13 @@ public class StudentProfileService {
 
     private final StudentProfileRepository
             studentProfileRepository;
+    private final com.careeros.careeros_backend.repository.ResumeRepository resumeRepository;
 
    
     public StudentProfileResponse saveProfile(
             StudentProfileRequest request
     ) {
+        validateProfile(request);
 
         StudentProfile profile =
                 studentProfileRepository
@@ -41,6 +43,7 @@ public class StudentProfileService {
                 request.getPhoneNumber()
         );
 
+        profile.setStudentId(normalizeStudentId(request.getStudentId()));
         profile.setCollegeName(
                 request.getCollegeName()
         );
@@ -69,9 +72,7 @@ public class StudentProfileService {
                 request.getSkills()
         );
 
-        profile.setHasResume(
-        request.getHasResume()
-);
+        profile.setHasResume(resumeRepository.findByEmail(profile.getEmail()).filter(r -> r.getPdfBytes()!=null).isPresent());
 
 
 
@@ -121,9 +122,7 @@ profile.setCareerReadiness(
                         .findByEmail(email)
                         .orElseThrow(
                                 () ->
-                                        new RuntimeException(
-                                                "Profile not found"
-                                        )
+                                        new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Profile not found")
                         );
 
         return mapToResponse(
@@ -137,14 +136,13 @@ public StudentProfileResponse updateProfile(
         String email,
         StudentProfileRequest request
 ) {
+    validateProfile(request);
 
     StudentProfile profile =
             studentProfileRepository
                     .findByEmail(email)
                     .orElseThrow(
-                            () -> new RuntimeException(
-                                    "Profile not found"
-                            )
+                            () -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Profile not found")
                     );
 
     profile.setFullName(
@@ -155,7 +153,8 @@ public StudentProfileResponse updateProfile(
             request.getPhoneNumber()
     );
 
-    profile.setCollegeName(
+    profile.setStudentId(normalizeStudentId(request.getStudentId()));
+        profile.setCollegeName(
             request.getCollegeName()
     );
 
@@ -183,9 +182,7 @@ public StudentProfileResponse updateProfile(
             request.getSkills()
     );
 
-    profile.setHasResume(
-        request.getHasResume()
-);
+    profile.setHasResume(resumeRepository.findByEmail(profile.getEmail()).filter(r -> r.getPdfBytes()!=null).isPresent());
 
     profile.setCareerReadiness(
             calculateReadiness(profile)
@@ -240,6 +237,23 @@ public Integer calculateReadiness(
     return score;
 }
 
+    private static void validateProfile(StudentProfileRequest request) {
+        for (String value : new String[] {request.getFullName(), request.getPhoneNumber(), request.getCollegeName(), request.getDegree(), request.getBranch(), request.getCurrentYear(), request.getDreamRole()}) {
+            if (value != null && value.length() > 150) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "A profile field is too long");
+        }
+        if (request.getFullName() == null || request.getFullName().isBlank()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Full name is required");
+        if (request.getSkills() != null && (request.getSkills().size() > 80 || request.getSkills().stream().anyMatch(s -> s == null || s.length() > 80))) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Too many skills or a skill is too long");
+        Integer year = request.getGraduationYear();
+        if (year != null && (year < 1900 || year > 2100)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Graduation year is invalid");
+        normalizeStudentId(request.getStudentId());
+    }
+    private static String normalizeStudentId(String id) {
+        if (id == null || id.isBlank()) return null;
+        String value = id.trim();
+        if (value.length() > 40 || !value.matches("[a-zA-Z0-9._/-]+"))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Student ID must be 1–40 letters, digits or . _ / -");
+        return value;
+    }
     private StudentProfileResponse mapToResponse(
             StudentProfile profile
     ) {
@@ -258,6 +272,7 @@ public Integer calculateReadiness(
                 .collegeName(
                         profile.getCollegeName()
                 )
+                .studentId(profile.getStudentId())
                 .degree(
                         profile.getDegree()
                 )

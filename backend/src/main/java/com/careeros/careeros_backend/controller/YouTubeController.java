@@ -10,7 +10,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/youtube")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class YouTubeController {
 
     private final YouTubeService

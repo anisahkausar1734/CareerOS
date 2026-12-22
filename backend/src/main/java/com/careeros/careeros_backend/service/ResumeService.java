@@ -4,144 +4,59 @@ import com.careeros.careeros_backend.dto.ResumeResponse;
 import com.careeros.careeros_backend.exception.ResumeNotFoundException;
 import com.careeros.careeros_backend.model.Resume;
 import com.careeros.careeros_backend.repository.ResumeRepository;
-
+import com.careeros.careeros_backend.repository.StudentProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
-
+import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.Optional;
+import java.nio.charset.StandardCharsets;
 
 @Service
 @RequiredArgsConstructor
 public class ResumeService {
-
     private final ResumeRepository resumeRepository;
-    private final FileUploadService fileUploadService;
-   
-    public ResumeResponse uploadResume(
-            String email,
-            MultipartFile file
-    ) {
-
+    private final StudentProfileRepository profiles;
+    public static final int MAX_BYTES = 2 * 1024 * 1024;
+    public ResumeResponse uploadResume(String email, MultipartFile file) {
+        if (file == null || file.isEmpty() || file.getSize() > MAX_BYTES)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Upload one nonempty PDF (maximum 2 MB)");
+        if (!"application/pdf".equalsIgnoreCase(file.getContentType())) throw invalidPdf();
+        byte[] bytes;
+        String resumeText;
         try {
-String resumeText = "";
-
-try (
-        PDDocument document =
-                Loader.loadPDF(
-                        file.getBytes()
-                )
-) {
-
-    PDFTextStripper stripper =
-            new PDFTextStripper();
-
-    resumeText =
-            stripper.getText(document);
-
-} catch (Exception e) {
-
-    e.printStackTrace();
-}
-            String uploadedUrl =
-                    fileUploadService.uploadFile(file);
-
-            Resume resume =
-                    resumeRepository
-                            .findByEmail(email)
-                            .orElse(
-                                    Resume.builder()
-                                            .email(email)
-                                            .build()
-                            );
-
-            resume.setResumeFileName(
-                    file.getOriginalFilename()
-            );
-
-            resume.setResumeUrl(
-                    uploadedUrl
-            );
-resume.setResumeText(
-        resumeText
-);
-            resume.setUploadedAt(
-                    LocalDateTime.now()
-            );
-
-            Resume savedResume =
-                    resumeRepository.save(resume);
-
-                   
-
-            return mapToResumeResponse(
-                    savedResume
-            );
-
-        } catch (Exception e) {
-
-            e.printStackTrace();
-
-            throw new RuntimeException(
-                    e.getMessage()
-            );
-        }
+            bytes = file.getBytes();
+            if (bytes.length < 5 || !new String(bytes, 0, 5, StandardCharsets.US_ASCII).equals("%PDF-")) throw invalidPdf();
+            try (PDDocument document = Loader.loadPDF(bytes)) {
+                if (document.isEncrypted() || document.getNumberOfPages() < 1 || document.getNumberOfPages() > 10) throw invalidPdf();
+                PDFTextStripper stripper = new PDFTextStripper();
+                stripper.setStartPage(1); stripper.setEndPage(document.getNumberOfPages());
+                resumeText = stripper.getText(document);
+                if (resumeText.length() > 100000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Resume has too much extracted text");
+            }
+        } catch (IOException | IllegalArgumentException ex) { throw invalidPdf(); }
+        Resume resume = resumeRepository.findByEmail(email).orElseGet(() -> Resume.builder().email(email).build());
+        // Never publish a Cloudinary URL or retain the original (potentially identifying) upload filename.
+        resume.setResumeFileName("resume.pdf"); resume.setResumeUrl(null); resume.setPdfBytes(bytes);
+        resume.setResumeText(resumeText); resume.setUploadedAt(LocalDateTime.now());
+        Resume saved = resumeRepository.save(resume);
+        profiles.findByEmail(email).ifPresent(p -> { p.setHasResume(true); profiles.save(p); });
+        return map(saved);
     }
-
-    public ResumeResponse getResume(
-            String email
-    ) {
-
-        Optional<Resume> optionalResume =
-                resumeRepository.findByEmail(email);
-
-        if (optionalResume.isEmpty()) {
-
-            throw new ResumeNotFoundException(
-                    "Resume not found"
-            );
-        }
-
-        Resume resume =
-                optionalResume.get();
-
-        return mapToResumeResponse(
-                resume
-        );
-    }
-
-public void deleteResume(String email) {
-
-    Resume resume = resumeRepository
-            .findByEmail(email)
-            .orElseThrow(() ->
-                    new ResumeNotFoundException(
-                            "Resume not found"
-                    ));
-
-    resumeRepository.delete(resume);
-}
-
-
-    private ResumeResponse mapToResumeResponse(
-            Resume resume
-    ) {
-
-        return ResumeResponse.builder()
-                .email(resume.getEmail())
-                .resumeFileName(
-                        resume.getResumeFileName()
-                )
-                .resumeUrl(
-                        resume.getResumeUrl()
-                )
-                .uploadedAt(
-                        resume.getUploadedAt()
-                )
-                .build();
+    public ResumeResponse getResume(String email) { return map(find(email)); }
+    public byte[] download(String email) { Resume resume = find(email); if (resume.getPdfBytes()==null) throw missing(); return resume.getPdfBytes(); }
+    public void deleteResume(String email) { resumeRepository.delete(find(email)); profiles.findByEmail(email).ifPresent(p -> { p.setHasResume(false); profiles.save(p); }); }
+    private Resume find(String email) { return resumeRepository.findByEmail(email).orElseThrow(ResumeService::missing); }
+    private static ResumeNotFoundException missing() { return new ResumeNotFoundException("Resume not found; please re-upload privately"); }
+    private static ResponseStatusException invalidPdf() { return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Upload a readable, unencrypted PDF of up to 10 pages"); }
+    private ResumeResponse map(Resume r) {
+        // Old external URLs are intentionally no longer returned; users must re-upload privately.
+        if (r.getPdfBytes() == null) throw missing();
+        return ResumeResponse.builder().email(r.getEmail()).resumeFileName("resume.pdf").resumeUrl("/api/resumes/file").uploadedAt(r.getUploadedAt()).build();
     }
 }

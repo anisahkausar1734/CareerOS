@@ -1,3 +1,4 @@
+import { getIdentity, logout } from "../services/session.js";
 import {
   LayoutDashboard,
   User,
@@ -35,11 +36,11 @@ function Sidebar() {
   const location = useLocation();
 
   const role =
-    localStorage.getItem("role");
+    getIdentity("role");
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
 
-    localStorage.clear();
+    await logout();
 
     navigate("/");
 
@@ -221,8 +222,8 @@ strokeWidth={1.8}/>
 <div className="space-y-2">
 
   <Link
-    to="/projects"
-    className={menuClass("/projects")}
+    to="/project-intelligence"
+    className={menuClass("/project-intelligence")}
   >
     <FolderGit2 size={16}
 strokeWidth={1.8}/>
@@ -365,7 +366,7 @@ strokeWidth={1.8}/>
   >
     <MessageSquare size={16}
 strokeWidth={1.8}/>
-    AI Career Mentor
+    Career Mentor
   </Link>
 
 </div>
@@ -389,7 +390,7 @@ strokeWidth={1.8}/>
         text-slate-800
       "
     >
-      AI Career Copilot
+      Career Copilot
     </p>
 
     <p

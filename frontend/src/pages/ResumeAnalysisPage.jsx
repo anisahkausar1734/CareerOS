@@ -1,3 +1,5 @@
+import { getIdentity } from "../services/session.js";
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Navbar from "../components/Navbar";
@@ -19,11 +21,11 @@ function ResumeAnalysisPage() {
     try {
 
       const email =
-        localStorage.getItem("email");
+        getIdentity("email");
 
       const response =
         await axios.get(
-          `http://localhost:8080/api/resumes/analyze/${email}`
+          `${API_ORIGIN}/api/resumes/analyze/${email}`
         );
 
       setAnalysis(response.data);

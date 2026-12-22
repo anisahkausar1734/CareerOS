@@ -1,3 +1,5 @@
+import { getIdentity } from "../services/session.js";
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useState, useEffect } from "react";
 import axios from "axios";
 import Sidebar from "../components/Sidebar";
@@ -6,7 +8,7 @@ import Topbar from "../components/Topbar";
 function ResumeAnalyzer() {
 
   const email =
-    localStorage.getItem("email");
+    getIdentity("email");
 
   const [file, setFile] =
     useState(null);
@@ -24,14 +26,13 @@ function ResumeAnalyzer() {
 
       const response =
         await axios.get(
-          `http://localhost:8080/api/resumes/${email}`
+          `${API_ORIGIN}/api/resumes/${email}`
         );
 
       setResume(response.data);
 
     } catch (error) {
 
-      console.log(error);
     }
   };
 
@@ -61,7 +62,7 @@ function ResumeAnalyzer() {
 
       const response =
         await axios.post(
-          "http://localhost:8080/api/resumes/upload",
+          `${API_ORIGIN}/api/resumes/upload`,
           formData,
           {
             headers: {
@@ -80,8 +81,6 @@ function ResumeAnalyzer() {
       );
 
     } catch (error) {
-
-      console.log(error);
 
       alert(
         "Upload Failed"
@@ -179,7 +178,7 @@ function ResumeAnalyzer() {
 
         <input
           type="file"
-          accept=".pdf,.doc,.docx,.txt"
+          accept="application/pdf,.pdf"
           onChange={(e) =>
             setFile(
               e.target.files[0]
@@ -281,7 +280,7 @@ function ResumeAnalyzer() {
           </div>
 
           <a
-            href={resume.resumeUrl}
+            href={`${API_ORIGIN}${resume.resumeUrl}`}
             target="_blank"
             rel="noreferrer"
             className="

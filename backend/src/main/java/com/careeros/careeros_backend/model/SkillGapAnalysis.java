@@ -72,6 +72,7 @@ private List<String> industryAdvice;
     // Used for cache validation
 
     private String profileHash;
+    private String rubricVersion;
 
     private LocalDateTime generatedAt;
 

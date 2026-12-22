@@ -23,7 +23,10 @@ public class User {
 
     // Authentication
     private String fullName;
+    @org.springframework.data.mongodb.core.index.Indexed(unique = true)
     private String email;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @lombok.ToString.Exclude
     private String password;
     private String role;
 

@@ -77,4 +77,15 @@ private Integer graduationYear;
 
     // Resume awareness
     private Boolean resumeConsidered;
+    // Local deterministic report metadata. A null score is deliberate for incomplete/unsupported inputs.
+    private String analysisStatus;
+    private String rubricVersion;
+    private String scoreExplanation;
+    private List<String> matchedSkills;
+    private List<String> supportedRoles;
+    private List<String> unmappedSkills;
+    private Boolean saved;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String reportInputHash;
+
 }

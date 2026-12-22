@@ -1,3 +1,5 @@
+import { getIdentity } from "../services/session.js";
+import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useEffect, useState } from "react";
@@ -28,7 +30,7 @@ const fetchHistory = async () => {
 
         const response =
             await axios.get(
-                "http://localhost:8080/api/interview/history"
+                `${API_ORIGIN}/api/interview/history`
             );
 
         setHistory(
@@ -50,14 +52,14 @@ const fetchHistory = async () => {
 
             const response =
                 axios.post(
-    "http://localhost:8080/api/interview/start",
+    `${API_ORIGIN}/api/interview/start`,
     {
         company,
         role,
         interviewType,
         resume,
         customPrompt,
-        email: localStorage.getItem("email")
+        email: getIdentity("email")
     }
 );
 
@@ -99,7 +101,7 @@ const endInterview = async () => {
 
         const response =
             await axios.post(
-                "http://localhost:8080/api/interview/end",
+                `${API_ORIGIN}/api/interview/end`,
                 {
                     sessionId
                 }
@@ -146,7 +148,7 @@ const endInterview = async () => {
 
             const response =
                 await axios.post(
-                    "http://localhost:8080/api/interview/answer",
+                    `${API_ORIGIN}/api/interview/answer`,
                     {
                         sessionId,
                         answer: currentAnswer

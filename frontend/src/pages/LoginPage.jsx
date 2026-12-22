@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { loginUser } from "../services/authService";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+import { loginUser } from "../services/authservice";
 import backgroundImage from "../assets/login-bg1.jpg";
 import { getStudentProfile } from "../services/studentProfileService";
 
 function LoginPage() {
 
 const navigate = useNavigate();
+const location = useLocation();
 
 const [formData, setFormData] = useState({
 email: "",
@@ -33,21 +34,6 @@ try {
 
   const response =
     await loginUser(formData);
-
-  localStorage.setItem(
-    "email",
-    response.email
-  );
-
-  localStorage.setItem(
-    "role",
-    response.role
-  );
-
-  localStorage.setItem(
-    "fullName",
-    response.fullName
-  );
 
   try {
 
@@ -194,7 +180,7 @@ return (
   </label>
 
   <input
-    type="password"
+    type="password" autoComplete="current-password"
     name="password"
     placeholder="Enter your password"
     value={formData.password}
