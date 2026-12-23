@@ -1,2 +1,4 @@
 @import "tailwindcss";
 @import "./styles/careerTheme.css";
+
+@import "./styles/careerDark.css";

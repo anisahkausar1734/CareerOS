@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { FileSearch, Target, CheckCircle2, AlertCircle, Download, RefreshCw, Upload, BookOpen, ArrowRight, Trash2, GraduationCap, Lightbulb, ClipboardList, User, FileText } from "lucide-react";
-import { API_ORIGIN } from "../config/apiOrigin.js";
+import { API_ORIGIN, IS_HOSTED_BUILD } from "../config/apiOrigin.js";
 import { getIdentity } from "../services/session.js";
 import {displayPercent,resumePresentation} from "../utils/resumePresentation.js";
 
@@ -41,16 +41,16 @@ export default function ResumeCenterPage(){
   const [data,setData]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[file,setFile]=useState(null);
   async function load(post=false){
     setLoading(true);setData(null);setError("");setNotice("");
-    try{const r=post?await axios.post(endpoint,{}):await axios.get(endpoint);setData(r.data);}
-    catch(e){setError(e.response?.status===401?"Please sign in again.":"Review could not be loaded. Check the local backend and retry.");}
+    try{const r=post?await axios.post(endpoint,{}):await axios.get(endpoint);setData(r.data);return true;}
+    catch(e){setError(e.response?.status===401?"Please sign in again.":"Review could not be loaded. Try again when the service is available.");return false;}
     finally{setLoading(false);}
   }
   useEffect(()=>{load();},[]);
   async function upload(){
-    if(!file||busy)return;
+    if(IS_HOSTED_BUILD||!file||busy)return;
     if(file.size>2*1024*1024||!file.size||file.type!=="application/pdf"){setError("Choose a nonempty PDF up to 2 MB.");return;}
     setBusy(true);setError("");setNotice("");
-    try{const form=new FormData();form.append("email",getIdentity("email"));form.append("file",file);await axios.post(`${API_ORIGIN}/api/resumes/upload`,form);setFile(null);if(fileInput.current)fileInput.current.value="";await load();setNotice("Your private PDF was uploaded; the review was refreshed.");}
+    try{const form=new FormData();form.append("email",getIdentity("email"));form.append("file",file);await axios.post(`${API_ORIGIN}/api/resumes/upload`,form);setFile(null);if(fileInput.current)fileInput.current.value="";const refreshed=await load();setNotice(refreshed?"Your private PDF was uploaded; the review was refreshed.":"Your private PDF was uploaded, but review refresh failed. Retry the review.");}
     catch(e){setError("Upload failed. Use a readable, unencrypted text-based PDF of up to 10 pages and 2 MB.");}
     finally{setBusy(false);}
   }
@@ -62,13 +62,13 @@ export default function ResumeCenterPage(){
   async function remove(){
     if(!window.confirm("Delete your uploaded resume from your account?"))return;
     setBusy(true);setError("");
-    try{await axios.delete(`${API_ORIGIN}/api/resumes/${encodeURIComponent(getIdentity("email"))}`);await load();setNotice("Your uploaded PDF was deleted.");}catch{setError("Deletion was not confirmed. Refresh and retry.");}finally{setBusy(false);}
+    try{await axios.delete(`${API_ORIGIN}/api/resumes/${encodeURIComponent(getIdentity("email"))}`);const refreshed=await load();setNotice(refreshed?"Your uploaded PDF was deleted.":"PDF deletion confirmed, but review reload failed. Refresh again.");}catch{setError("Deletion was not confirmed. Refresh and retry.");}finally{setBusy(false);}
   }
   function report(){
     const lines=["CareerOS — Local Resume Review",data.summary,"Target: "+(data.targetRole||"Not selected"),"Checklist: "+fmt(data.reviewScore),"Role mentions: "+fmt(data.roleCoverage),"Profile skill mentions: "+fmt(data.profileCoverage),...data.checklist.map(c=>(c.found?"Found: ":"Not found: ")+c.title+" — "+c.guidance),"Role terms detected: "+data.roleMentions.join(", "),"Role terms not detected: "+data.roleNotFound.join(", "),"Declared terms detected: "+data.profileMentions.join(", "),"Declared terms not detected: "+data.profileNotFound.join(", "),data.narrative,"Next milestone: "+data.nextMilestone];
     download(new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"}),"careeros-resume-review.txt");
   }
-  const view=resumePresentation(data),ready=view.ready,hasResume=data&&data.status!=="RESUME_REQUIRED";
+  const view=resumePresentation(data),ready=view.ready,hasResume=Boolean(data?.uploadedAt||data?.status==="READY");
   const [guideOpen,setGuideOpen]=useState(false);
   const guideRef=useRef(null);
   function openGuide(){setGuideOpen(true);setTimeout(()=>guideRef.current?.scrollIntoView({behavior:"smooth",block:"start"}),60);}
@@ -80,20 +80,21 @@ export default function ResumeCenterPage(){
     <section className="rounded-[22px] border border-[#E8E4F7] bg-gradient-to-br from-[#F6F2FF] via-white to-[#EDE9FF] p-5 md:p-7">
       <div className="grid lg:grid-cols-[auto_1fr_1fr_1.5fr_auto] gap-5 items-center">
         <div className="w-24 h-24 rounded-full bg-white border border-[#ECECF6] grid place-items-center shadow-sm"><FileSearch size={42} strokeWidth={1.6} className="text-[#7367F0]"/></div>
-        <div><p className="font-semibold text-sm">Document Review Score</p><p className="text-4xl font-bold mt-2">{ready?data.reviewScore:"—"} <span className="text-sm font-normal text-slate-500">/ 100</span></p><p className="text-sm text-violet-700 font-medium mt-1">{ready?view.found+" of "+view.total+" text signals detected":"Upload to review"}</p><div className="mt-3 h-1.5 rounded-full bg-violet-100"><div className="h-full rounded-full bg-[#7367F0]" style={{width:(ready?displayPercent(data.reviewScore)??0:0)+"%"}}/></div></div>
+        <div><p className="font-semibold text-sm">Document Review Score</p><p className="text-4xl font-bold mt-2">{ready?data.reviewScore:"—"} <span className="text-sm font-normal text-slate-500">/ 100</span></p><p className="text-sm text-violet-700 font-medium mt-1">{ready?view.found+" of "+view.total+" text signals detected":IS_HOSTED_BUILD?"No review available":"Upload to review"}</p><div className="mt-3 h-1.5 rounded-full bg-violet-100"><div className="h-full rounded-full bg-[#7367F0]" style={{width:(ready?displayPercent(data.reviewScore)??0:0)+"%"}}/></div></div>
         <div><p className="font-semibold text-sm">Review Scope</p><p className="font-bold text-xl text-[#7367F0] mt-2">Text evidence</p><p className="text-xs text-slate-500 mt-1">Five checklist signals • No AI</p><div className="mt-2 flex gap-1.5">{Array.from({length:5},(_,i)=><span key={i} className={"rounded-full w-2.5 h-2.5 "+(ready&&i<view.found?"bg-[#7367F0]":"bg-slate-200")}/>)}</div></div>
         <div><p className="font-semibold text-sm">One-line verdict</p><p className="text-sm mt-2 leading-relaxed">{ready?(view.found===view.total?"All checklist signals detected. Review actual evidence and accuracy.":view.found+" checklist signals detected; review remaining document gaps."):"No document score until a readable PDF is available."}</p></div>
         <div className="hidden xl:grid place-items-center w-24 h-24 rounded-3xl bg-white/70 ring-1 ring-violet-100 rotate-6 shadow-md"><ClipboardList size={46} strokeWidth={1.5} className="text-[#8B7CF8]"/></div>
       </div>
-      <div className="mt-5"><h2 className="font-bold text-sm">Executive Summary</h2><p className="text-sm text-slate-700 leading-relaxed mt-2">{ready?data.summary:"Upload a text-based PDF to compare visible document signals with your selected role and declared skills."}</p></div>
+      <div className="mt-5"><h2 className="font-bold text-sm">Executive Summary</h2><p className="text-sm text-slate-700 leading-relaxed mt-2">{ready?data.summary:IS_HOSTED_BUILD?"Uploads are closed in this pilot; refine a local synthetic text draft instead.":"Upload a text-based PDF to compare visible document signals with your selected role and declared skills."}</p></div>
     </section>
     <section className="rounded-xl bg-[#F5F3FA] border border-[#ECECF6] px-4 py-2.5 flex flex-wrap justify-between gap-2 text-xs text-slate-600"><span>{data?.uploadedAt?"PDF uploaded "+new Date(data.uploadedAt).toLocaleString():"No uploaded PDF recorded"} {ready&&<span className="inline-flex ml-2 bg-emerald-50 text-emerald-700 rounded-full px-2 py-1">✓ Current inputs reviewed</span>}</span><span>{data?.version?"Review version: "+data.version:"Private PDF • No external AI"}</span></section>
     <section className={card}><div className="flex flex-wrap justify-between gap-2 items-center"><Heading icon={FileText} title="Your private resume"/><p className="text-xs text-slate-500">Text-based PDF • ≤ 2 MB • ≤ 10 pages</p></div>
-      <div className="mt-3 flex flex-wrap gap-2 items-center">
+      {IS_HOSTED_BUILD?<p role="note" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">PDF uploads are disabled in the closed synthetic pilot. Use the local text drafting tool below. Do not enter personal data.</p>:<div className="mt-3 flex flex-wrap gap-2 items-center">
         <label className="text-xs font-semibold">Choose PDF<input ref={fileInput} type="file" accept="application/pdf,.pdf" disabled={busy||loading} onChange={e=>setFile(e.target.files?.[0]||null)} className="block mt-1 text-sm max-w-xs"/></label>
         <button disabled={!file||busy||loading} onClick={upload} className={btn+" text-white bg-[#7367F0]"}><Upload size={16}/>{hasResume?"Replace PDF":"Upload PDF"}</button>
-        {hasResume&&<><button disabled={busy||loading} onClick={original} className={btn}><Download size={16}/>Download PDF</button><button disabled={busy||loading} onClick={remove} className={btn+" text-red-700"}><Trash2 size={16}/>Delete PDF</button></>}
-      </div><p className="text-xs mt-3 text-slate-500">Scanned images are not analyzed. Your PDF stays in your signed-in account.</p><button onClick={()=>navigate("/resume-refinement")} className={btn+" mt-3 bg-white text-[#7367F0]"}>Edit a local text draft →</button>
+      </div>}
+        {hasResume&&<div className="mt-3 flex flex-wrap gap-2"><button disabled={busy||loading} onClick={original} className={btn}><Download size={16}/>Download PDF</button><button disabled={busy||loading} onClick={remove} className={btn+" text-red-700"}><Trash2 size={16}/>Delete PDF</button></div>}
+      <p className="text-xs mt-3 text-slate-500">Scanned images are not analyzed. Your PDF stays in your signed-in account.</p><button onClick={()=>navigate("/resume-refinement")} className={btn+" mt-3 bg-white text-[#7367F0]"}>Edit a local text draft →</button>
     </section>
     {loading&&<section className={card} role="status">Reviewing your current PDF and profile…</section>}
     {error&&<p role="alert" className="p-4 bg-red-50 text-red-800 rounded-xl">{error}</p>}

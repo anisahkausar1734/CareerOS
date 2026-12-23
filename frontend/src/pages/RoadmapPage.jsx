@@ -20,7 +20,7 @@ export default function RoadmapPage(){
   async function load(){
     setLoading(true);setError("");setNotice("");setPlan(null);
     try{const r=await axios.get(endpoint);setPlan(r.data);}
-    catch(e){setError(e.response?.status===401?"Please sign in again.":"Could not load your roadmap. Check the updated local backend and retry.");}
+    catch(e){setError(e.response?.status===401?"Please sign in again.":"Could not load your roadmap. Try again when the service is available.");}
     finally{setLoading(false);}
   }
   useEffect(()=>{load();},[]);

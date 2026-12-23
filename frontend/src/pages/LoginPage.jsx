@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
+import { IS_HOSTED_BUILD } from "../config/apiOrigin.js";
 import { loginUser } from "../services/authservice";
 import backgroundImage from "../assets/login-bg1.jpg";
 import { getStudentProfile } from "../services/studentProfileService";
@@ -9,6 +10,7 @@ function LoginPage() {
 const navigate = useNavigate();
 const location = useLocation();
 
+const pending=useRef(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
 const [formData, setFormData] = useState({
 email: "",
 password: ""
@@ -29,6 +31,7 @@ const handleSubmit = async (e) => {
 
 
 e.preventDefault();
+if(pending.current)return;pending.current=true;setBusy(true);setError("");
 
 try {
 
@@ -50,12 +53,9 @@ catch (error) {
 
 } catch (error) {
 
-  alert(
-    error.response?.status===429 ? "Too many attempts. Try again later." : "Sign-in failed. Check your credentials or verify your email."
-  );
+  setError(error.response?.status===429 ? "Too many attempts. Try again later." : "Sign-in failed. Check your credentials or verify your email.");
 
-}
-
+}finally{pending.current=false;setBusy(false)}
 
 };
 
@@ -123,7 +123,7 @@ return (
     mb-8
   "
 >
-  AI-Powered Career Growth Platform
+  Your evidence-based career planning workspace
 </p>
 
     {location.state?.accountMessage&&<p role="status" className="text-sm mb-4 bg-white/20 rounded-xl p-3">{location.state.accountMessage}</p>}
@@ -134,7 +134,7 @@ return (
 
       <div>
 
-  <label
+  <label htmlFor="login-email"
     className="
       block
       mb-2
@@ -146,7 +146,7 @@ return (
   </label>
 
   <input
-    type="email"
+    type="email" id="login-email" autoComplete="username" maxLength={254}
     name="email"
     placeholder="Enter your email"
     value={formData.email}
@@ -169,7 +169,7 @@ return (
 
       <div>
 
-  <label
+  <label htmlFor="login-password"
     className="
       block
       mb-2
@@ -181,7 +181,7 @@ return (
   </label>
 
   <input
-    type="password" autoComplete="current-password"
+    id="login-password" type="password" autoComplete="current-password"
     name="password"
     placeholder="Enter your password"
     value={formData.password}
@@ -203,7 +203,7 @@ return (
 </div>
 
       <button
-        type="submit"
+        type="submit" disabled={busy}
         className="
           w-full
           py-4
@@ -216,10 +216,12 @@ return (
           duration-300
         "
       >
-        Login
+        {busy?"Signing in…":"Sign in"}
       </button>
 
     </form>
+{error&&<p role="alert" className="mt-3 bg-red-100 text-red-900 p-3 rounded-xl">{error}</p>}
+{IS_HOSTED_BUILD?<p className="mt-4 text-sm text-white/90">Closed pilot: use your approved synthetic account. New registration, verification and password recovery are unavailable here.</p>:<>
 <div className="flex flex-wrap justify-between gap-3 mt-4 text-sm"><Link to="/verify-email" className="underline">Verify email / resend code</Link><Link to="/reset-password" className="underline">Forgot password?</Link></div>
 
     <p
@@ -243,7 +245,7 @@ return (
         Register
       </Link>
 
-    </p>
+    </p></>}
 
   </div>
 

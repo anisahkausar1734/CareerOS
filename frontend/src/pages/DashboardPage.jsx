@@ -4,23 +4,23 @@ import axios from "axios";
 import {ArrowRight,ArrowUpRight,BookOpen,Briefcase,Compass,FileText,FolderGit2,Map,Target,RefreshCw,TrendingUp,Brain,BarChart3,ShieldCheck,Sparkles,SquarePen,Clock,Mic,ClipboardList} from "lucide-react";
 import JourneyArt from "../components/dashboard/JourneyArt";
 import {getIdentity} from "../services/session.js";
-import {API_ORIGIN} from "../config/apiOrigin.js";
+import {API_ORIGIN,IS_HOSTED_BUILD} from "../config/apiOrigin.js";
 import {yearAwarePlan} from "../utils/yearAwarePlan.js";
 import {dashboardJourney} from "../utils/dashboardPresentation.js";
 import "./DashboardHome.css";
 
 const groups=[
  ["My Plan",Map,"purple","Turn your career goal into a practical learning plan.",[["Skill Gap","/skill-gap"],["Roadmap","/roadmap"],["Learning resources","/resources"]]],
- ["Portfolio",FolderGit2,"blue","Document projects and explore public repository evidence.",[["My projects","/projects"],["GitHub evidence","/project-intelligence"]]],
- ["Resume Studio",FileText,"amber","Review your résumé and prepare with a document checklist.",[["Resume Center","/resume-center"],["ATS preparation","/ats"],["Resume Refinement","/resume-refinement"]]],
- ["Opportunities",Briefcase,"green","Explore openings and track your applications privately.",[["Internships","/internships"],["Jobs","/jobs"],["Internship analyzer","/internship-analyzer"],["Application tracker","/application-tracker"]]],
+ ["Portfolio",FolderGit2,"blue","Document projects and explore public repository evidence.",[["My projects","/projects"],[IS_HOSTED_BUILD?"GitHub evidence (disabled)":"GitHub evidence","/project-intelligence"]]],
+ ["Resume Studio",FileText,"amber","Review your résumé and prepare with a document checklist.",[[IS_HOSTED_BUILD?"Resume Center (upload disabled)":"Resume Center","/resume-center"],["ATS preparation","/ats"],["Resume Refinement","/resume-refinement"]]],
+ ["Opportunities",Briefcase,"green","Explore openings and track your applications privately.",[[IS_HOSTED_BUILD?"Internships (search disabled)":"Internships","/internships"],[IS_HOSTED_BUILD?"Jobs (search disabled)":"Jobs","/jobs"],["Internship analyzer","/internship-analyzer"],["Application tracker","/application-tracker"]]],
  ["Prepare",Mic,"teal","Practice real, role-specific interview questions.",[["Interview practice","/interview-prep"]]],
  ["Guidance",Brain,"purple","Get practical guidance and review your career evidence.",[["Career Copilot","/copilot"],["Career Progress","/progress"]]]
 ];
 const journeyIcons=[Compass,Target,BookOpen,FileText,Briefcase,TrendingUp];
 const actionIcons={compare:Compass,profile:SquarePen,learn:BookOpen,project:FolderGit2,resume:FileText,prep:Mic,opportunity:Briefcase,gap:Target,roadmap:Map};
 const values=[[Target,"Personalized","Your goal & year","purple"],[Clock,"At your pace","Your available time","blue"],[BarChart3,"Evidence-led","Real private records","purple"],[BookOpen,"Practical learning","Small next steps","amber"],[ShieldCheck,"Private by design","Your own account","green"]];
-const duration=a=>a?.minutes>0?"~"+a.minutes+" min":"When you have time";
+const duration=a=>a?.minutes>0?"~"+a.minutes+" min":"Optional • no time scheduled";
 function IconBadge({Icon,tone="purple",size=19}){return <span className={"home-icon home-"+tone}><Icon size={size} strokeWidth={1.9}/></span>}
 export default function DashboardPage(){
  const email=getIdentity("email");
@@ -35,11 +35,11 @@ export default function DashboardPage(){
  },[email,requestKey]);
  const profile=state.profile?.data;
  const evidence=Object.fromEntries(Object.entries(state).map(([k,v])=>[k,v.data]));
- const plan=yearAwarePlan(profile,evidence),next=plan?.actions?.[0];
+ const plan=yearAwarePlan(profile,evidence,{hosted:IS_HOSTED_BUILD}),next=plan?.actions?.[0];
  const roadmap=state.roadmap?.data;
  const missing=Object.keys(state).filter(k=>k!=="profile"&&state[k]?.error);
  const pending=Object.keys(state).length<5;
- const journey=dashboardJourney(profile,plan,evidence);
+ const journey=dashboardJourney(profile,plan,evidence,{hosted:IS_HOSTED_BUILD});
  const firstName=(profile?.fullName||getIdentity("fullName")||"student").trim().split(/\s+/)[0];
  const goal=plan?.goal||"Choose your direction";
  const stage=plan?.year==="Unknown"?"Year not specified":plan?.year||"Not set";

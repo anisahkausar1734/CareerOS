@@ -136,14 +136,14 @@ text-white
 
         </div>
 
-        <h1 className="
+        <p className="
           text-lg
 font-semibold
 text-slate-800
           font-bold
         ">
           CareerOS
-        </h1>
+        </p>
 
       </div>
 

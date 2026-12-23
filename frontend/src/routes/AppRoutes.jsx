@@ -3,8 +3,9 @@ import { AccountVerificationPage, PasswordResetPage, AccountSecurityPage } from 
 import IntegrationPending from "../components/IntegrationPending";
 import { IS_HOSTED_BUILD } from "../config/apiOrigin.js";
 import ClosedHostedAccountPage from "../components/ClosedHostedAccountPage";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 
+import ThemeToggle from "../components/ThemeToggle.jsx";
 import ProtectedRoute from "../components/ProtectedRoute";
 
 import LoginPage from "../pages/LoginPage";
@@ -16,7 +17,7 @@ import ResumeAnalyzer from "../pages/ResumeAnalyzer";
 import ResumeAnalysisPage from "../pages/ResumeAnalysisPage";
 import RoadmapPage from "../pages/RoadmapPage";
 import SkillGapPage from "../pages/SkillGapPage";
-import CompanyReadinessPage from "../pages/CompanyReadinessPage";
+
 import InterviewQuestionsPage from "../pages/InterviewQuestionsPage";
 import JobRecommendationsPage from "../pages/JobRecommendationsPage";
 import LearningResourcesPage from "../pages/LearningResourcesPage";
@@ -37,9 +38,11 @@ import ProjectReportPage from "../pages/ProjectIntelligence/ProjectReportPage";
 
 
 
+function StandaloneThemeToggle(){const {pathname}=useLocation();return ["/","/register","/verify-email","/reset-password","/profile-setup"].includes(pathname)?<ThemeToggle standalone/>:null;}
 function AppRoutes() {
   return (
     <BrowserRouter>
+      <StandaloneThemeToggle/>
       <Routes>
           <Route path="/projects" element={<ProtectedRoute><ProjectsPage /></ProtectedRoute>}/>
 
@@ -264,10 +267,11 @@ function AppRoutes() {
   path="/company-readiness"
   element={
     <ProtectedRoute>
-      <CompanyReadinessPage />
+      <Navigate to="/internship-analyzer" replace />
     </ProtectedRoute>
   }
 />
+        <Route path="*" element={<ProtectedRoute><main className="career-workspace"><section className="career-content p-6"><div className="career-panel rounded-2xl bg-white p-6"><h1 className="text-2xl font-bold">Page not found</h1><p className="mt-3">This feature may have moved. Use the search or sidebar to find it.</p></div></section></main></ProtectedRoute>}/>
       </Routes>
     </BrowserRouter>
   );

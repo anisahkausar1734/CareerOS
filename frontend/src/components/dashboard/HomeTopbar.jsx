@@ -6,6 +6,7 @@ import {displayIdentity} from "../../utils/headerIdentity.js";
 import {getProfileDisplayName,subscribeProfileDisplayName,loadProfileDisplayName} from "../../services/profileDisplayName.js";
 import {searchFeatures,isFeaturePath} from "../../utils/featureSearch.js";
 import "../../pages/DashboardHome.css";
+import ThemeToggle from "../ThemeToggle.jsx";
 export default function HomeTopbar(){
  const [query,setQuery]=useState(""),[open,setOpen]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const nav=useNavigate(),search=useRef(null),input=useRef(null),results=useRef(null),account=useRef(null);
@@ -25,6 +26,6 @@ export default function HomeTopbar(){
  <button type="submit" aria-label="Search features" disabled={!matches.length}><Search size={15}/></button>
  <div id="career-feature-search-results" className="home-search-results" ref={results} hidden={!show}>{show&&(matches.length?matches.map(({label,path})=><Link key={path} to={path} onClick={()=>{setQuery("");setOpen(false)}}>{label}</Link>):<p role="status">No matching features found.</p>)}</div>
  </form>
- <div className="home-account"><details ref={account} onKeyDown={e=>{if(e.key==="Escape"){account.current.open=false;account.current.querySelector("summary")?.focus({preventScroll:true})}}}><summary aria-label={"Account menu for "+name}><span className="home-avatar" aria-hidden="true">{initial}</span><span className="home-account-name"><b>{name}</b><small>Student</small></span><ChevronDown size={14}/></summary><div className="home-account-menu"><Link to="/profile"><User size={16}/> My Profile</Link><Link to="/profile/edit"><SquarePen size={16}/> Edit profile</Link><Link to="/account-security"><Settings size={16}/> Account Security</Link><button type="button" onClick={handleLogout} disabled={busy}><LogOut size={16}/> {busy?"Signing out…":"Log out"}</button>{error&&<p role="alert">{error}</p>}</div></details><Link className="home-secondary home-edit" to="/profile/edit"><SquarePen size={15}/> Edit profile</Link></div>
+ <div className="home-account"><ThemeToggle/><details ref={account} onKeyDown={e=>{if(e.key==="Escape"){account.current.open=false;account.current.querySelector("summary")?.focus({preventScroll:true})}}}><summary aria-label={"Account menu for "+name}><span className="home-avatar" aria-hidden="true">{initial}</span><span className="home-account-name"><b>{name}</b><small>Student</small></span><ChevronDown size={14}/></summary><div className="home-account-menu"><Link to="/profile"><User size={16}/> My Profile</Link><Link to="/profile/edit"><SquarePen size={16}/> Edit profile</Link><Link to="/account-security"><Settings size={16}/> Account Security</Link><button type="button" onClick={handleLogout} disabled={busy}><LogOut size={16}/> {busy?"Signing out…":"Log out"}</button>{error&&<p role="alert">{error}</p>}</div></details><Link className="home-secondary home-edit" to="/profile/edit"><SquarePen size={15}/> Edit profile</Link></div>
  </header>
 }

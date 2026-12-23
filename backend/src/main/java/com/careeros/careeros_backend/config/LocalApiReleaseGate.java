@@ -30,8 +30,6 @@ public class LocalApiReleaseGate implements WebMvcConfigurer {
         Map.entry("ResumeRefinementController", Set.of("getHistory","getVersion")),
         Map.entry("LocalResumeReviewController", Set.of("getOwnReview","reanalyzeOwnReview")),
         Map.entry("InterviewController", Set.of("getInterviewHistory")),
-        Map.entry("InternshipReadinessController", Set.of("getReadiness")),
-        Map.entry("CompanyReadinessController", Set.of("getReadiness")),
         Map.entry("LearningResourceController", Set.of("getResources","getOwnResources")),
         Map.entry("SkillGapController", Set.of("getOwnSkillGap","saveOwnSkillGap","getSkillGap")),
         Map.entry("LocalRoadmapController", Set.of("getOwnRoadmap","updateOwnProgress")),

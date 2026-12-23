@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { API_ORIGIN } from "../../config/apiOrigin.js";
+import {Link} from "react-router-dom";
+import { API_ORIGIN, IS_HOSTED_BUILD } from "../../config/apiOrigin.js";
 import "../../services/session.js";
 import JobCard from "./JobCard";
 import JobSkeleton from "./JobSkeleton";
@@ -16,7 +17,7 @@ export default function OpportunityPage({ internship = false }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const pending = useRef(false);
-  const change = (key, value) => setFilters(prev => ({ ...prev, [key]: value }));
+  const change=(key,value)=>{if(pending.current)return;setResult(null);setError("");setFilters(prev=>({...prev,[key]:value}))};
 
   useEffect(() => {
     let active = true;
@@ -30,7 +31,7 @@ export default function OpportunityPage({ internship = false }) {
 
   async function search(event) {
     event.preventDefault();
-    if (!context?.configured || pending.current || !filters.role) return;
+    if (IS_HOSTED_BUILD || !context?.configured || pending.current || !filters.role) return;
     pending.current = true;
     setLoading(true); setResult(null); setError("");
     try {
@@ -66,19 +67,19 @@ export default function OpportunityPage({ internship = false }) {
           <div className="grid md:grid-cols-3 gap-4">
             <div className="bg-blue-50 p-4 rounded-xl"><p className="text-sm text-gray-600">{context.recognizedRole ? "Suggested role from your profile" : "Generic starting role"}</p><p className="font-bold mt-1">{context.suggestedRole}</p></div>
             <div className="bg-purple-50 p-4 rounded-xl"><p className="text-sm text-gray-600">Declared skills</p><p className="font-bold mt-1">{context.declaredSkillCount}</p></div>
-            <div className="bg-green-50 p-4 rounded-xl"><p className="text-sm text-gray-600">Live provider</p><p className="font-bold mt-1">{context.configured ? "Configured (not yet checked)" : "Not configured"}</p></div>
+            <div className="bg-green-50 p-4 rounded-xl"><p className="text-sm text-gray-600">Live provider</p><p className="font-bold mt-1">{IS_HOSTED_BUILD?"Disabled in pilot":context.configured ? "Configured (not yet checked)" : "Not configured"}</p></div>
           </div>
           {!context.hasProfile && <p className="mt-3 text-sm text-gray-600">Complete your student profile for local keyword ordering. You can still choose a generic search role.</p>}
           <p className="mt-3 text-sm text-slate-600">Your account, email, student ID, résumé and declared skills are never sent to the search provider. The suggested role is chosen from a public catalog and only sent when you submit.</p>
         </section>}
 
-        {context && !context.configured && <section role="status" className="rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 p-5 mb-6">
-          <h2 className="font-bold">Live search setup required</h2>
-          <p className="mt-2">This app has no active search credential. Filters and role suggestions are available, but real listings require an administrator to confirm a free, hard-limit JSearch plan and configure its key on the backend. No sample vacancies or fabricated matches will be shown.</p>
+        {(IS_HOSTED_BUILD||context&&!context.configured) && <section role="status" className="rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 p-5 mb-6">
+          <h2 className="font-bold">{IS_HOSTED_BUILD?"Live search disabled in this pilot":"Live search setup required"}</h2>
+          {IS_HOSTED_BUILD?<p className="mt-2">Outbound opportunity requests are intentionally disabled. You can still track fictional opportunities manually or compare role requirements.</p>:<p className="mt-2">This app has no active search credential. Filters and role suggestions are available, but real listings require an administrator to confirm a free, hard-limit JSearch plan and configure its key on the backend. No sample vacancies or fabricated matches will be shown.</p>}<div className="flex flex-wrap gap-4 mt-3"><Link className="font-semibold underline" to="/application-tracker">Open application tracker</Link><Link className="font-semibold underline" to="/internship-analyzer">Review role requirements</Link></div>
         </section>}
 
         {context && <form onSubmit={search} className="career-panel bg-white/90 backdrop-blur-md rounded-[32px] shadow-xl border border-slate-200 p-8 mb-6">
-          <h2 className="text-xl font-bold mb-4">Find Your Next Opportunity</h2>
+          <h2 className="text-xl font-bold mb-4">Find Your Next Opportunity</h2><fieldset disabled={loading||IS_HOSTED_BUILD} className="min-w-0">
           <div className="flex flex-wrap gap-2 mb-5">
             {Array.from(new Set([context.suggestedRole,"Software Engineer","AI/ML Engineer","Backend Engineer","Frontend Engineer","Data Scientist"])).filter(role => context.roles.includes(role)).map(role=><button type="button" key={role} onClick={()=>change("role",role)} className={`px-3 py-2 rounded-full text-sm font-medium ${filters.role===role?"bg-indigo-600 text-white":"bg-blue-100 text-blue-700"}`}>{role}</button>)}
           </div>
@@ -93,7 +94,7 @@ export default function OpportunityPage({ internship = false }) {
           </div>
           <p className="text-sm text-slate-600 mt-4">Up to 10 results from a single page, posted within the past month. Specific city and remote/hybrid/onsite filters require matching provider metadata, so some real listings may be excluded. Employer filter only narrows the returned page.</p>
           <p className="text-sm text-slate-600 mt-2">Shared free allowance: at most {context.dailyAttemptCap} external attempts per UTC day; provider hard cap {context.providerMonthlyCap}/month. Identical searches may reuse a 12-hour cache. Neither opening this page nor changing a filter uses a credit.</p>
-          <button type="submit" disabled={!context.configured||loading||!filters.role} className="mt-6 w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white py-4 rounded-2xl font-semibold text-lg shadow-lg disabled:opacity-50">{loading?"Searching…":`Search ${internship?"Internships":"Jobs"}`}</button>
+          </fieldset><button type="submit" disabled={IS_HOSTED_BUILD||!context.configured||loading||!filters.role} className="mt-6 w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white py-4 rounded-2xl font-semibold text-lg shadow-lg disabled:opacity-50">{loading?"Searching…":`Search ${internship?"Internships":"Jobs"}`}</button>
         </form>}
 
         {loading && <div aria-label="Loading listings" className="grid md:grid-cols-2 gap-4"><JobSkeleton/><JobSkeleton/></div>}

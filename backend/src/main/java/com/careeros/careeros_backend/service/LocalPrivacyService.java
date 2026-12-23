@@ -31,7 +31,7 @@ public class LocalPrivacyService {
         Map.entry("local_roadmap_completions",List.of("targetRole","milestoneId")),
         Map.entry("career_insights",List.of("createdAt")), // intentionally omit legacy raw generated JSON
         Map.entry("projects",List.of("projectName","description","techStack","githubUrl","liveUrl","portfolioStatus","createdAt","updatedAt")),
-        Map.entry("applications",List.of("company","role","status","applicationDate","notes","savedDate","updatedDate")),
+        Map.entry("applications",List.of("company","role","status","applicationDate","notes","listingUrl","listingId","savedDate","updatedDate")),
         Map.entry("interview_sessions",List.of("company","role","interviewType","questionCount","createdAt","endedAt","finalScore","finalRecommendation","finalStrengths","finalImprovements"))
     );
     private final MongoTemplate mongo;

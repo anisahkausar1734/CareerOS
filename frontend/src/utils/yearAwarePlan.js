@@ -1,6 +1,6 @@
 const stages={"1st Year":"Explore foundations","2nd Year":"Build core skills","3rd Year":"Build career evidence","4th Year":"Prepare for applications"};
 const action=(id,title,reason,path,minutes)=>({id,title,reason,path,minutes});
-export function yearAwarePlan(profile,evidence={}){
+export function yearAwarePlan(profile,evidence={},options={}){
  if(!profile)return null;
  const year=Object.hasOwn(stages,profile.currentYear)?profile.currentYear:"Unknown";
  const exploring=profile.exploring===true||!profile.dreamRole?.trim();
@@ -15,9 +15,9 @@ export function yearAwarePlan(profile,evidence={}){
  const compare=()=>add("compare","Compare two career directions",interest?"Start with your interest in "+interest+": compare two roles and try their small starter tasks.":"Compare two roles in Career Roadmap; try a small task and note what you enjoy.","/roadmap?view=explore",30);
  const profileAction=()=>add("profile","Update your starting point","Record what you actually know, a target if you have one, and available study time.","/profile/edit",10);
  const project=()=>add("project",Array.isArray(projects)&&projects.length?"Strengthen one project":"Plan a small portfolio project",Array.isArray(projects)&&projects.length?"Choose a project and document one improvement with evidence.":"Pick one problem you care about; write a small scope and record it privately.","/projects",45);
- const cv=()=>add("resume",profile.hasResume?"Review your résumé":"Create a first résumé draft",profile.hasResume?(resume?.status==="READY"?"Use the document checklist to improve one concrete bullet.":"Review the private document and check what the text extraction can assess."):"Record skills and projects honestly; uploading a PDF is optional.","/resume-center",30);
+ const cv=()=>add("resume",options.hosted?"Draft or refine a fictional résumé":profile.hasResume?"Review your résumé":"Create a first résumé draft",options.hosted?"Draft privately in the browser without uploading a PDF.":profile.hasResume?(resume?.status==="READY"?"Use the document checklist to improve one concrete bullet.":"Review the private document and check what the text extraction can assess."):"Record skills and projects honestly; uploading a PDF is optional.",options.hosted||!profile.hasResume?"/resume-refinement":"/resume-center",30);
  const prep=()=>add("prep","Practice one interview question","Try a role-specific question aloud before revealing the hint or answer checkpoints.","/interview-prep",30);
- const opportunity=()=>add("opportunity",Array.isArray(applications)&&applications.length?"Review your applications":"Explore relevant openings",Array.isArray(applications)&&applications.length?"Review your own tracker and choose a follow-up or next application.":"Look at requirements for one listing. Searching is manual and applying is your decision.",Array.isArray(applications)&&applications.length?"/application-tracker":year==="4th Year"?"/jobs":"/internships",30);
+ const opportunity=()=>add("opportunity",Array.isArray(applications)&&applications.length?"Review your applications":options.hosted?"Practice opportunity tracking":"Explore relevant openings",Array.isArray(applications)&&applications.length?"Review your own tracker and choose a follow-up or next application.":options.hosted?"Record a fictional opportunity and practice managing its status. No live search or application is made.":"Look at requirements for one listing. Searching is manual and applying is your decision.",options.hosted||Array.isArray(applications)&&applications.length?"/application-tracker":year==="4th Year"?"/jobs":"/internships",30);
  const gap=()=>add("gap","Review your role skill gaps","Compare your declared skills with the local role checklist, not a hiring score.","/skill-gap",20);
  const advance=()=>add("roadmap","Work on the next roadmap milestone","Your current role plan has self-reported milestones remaining. Do a small practice task before marking it complete.","/roadmap",45);
  if(exploring){
@@ -25,7 +25,11 @@ export function yearAwarePlan(profile,evidence={}){
    if(late){project();if(year==="4th Year")prep();else cv();}else{if(year==="2nd Year")project();profileAction();project();}
  }else{
    if(!hasSkills)profileAction();
-   if(year==="4th Year"){if(!profile.hasResume)cv();opportunity();prep();}
+   if(year==="4th Year"){
+     // In the closed pilot, a role milestone is actionable while uploaded résumé completion is intentionally unavailable.
+     if(options.hosted){if(roadmap?.status==="READY"&&roadmap.completedCount<roadmap.milestones?.length)advance();else if(roadmap?.status==="UNSUPPORTED_ROLE")compare();else if(roadmap?.status!=="READY")gap();}
+     if(!profile.hasResume)cv();opportunity();prep();
+   }
    if(year==="3rd Year"){if(Array.isArray(projects)&&!projects.length)project();if(!profile.hasResume)cv();}
    if(roadmap?.status==="READY"&&roadmap.completedCount<roadmap.milestones?.length)advance();
    else if(roadmap?.status==="READY"){project();learn();}

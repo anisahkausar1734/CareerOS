@@ -66,6 +66,14 @@ handleResumeAnalysisException(
     public ResponseEntity<AuthResponse> handleUploadSize(org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
         return ResponseEntity.status(413).body(AuthResponse.builder().success(false).message("PDF exceeds upload limit").build());
     }
+    @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class})
+    public ResponseEntity<AuthResponse> handleInvalidRequest(Exception ignored) {
+        return ResponseEntity.badRequest().body(AuthResponse.builder().success(false)
+                .message("Invalid or incomplete request. Check the submitted fields.").build());
+    }
     @ExceptionHandler(Exception.class)
     public ResponseEntity<AuthResponse> handleException(
             Exception ex

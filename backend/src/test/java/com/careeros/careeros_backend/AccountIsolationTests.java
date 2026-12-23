@@ -32,12 +32,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Real MVC filters/controllers/services, synthetic in-memory repository doubles; no MongoDB or external services. */
-@WebMvcTest(controllers={PrivacyController.class,AuthController.class,StudentProfileController.class,ApplicationController.class,ResumeController.class,AdminDashboardController.class,ResumeRefinementController.class,ProjectController.class,InterviewController.class,GeminiController.class, JobRecommendationController.class, InternshipController.class, SkillGapController.class, LocalRoadmapController.class, LocalResumeReviewController.class, LocalOpportunityController.class, LearningResourceController.class, YouTubeController.class, ResumePdfController.class, LocalPortfolioController.class, PublicRepositoryEvidenceController.class, LocalCareerCopilotController.class, LocalInternshipAnalysisController.class}, properties={"server.address=127.0.0.1","careeros.allowed-origins=http://localhost:5173","careeros.auth.allow-unverified-local=true"})
+@WebMvcTest(controllers={PrivacyController.class,CompanyReadinessController.class,InternshipReadinessController.class,AuthController.class,StudentProfileController.class,ApplicationController.class,ResumeController.class,AdminDashboardController.class,ResumeRefinementController.class,ProjectController.class,InterviewController.class,GeminiController.class, JobRecommendationController.class, InternshipController.class, SkillGapController.class, LocalRoadmapController.class, LocalResumeReviewController.class, LocalOpportunityController.class, LearningResourceController.class, YouTubeController.class, ResumePdfController.class, LocalPortfolioController.class, PublicRepositoryEvidenceController.class, LocalCareerCopilotController.class, LocalInternshipAnalysisController.class}, properties={"server.address=127.0.0.1","careeros.allowed-origins=http://localhost:5173","careeros.auth.allow-unverified-local=true"})
 @Import({SecurityConfig.class,LocalApiReleaseGate.class,AuthService.class,StudentProfileService.class,ApplicationService.class,ResumeService.class,ResumePdfService.class,AttemptLimiter.class,OwnershipGuard.class,JobRecommendationService.class,InternshipRecommendationService.class,JSearchErrorHandler.class, LocalSkillGapService.class, LocalRoadmapService.class, LocalResumeReviewService.class, LocalOpportunityService.class, LearningResourceService.class, LocalPortfolioService.class, LocalCareerCopilotService.class, LocalInternshipAnalysisService.class, LocalAccountPolicy.class, AuthSessionGuard.class, AccountActionsService.class,LocalPrivacySerialGate.class})
 class AccountIsolationTests {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired PasswordEncoder encoder;
+    @MockitoBean CompanyReadinessService companyReadiness;
+    @MockitoBean InternshipReadinessService internshipReadiness;
     @MockitoBean UserRepository users;
     @MockitoBean LocalPrivacyService privacy;
     @MockitoBean AuthRateStore authRateStore;
@@ -189,6 +191,15 @@ class AccountIsolationTests {
         mvc.perform(post("/api/gemini/ask").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content("{\"prompt\":\"synthetic\"}")).andExpect(status().isServiceUnavailable());verifyNoInteractions(gemini);
         mvc.perform(post("/api/auth/logout").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf())).andExpect(status().isNoContent());assertTrue(a.cookie().isInvalid());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test void unreviewedEmployerScoresAreDeniedAndMalformedInputIs400() throws Exception {
+        Session a=registerAndLogin(A);
+        mvc.perform(get("/api/career/company-readiness/"+A).session(a.cookie())).andExpect(status().isServiceUnavailable());
+        mvc.perform(get("/api/internship/"+A).session(a.cookie())).andExpect(status().isServiceUnavailable());
+        verifyNoInteractions(companyReadiness,internshipReadiness);
+        mvc.perform(post("/api/student-profile").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content("{\"malformed\":")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Invalid or incomplete request. Check the submitted fields."));
+        assertFalse(profileMap.containsKey(A));
     }
 
     @Test void localSkillGapIsAuthenticatedAndAccountScoped() throws Exception {

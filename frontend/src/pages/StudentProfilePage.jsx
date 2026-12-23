@@ -2,7 +2,8 @@ import { getIdentity } from "../services/session.js";
 import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import ResumeCard from "../components/resume/ResumeCard";
+import { Link } from "react-router-dom";
+import { yearAwarePlan } from "../utils/yearAwarePlan.js";
 import { useNavigate } from "react-router-dom";
 import {
   Mail,
@@ -36,47 +37,15 @@ import {
 
 function ProfilePage() {
 
-    const [profile, setProfile] = useState(null);
-
-    const email = getIdentity("email");
-
-    const navigate = useNavigate();
-
-    useEffect(() => {
-        fetchProfile();
-    }, []);
-
-    const fetchProfile = async () => {
-
-        try {
-
-            const response = await axios.get(
-                `${API_ORIGIN}/api/student-profile/${email}`
-            );
-
-            setProfile(response.data);
-
-        } catch (error) {
-
-        }
-
-    };
-
-    if (!profile) {
-
-        return (
-
-            <div className="min-h-screen flex items-center justify-center">
-
-                Loading...
-
-            </div>
-
-        );
-
-    }
-
-
+    const [profile,setProfile]=useState(null);
+    const [status,setStatus]=useState("loading"),[attempt,setAttempt]=useState(0);
+    const email=getIdentity("email"),navigate=useNavigate();
+    useEffect(()=>{
+      const controller=new AbortController();
+      axios.get(`${API_ORIGIN}/api/student-profile/${encodeURIComponent(email)}`,{signal:controller.signal}).then(({data})=>{if(!controller.signal.aborted){setProfile(data);setStatus("ready")}}).catch(error=>{if(!controller.signal.aborted)setStatus(error.response?.status===404?"missing":"error")});
+      return ()=>controller.abort();
+    },[email,attempt]);
+    if(status!=="ready"||!profile)return <main className="career-workspace"><section className="career-content p-6"><div className="career-panel rounded-2xl bg-white p-6"><h1 className="text-2xl font-bold">My Profile</h1>{status==="loading"?<p role="status">Loading your private profile…</p>:status==="missing"?<><p className="my-3">Set up your starting point to personalize your career plan.</p><Link to="/profile-setup" className="text-indigo-700 font-semibold">Set up my profile →</Link></>:<><p role="alert" className="my-3">Your profile could not be loaded. No profile data was displayed.</p><button onClick={()=>{setStatus("loading");setAttempt(a=>a+1)}} className="text-indigo-700 font-semibold">Retry</button></>}</div></section></main>;
     const profileCompletion = [
         profile.currentYear && profile.currentYear !== "Unknown",
         !!profile.dreamRole || profile.exploring === true,
@@ -457,13 +426,7 @@ py-2
     "
 
 >
-    {
-        profile?.currentStage
-            ?.replaceAll("_", " ")
-            ?.toLowerCase()
-            ?.replace(/\b\w/g, c => c.toUpperCase())
-        || "Getting Started"
-    }
+    {yearAwarePlan(profile)?.stage||"Choose your starting point"}
 </h3>
 
             <span
@@ -1156,7 +1119,7 @@ border-[#F1F2F7]
 
         </div>
 
-        <button
+        <button onClick={()=>navigate("/progress")}
             className="
                 flex
                 items-center
@@ -1174,64 +1137,8 @@ border-[#F1F2F7]
 
     </div>
 
-    {/* Timeline */}
-
-    <div className="relative mt-6">
-
-        {/* Connecting Line */}
-
-        <div
-            className="
-                absolute
-                left-[9%]
-                right-[9%]
-                top-[30px]
-                border-t-2
-                border-dashed
-                border-[#D9D6F9]
-            "
-        />
-
-        <div
-            className="
-                relative
-                flex
-                items-start
-                justify-between
-            "
-        >
-
-            <JourneyStep
-                title="Skill Gap"
-                completed={profile.skillGapCompleted}
-                first
-            />
-
-            <JourneyStep
-                title="Roadmap"
-                completed={profile.roadmapCompleted}
-            />
-
-            <JourneyStep
-                title="Resume"
-                completed={profile.resumeAnalysisCompleted}
-            />
-
-            <JourneyStep
-                title="Interview"
-                completed={profile.interviewCompleted}
-            />
-
-            <JourneyStep
-                title="Applications"
-                completed={profile.applicationsStarted}
-                last
-            />
-
-        </div>
-
-    </div>
-
+    <p className="mt-4 text-sm text-slate-600">Your Progress Tracker reflects current role milestones, private document evidence and tracked applications. Legacy completion flags are not used.</p>
+    <div className="mt-4 flex flex-wrap gap-2">{[["Skill Gap","/skill-gap"],["Roadmap","/roadmap"],["Resume Center","/resume-center"],["Interview Prep","/interview-prep"],["Applications","/application-tracker"]].map(([label,path])=><Link key={path} to={path} className="rounded-xl border border-violet-100 px-3 py-2 text-sm text-indigo-700 font-semibold">{label}</Link>)}</div>
 </div>
 
 {/* ================= RESUME ================= */}
@@ -1248,10 +1155,9 @@ border-[#F1F2F7]
     "
 >
 
-    <ResumeCard
-        email={email}
-        compact
-    />
+    <h3 className="text-xl font-semibold">Private résumé</h3>
+    <p className="mt-2 text-sm text-slate-600">{profile.hasResume?"A document is recorded in your profile. Open Resume Center to manage it.":"No document recorded. You can draft a résumé without uploading a file."}</p>
+    <Link to="/resume-center" className="mt-3 inline-block text-indigo-700 font-semibold">Open Resume Center →</Link>
 
 </div>
 
@@ -1574,7 +1480,7 @@ hover:shadow-md
         <QuickActionCard
             icon={<Brain size={18} />}
             title="Career Copilot Insights"
-            subtitle="AI insights & recommendations"
+            subtitle="Personal evidence & local guidance"
             path="/copilot?tab=insights"
         />
 
