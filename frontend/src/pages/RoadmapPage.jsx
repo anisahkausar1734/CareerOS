@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import RoadmapExplorer from "../components/RoadmapExplorer.jsx";
 import axios from "axios";
 import { Map, Target, CheckCircle2, BookOpen, FolderGit2, ArrowRight, RefreshCw } from "lucide-react";
 import { API_ORIGIN } from "../config/apiOrigin.js";
@@ -10,6 +11,7 @@ const card = "career-panel rounded-3xl bg-white border border-[#ECEAF5] p-6 shad
 
 export default function RoadmapPage(){
   const navigate=useNavigate();
+  const [search,setSearch]=useSearchParams();
   const [plan,setPlan]=useState(null);
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
@@ -34,6 +36,8 @@ export default function RoadmapPage(){
     }finally{setBusy(false);}
   }
   const ready=plan?.status==="READY";
+  const exploreByDefault=["ROLE_REQUIRED","UNSUPPORTED_ROLE"].includes(plan?.status);
+  const showExplore=search.get("view")==="explore"||exploreByDefault;
   return <>
 
     <main className="career-workspace md:ml-72 min-h-screen bg-[#F5F3F8] text-[#222037]">
@@ -51,18 +55,23 @@ export default function RoadmapPage(){
         </section>
         <div className="flex flex-wrap gap-3 items-center">
           <button disabled={loading||busy} onClick={load} className="rounded-xl px-4 py-2 bg-white border border-[#E5E0F6] flex items-center gap-2 disabled:opacity-50"><RefreshCw size={17}/> Refresh from profile</button>
+          {!exploreByDefault && <button onClick={()=>setSearch(showExplore?{}:{view:"explore"})} className="rounded-xl px-4 py-2 bg-white border border-[#E5E0F6] text-[#6B5CF6] font-semibold">{showExplore?"Back to roadmap":"Explore career directions"}</button>}
           <button onClick={()=>navigate("/skill-gap")} className="rounded-xl px-4 py-2 text-[#6B5CF6] font-semibold">View Skill Gap Analysis</button>
         </div>
         {loading && <div className={card} role="status">Loading your roadmap…</div>}
         {error && <div role="alert" className="bg-red-50 border border-red-200 p-4 rounded-xl text-red-800">{error}</div>}
         {notice && <div role="status" className="bg-violet-50 border border-violet-200 rounded-xl p-4">{notice}</div>}
-        {plan && !ready && <section className={card}>
+        {showExplore && <>
+          {plan && !ready && <p className="rounded-xl bg-white border border-[#ECEAF5] p-4 text-sm text-gray-700">{plan.status==="ROLE_REQUIRED"?"No target role is selected yet. Explore first and choose a role only when you are ready.":plan.message}</p>}
+          <RoadmapExplorer supportedRoles={plan?.supportedRoles}/>
+        </>}
+        {plan && !ready && !showExplore && <section className={card}>
           <h2 className="text-xl font-bold">Let's set up your roadmap</h2>
           <p className="my-3">{plan.message}</p>
           <p className="text-sm text-gray-600 mb-4">Supported roles: {plan.supportedRoles?.join(", ")}</p>
           <button className="bg-[#7367F0] text-white rounded-xl py-3 px-5" onClick={()=>navigate("/profile/edit")}>Update my profile</button>
         </section>}
-        {ready && <>
+        {ready && !showExplore && <>
           <div className="grid sm:grid-cols-3 gap-4">
             <section className={card}><Target className="text-[#7367F0]"/><p className="text-sm text-gray-600 mt-3">Declared skill coverage</p><strong className="text-3xl">{plan.skillCoverage}%</strong><p className="text-sm mt-2 text-gray-600">From your Skill Gap rubric</p></section>
             <section className={card}><CheckCircle2 className="text-[#7367F0]"/><p className="text-sm text-gray-600 mt-3">Roadmap completion</p><strong className="text-3xl">{plan.completionPercentage}%</strong><div className="h-2 bg-violet-100 rounded-full mt-2" role="progressbar" aria-label="Roadmap completion" aria-valuenow={plan.completionPercentage}><div className="h-full bg-[#7367F0] rounded-full" style={{width:plan.completionPercentage+"%"}}/></div><p className="text-sm mt-2 text-gray-600">Self-reported current milestones</p></section>
