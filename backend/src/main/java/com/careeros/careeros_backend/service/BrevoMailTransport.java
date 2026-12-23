@@ -15,9 +15,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Prepared and intentionally NOT a Spring bean. Production privacy, verified sender,
- * processor retention and consent review must precede a separately authorized wiring step.
- * Closed hosted pilot never invokes this transport. No configuration currently enables it.
+ * Only constructed by the closed loopback mail validation configuration.
+ * Production student email delivery requires a separate release review.
+ * Closed hosted pilot never invokes this transport.
  */
 final class BrevoMailTransport implements AccountMailDelivery {
     private static final URI ENDPOINT=URI.create("https://api.brevo.com/v3/smtp/email");
@@ -35,7 +35,7 @@ final class BrevoMailTransport implements AccountMailDelivery {
         this.recipients=allowed.stream().map(AccountAccess::normalize).collect(Collectors.toUnmodifiableSet());
         this.rate=rate;this.requests=transport;
         if (!AuthService.validEmail(this.sender)||key==null||key.isBlank()||key.length()>500||key.chars().anyMatch(c->c<33||c>126)||
-            this.recipients.size()>20||this.recipients.isEmpty()||this.recipients.stream().anyMatch(e->!AuthService.validEmail(e))) throw new IllegalArgumentException("Mail transport configuration invalid");
+            this.recipients.size()>3||this.recipients.isEmpty()||this.recipients.stream().anyMatch(e->!AuthService.validEmail(e))) throw new IllegalArgumentException("Mail transport configuration invalid");
     }
     private static RequestSender httpSender(){
         HttpClient client=HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(5)).build();
@@ -53,7 +53,7 @@ final class BrevoMailTransport implements AccountMailDelivery {
         try {
             String json=JsonMapper.builder().build().writeValueAsString(Map.of(
                 "sender",Map.of("email",sender,"name","CareerOS"),
-                "to",List.of(Map.of("email",email)),"subject",subject,"textContent",body));
+                "to",List.of(Map.of("email",email,"contactPixelTrackingConsent",false)),"subject",subject,"textContent",body));
             // Fixed endpoint, no redirects, no query/URL credentials, no response body retained.
             HttpRequest req=HttpRequest.newBuilder(ENDPOINT).timeout(Duration.ofSeconds(10)).header("api-key",key)
                 .header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(json)).build();

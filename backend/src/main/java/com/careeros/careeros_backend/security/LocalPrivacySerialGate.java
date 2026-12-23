@@ -2,6 +2,7 @@ package com.careeros.careeros_backend.security;
 
 import jakarta.servlet.http.*;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.*;
 import java.util.concurrent.locks.ReentrantLock;
@@ -12,6 +13,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * Erasure retry uses the same mutex. Never enable erasure with other database writers.
  */
 @Configuration
+@ConditionalOnProperty(name="careeros.privacy.single-instance-erase",havingValue="true")
 public class LocalPrivacySerialGate implements WebMvcConfigurer {
     public static final ReentrantLock LOCK = new ReentrantLock(true);
     @Override public void addInterceptors(InterceptorRegistry registry) {

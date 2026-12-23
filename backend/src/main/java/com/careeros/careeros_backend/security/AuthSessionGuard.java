@@ -13,6 +13,8 @@ import java.util.Set;
 public class AuthSessionGuard implements HandlerInterceptor,WebMvcConfigurer {
     public static final String INCARNATION_ATTRIBUTE="careeros.auth.accountId";
     public static final String VERSION_ATTRIBUTE="careeros.auth.version";
+    public static final String ISSUED_AT_ATTRIBUTE="careeros.auth.issuedAtMillis";
+    public static final long MAX_AUTH_AGE_MILLIS=java.time.Duration.ofHours(8).toMillis();
     private final UserRepository users;private final LocalAccountPolicy policy;
     private static final Set<String> PUBLIC=Set.of("/api/auth/test","/api/auth/csrf","/api/auth/login","/api/auth/signup","/api/auth/verification/request","/api/auth/verification/confirm","/api/auth/password/reset/request","/api/auth/password/reset/confirm");
     public AuthSessionGuard(UserRepository users,LocalAccountPolicy policy){this.users=users;this.policy=policy;}
@@ -21,11 +23,15 @@ public class AuthSessionGuard implements HandlerInterceptor,WebMvcConfigurer {
         var session=req.getSession(false);var user=users.findByEmail(AccountAccess.currentEmail()).orElse(null);
         Object version=session==null?null:session.getAttribute(VERSION_ATTRIBUTE);
         Object accountId=session==null?null:session.getAttribute(INCARNATION_ATTRIBUTE);
-        if(user==null||user.getId()==null||!user.getId().equals(accountId)||!Boolean.TRUE.equals(user.getIsActive())||!policy.permits(user)||!(version instanceof Long v)||v.longValue()!=AccountCredentialStore.version(user)){
+        Object issuedAt=session==null?null:session.getAttribute(ISSUED_AT_ATTRIBUTE);
+        if(!validIssuedAt(issuedAt,System.currentTimeMillis())||user==null||user.getId()==null||!user.getId().equals(accountId)||!Boolean.TRUE.equals(user.getIsActive())||!policy.permits(user)||!(version instanceof Long v)||v.longValue()!=AccountCredentialStore.version(user)){
             if(session!=null)session.invalidate();SecurityContextHolder.clearContext();
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Session expired. Sign in again.");
         }
         return true;
+    }
+    static boolean validIssuedAt(Object value,long now){
+        return value instanceof Long issued&&issued>=0&&issued<=now&&now-issued<MAX_AUTH_AGE_MILLIS;
     }
     @Override public void addInterceptors(InterceptorRegistry registry){registry.addInterceptor(this).addPathPatterns("/api/**").order(-10);}
 }

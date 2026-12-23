@@ -49,6 +49,7 @@ public class AuthController {
         if (existing != null) existing.invalidate(); // session fixation protection and old CSRF invalidation
         servlet.getSession(true).setAttribute(AuthSessionGuard.VERSION_ATTRIBUTE,login.authVersion());
         servlet.getSession().setAttribute(AuthSessionGuard.INCARNATION_ATTRIBUTE,login.userId());
+        servlet.getSession().setAttribute(AuthSessionGuard.ISSUED_AT_ATTRIBUTE,System.currentTimeMillis());
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(account.getEmail(), null, List.of(new SimpleGrantedAuthority("ROLE_STUDENT"))));
         SecurityContextHolder.setContext(context);

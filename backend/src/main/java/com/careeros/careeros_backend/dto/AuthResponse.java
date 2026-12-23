@@ -21,4 +21,5 @@ public class AuthResponse {
     private String role;
     private Boolean emailVerified;
     private Boolean localTestAccess;
+    private Boolean mailValidation;
 }

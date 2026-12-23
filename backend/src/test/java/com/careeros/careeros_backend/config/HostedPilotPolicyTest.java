@@ -35,11 +35,61 @@ class HostedPilotPolicyTest {
         assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty("careeros.privacy.single-instance-erase","true")));
         assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty("server.servlet.session.cookie.http-only","false")));
     }
+    @Test void releaseModesAreExplicitAndPublicModesCannotBeEnabled(){
+        assertFalse(HostedPilotPolicy.from(new MockEnvironment().withProperty("careeros.release.mode","local")).enabled());
+        assertTrue(HostedPilotPolicy.from(valid().withProperty("careeros.release.mode","hosted-synthetic")).enabled());
+        for(String mode:new String[]{"production","public","real-student","hosted-synthetic","unknown",""})
+            assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(new MockEnvironment().withProperty("careeros.release.mode",mode)));
+        for(String mode:new String[]{"production","public","real-students","local"})
+            assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty("careeros.release.mode",mode)));
+        for(String profile:new String[]{"prod","production","public","real-student","real-students-staging"}){
+            MockEnvironment e=valid();e.addActiveProfile(profile);
+            assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(e));
+        }
+        assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(new MockEnvironment().withProperty("careeros.production.enabled","true")));
+        MockEnvironment e=new MockEnvironment();e.setActiveProfiles("hosted-pilot");
+        assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(e));
+    }
+    @Test void mailValidationMustHaveLocalExplicitProfileAndFlag(){
+        MockEnvironment mail=new MockEnvironment().withProperty("careeros.mail-validation.enabled","true")
+                .withProperty("careeros.release.mode","mail-validation");
+        mail.setActiveProfiles("mail-validation");
+        assertFalse(HostedPilotPolicy.from(mail).enabled());
+        assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(mail.withProperty("server.address","0.0.0.0")));
+        assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(new MockEnvironment().withProperty("careeros.mail-validation.enabled","true")));
+        MockEnvironment noFlag=new MockEnvironment();noFlag.setActiveProfiles("mail-validation");
+        assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(noFlag));
+        MockEnvironment hosted=valid().withProperty("careeros.mail-validation.enabled","true");hosted.addActiveProfile("mail-validation");
+        assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(hosted));
+    }
+    @Test void unsafeCookieAndIdleTimeoutOverridesFailClosed(){
+        for(var setting:java.util.Map.ofEntries(
+            java.util.Map.entry("server.servlet.session.cookie.name","SESSION"),
+            java.util.Map.entry("server.servlet.session.persistent","true"),
+            java.util.Map.entry("server.servlet.session.cookie.http-only","false"),
+            java.util.Map.entry("server.servlet.session.cookie.same-site","none"),
+            java.util.Map.entry("server.servlet.session.cookie.domain","example.test"),
+            java.util.Map.entry("server.servlet.session.cookie.path","/api"),
+            java.util.Map.entry("server.servlet.context-path","/app"),
+            java.util.Map.entry("server.servlet.session.tracking-modes","cookie,url"),
+            java.util.Map.entry("server.servlet.session.tracking-modes[0]","url"),
+            java.util.Map.entry("server.servlet.session.tracking-modes[1]","url"),
+            java.util.Map.entry("server.servlet.session.cookie.max-age","30m"),
+            java.util.Map.entry("server.servlet.session.timeout","8h")).entrySet()){
+            assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty(setting.getKey(),setting.getValue())),setting.getKey());
+            assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(new MockEnvironment().withProperty(setting.getKey(),setting.getValue())),setting.getKey());
+        }
+        assertTrue(HostedPilotPolicy.from(valid().withProperty("server.servlet.session.timeout","20m")).enabled());
+        assertFalse(HostedPilotPolicy.from(new MockEnvironment().withProperty("server.servlet.session.timeout","PT30M")).enabled());
+    }
     @Test void rejectWrongOriginRealEmailOrWrongDb(){
         assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty("careeros.hosted-pilot.origin","https://wrong.onrender.com")));
         assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty("careeros.hosted-pilot.emails","someone@real-domain.example")));
         assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty("spring.data.mongodb.uri","mongodb+srv://fake:fiction@cluster.example.mongodb.net/careeros_staging")));
         assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty("spring.data.mongodb.uri","mongodb+srv://fake:fiction@cluster.example.mongodb.net/careeros_hosted_synthetic_test?tls=false")));
+        for(String prefix:java.util.List.of("spring.mongodb.","spring.data.mongodb."))
+            for(String option:java.util.List.of("database","host","port","username","password","authentication-database"))
+                assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty(prefix+option,"synthetic-invalid-override")));
     }
     @Test void hostedAccountsMustBeVerifiedReservedAndExplicitlyAllowlisted(){
         var policy=new com.careeros.careeros_backend.security.LocalAccountPolicy("0.0.0.0",false,"");

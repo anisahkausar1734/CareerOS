@@ -5,6 +5,8 @@ import com.careeros.careeros_backend.repository.UserRepository;
 import com.careeros.careeros_backend.security.LocalPrivacySerialGate;
 import org.bson.Document;
 import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.*;
 import org.springframework.http.HttpStatus;
@@ -17,6 +19,7 @@ import java.util.*;
 
 @Service
 public class LocalPrivacyService {
+    private static final Logger LOG=LoggerFactory.getLogger(LocalPrivacyService.class);
     static final List<String> OWNED=List.of("student_profiles","resumes","resume_analysis","resume_refinements","ats_analysis","skill_gap_analysis","roadmaps","local_roadmap_completions","career_insights","projects","applications","interview_sessions","account_tokens");
     // Deliberate per-collection field allowlist; never serialize raw legacy objects, credentials, PDF bytes, tokens or provider payloads.
     static final Map<String,List<String>> FIELDS=Map.ofEntries(
@@ -103,9 +106,12 @@ public class LocalPrivacyService {
         if(!enabled)return;
         LocalPrivacySerialGate.LOCK.lock();
         try{
+            int failed=0;
             for(User user:mongo.find(Query.query(Criteria.where("deletionPending").is(true).and("isActive").is(false)).limit(20),User.class)){
-                if(user.getId()!=null&&user.getEmail()!=null)complete(user.getEmail(),user.getId());
+                if(user.getId()==null||user.getEmail()==null||!complete(user.getEmail(),user.getId()))failed++;
             }
-        }catch(RuntimeException ignored){}finally{LocalPrivacySerialGate.LOCK.unlock();}
+            // Aggregate-only operator signal; never log account identifiers, query or exception.
+            if(failed>0)LOG.warn("Local account erasure retry batch has {} unresolved records",failed);
+        }catch(RuntimeException ignored){LOG.warn("Local account erasure retry batch could not be checked");}finally{LocalPrivacySerialGate.LOCK.unlock();}
     }
 }

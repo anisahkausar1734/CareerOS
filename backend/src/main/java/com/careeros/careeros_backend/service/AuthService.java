@@ -31,9 +31,11 @@ public class AuthService {
         String email = AccountAccess.normalize(request.getEmail());
         String fullName = request.getFullName() == null || request.getFullName().isBlank() ? "Student" : request.getFullName().trim();
         String password = request.getPassword();
+        if(policy.mailValidationEnabled())fullName="Mail validation"; // do not persist a real display name in the inbox test
         if (fullName.length() > 100 || !validEmail(email) || password == null || password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid email and a password of at least 12 characters (maximum 72 UTF-8 bytes)");
         String hashed=passwordEncoder.encode(password);
+        if(!policy.permitsMailValidationAddress(email))return signupResponse();
         if (userRepository.existsByEmail(email)) { actions.requestVerification(email);return signupResponse(); }
         User user = User.builder().fullName(fullName).email(email).password(hashed)
                 .role("STUDENT").experienceLevel("Beginner").skills(new ArrayList<>()).interests(new ArrayList<>())
@@ -45,7 +47,7 @@ public class AuthService {
         String email = AccountAccess.normalize(request.getEmail());
         String password = request.getPassword();
         if (!validEmail(email) || password == null || password.getBytes(StandardCharsets.UTF_8).length > 72) throw invalidLogin();
-        User user = userRepository.findByEmail(email).orElse(null);
+        User user = policy.permitsMailValidationAddress(email)?userRepository.findByEmail(email).orElse(null):null;
         String stored = user == null || user.getPassword() == null ? dummyHash : user.getPassword();
         boolean matches = false;
         try { matches = passwordEncoder.matches(password, stored); } catch (IllegalArgumentException ignored) { /* generic failure */ }
@@ -59,5 +61,5 @@ public class AuthService {
     static boolean validEmail(String email) { return email.length() <= 254 && email.matches("^[a-z0-9._+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,63}$"); }
     private static AuthResponse signupResponse(){return AuthResponse.builder().success(true).role("STUDENT").message("If this account is eligible, a verification code can be delivered. Check your configured mailbox or request verification.").build();}
     private static ResponseStatusException invalidLogin() { return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials or email verification required"); }
-    private AuthResponse response(User user, String message) { return AuthResponse.builder().success(true).message(message).email(user.getEmail()).fullName(user.getFullName()).role("STUDENT").emailVerified(Boolean.TRUE.equals(user.getIsEmailVerified())).localTestAccess(!Boolean.TRUE.equals(user.getIsEmailVerified())&&policy.isLocalTestAccount(user.getEmail())).build(); }
+    private AuthResponse response(User user, String message) { return AuthResponse.builder().success(true).message(message).email(user.getEmail()).fullName(user.getFullName()).role("STUDENT").emailVerified(Boolean.TRUE.equals(user.getIsEmailVerified())).localTestAccess(!Boolean.TRUE.equals(user.getIsEmailVerified())&&policy.isLocalTestAccount(user.getEmail())).mailValidation(policy.mailValidationEnabled()).build(); }
 }

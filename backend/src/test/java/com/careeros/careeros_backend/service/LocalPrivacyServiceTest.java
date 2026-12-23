@@ -51,6 +51,7 @@ class LocalPrivacyServiceTest {
     @Test void localModeOffNeverWrites(){
         var off=new LocalPrivacyService(db,users,encoder,false);
         assertThrows(ResponseStatusException.class,()->off.erase(A,"pw","DELETE MY ACCOUNT"));
+        off.retryPending();
         verifyNoInteractions(db,users,encoder);
     }
     @Test void failureKeepsDisabledAccountAndRetryRemovesOnlyOwnedCollections(){
@@ -69,6 +70,19 @@ class LocalPrivacyServiceTest {
         verify(db,never()).remove(any(Query.class),eq("repository_evidence"));
     }
 
+    @Test void localModeOnRetriesPendingAccountsUnderTheSerialLock(){
+        when(db.find(any(Query.class),eq(User.class))).thenAnswer(i->{
+            assertTrue(com.careeros.careeros_backend.security.LocalPrivacySerialGate.LOCK.isHeldByCurrentThread());
+            assertEquals(Boolean.TRUE,((Query)i.getArgument(0)).getQueryObject().get("deletionPending"));
+            return List.of(User.builder().id("a").email(A).isActive(false).build());
+        });
+        when(db.exists(any(Query.class),eq(User.class))).thenReturn(true);
+        when(db.remove(any(Query.class),eq(User.class))).thenReturn(DeleteResult.acknowledged(1));
+        svc.retryPending();
+        for(String collection:LocalPrivacyService.OWNED)verify(db).remove(argThat(q->A.equals(q.getQueryObject().get("email"))),eq(collection));
+        verify(db).remove(any(Query.class),eq(User.class));
+        assertFalse(com.careeros.careeros_backend.security.LocalPrivacySerialGate.LOCK.isHeldByCurrentThread());
+    }
     @Test void residualRowsKeepMarkerAndMissingMarkerNeverDeletes(){
         when(db.exists(any(Query.class),eq(User.class))).thenReturn(true,false);
         when(db.count(any(Query.class),eq("applications"))).thenReturn(1L);

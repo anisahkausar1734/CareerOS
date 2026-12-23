@@ -1,14 +1,11 @@
 package com.careeros.careeros_backend.service;
 import com.careeros.careeros_backend.security.LocalAccountPolicy;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 import java.util.Properties;
 import jakarta.mail.*;
 import jakarta.mail.internet.*;
-@Component
 public class LoopbackMailpitDelivery implements AccountMailDelivery{
     private final boolean enabled;
-    public LoopbackMailpitDelivery(LocalAccountPolicy policy,@Value("${careeros.auth.mailpit-enabled:false}") boolean enabled){
+    public LoopbackMailpitDelivery(LocalAccountPolicy policy,boolean enabled){
         if(enabled&&!policy.isLoopback())throw new IllegalStateException("Synthetic mail requires loopback");
         this.enabled=enabled;
     }

@@ -27,7 +27,7 @@ public class AccountActionsService {
     public void requestReset(String raw){request(raw,RESET);}
     private void request(String raw,String purpose){
         String email=AccountAccess.normalize(raw);
-        if(!AuthService.validEmail(email))return;
+        if(!AuthService.validEmail(email)||!policy.permitsMailValidationAddress(email))return;
         try{
             User user=users.findByEmail(email).orElse(null);
             if(user==null||!Boolean.TRUE.equals(user.getIsActive())||!mail.availableFor(email))return;
@@ -47,7 +47,9 @@ public class AccountActionsService {
     private void finish(String token,String newPassword,String purpose){
         validatePassword(newPassword);
         if(token==null||!token.matches("[A-Za-z0-9_-]{43}"))throw invalid();
-        var consumed=tokens.consume(purpose,AuthDigests.sha256(token),Instant.now()).orElseThrow(AccountActionsService::invalid);
+        var digest=AuthDigests.sha256(token);var now=Instant.now();
+        var consumed=(policy.mailValidationRecipients().isEmpty()?tokens.consume(purpose,digest,now):tokens.consume(purpose,digest,now,policy.mailValidationRecipients())).orElseThrow(AccountActionsService::invalid);
+        if(!policy.permitsMailValidationAddress(consumed.email()))throw invalid();
         User user=users.findByEmail(consumed.email()).orElseThrow(AccountActionsService::invalid);
         boolean verified=Boolean.TRUE.equals(user.getIsEmailVerified());
         if(user.getId()==null||!user.getId().equals(consumed.accountId())||!Boolean.TRUE.equals(user.getIsActive())||AccountCredentialStore.version(user)!=consumed.authVersion()||

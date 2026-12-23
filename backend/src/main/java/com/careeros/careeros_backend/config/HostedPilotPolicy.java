@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 public record HostedPilotPolicy(boolean enabled, String origin, String host) {
     public static HostedPilotPolicy from(Environment env) {
         boolean enabled=env.getProperty("careeros.hosted-pilot.enabled",Boolean.class,false);
+        ReleaseModePolicy.validate(env,enabled);
         if (!enabled) return new HostedPilotPolicy(false,"","");
         if (!Arrays.asList(env.getActiveProfiles()).contains("hosted-pilot") ||
             !env.getProperty("careeros.hosted-pilot.synthetic-ack",Boolean.class,false) ||
@@ -42,6 +43,10 @@ public record HostedPilotPolicy(boolean enabled, String origin, String host) {
         // Parse the config only: no DNS or remote connection in this gate or its tests.
         // The Mongo driver independently validates and establishes TLS at runtime.
         // Never print the URI or parser exception (credentials may be present).
+        // Prevent a separately configured database/credentials from changing the validated synthetic target.
+        for(String prefix:java.util.List.of("spring.mongodb.","spring.data.mongodb."))
+            for(String option:java.util.List.of("database","host","port","username","password","authentication-database"))
+                if(env.getProperty(prefix+option)!=null)throw new IllegalStateException("Hosted pilot requires only the dedicated TLS Mongo URI; separate database overrides are not released");
         String legacyMongo=env.getProperty("spring.data.mongodb.uri");
         String currentMongo=env.getProperty("spring.mongodb.uri");
         if(legacyMongo!=null&&currentMongo!=null&&!legacyMongo.equals(currentMongo))throw new IllegalStateException("Conflicting hosted pilot database settings");

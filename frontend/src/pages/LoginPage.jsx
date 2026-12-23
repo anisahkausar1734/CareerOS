@@ -38,6 +38,8 @@ try {
   const response =
     await loginUser(formData);
 
+  if(response.mailValidation===true){navigate("/account-security",{replace:true});return;}
+
   try {
 
     await getStudentProfile(response.email);

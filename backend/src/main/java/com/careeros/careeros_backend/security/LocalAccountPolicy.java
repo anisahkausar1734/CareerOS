@@ -1,6 +1,9 @@
 package com.careeros.careeros_backend.security;
 import com.careeros.careeros_backend.model.User;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
+import com.careeros.careeros_backend.config.MailValidationPolicy;
 import org.springframework.stereotype.Component;
 import java.util.*;
 @Component
@@ -8,6 +11,7 @@ public class LocalAccountPolicy {
     private final boolean localBypass;
     private final Set<String> allowed;
     private final boolean loopback;
+    private MailValidationPolicy mailValidation=new MailValidationPolicy(false,Set.of());
     @Value("${careeros.hosted-pilot.enabled:false}") private boolean hostedPilot;
     @Value("${careeros.hosted-pilot.emails:}") private String hostedEmails = "";
     public LocalAccountPolicy(@Value("${server.address:127.0.0.1}") String bind,
@@ -18,7 +22,12 @@ public class LocalAccountPolicy {
         localBypass=bypass&&loopback;
         allowed=new HashSet<>();Arrays.stream(localEmails.split(",")).map(AccountAccess::normalize).filter(s->!s.isBlank()).forEach(allowed::add);
     }
+    @Autowired public void configureMailValidation(Environment env){mailValidation=MailValidationPolicy.from(env);}
+    public boolean mailValidationEnabled(){return mailValidation.enabled();}
+    public Set<String> mailValidationRecipients(){return mailValidation.recipients();}
+    public boolean permitsMailValidationAddress(String email){return mailValidation.permitsAddress(email);}
     public boolean permits(User user){
+        if(!permitsMailValidationAddress(user.getEmail()))return false;
         if(hostedPilot) {
             String email=AccountAccess.normalize(user.getEmail());
             return Boolean.TRUE.equals(user.getIsEmailVerified())&&isReserved(email)&&Arrays.stream(hostedEmails.split(",")).map(AccountAccess::normalize).anyMatch(email::equals);

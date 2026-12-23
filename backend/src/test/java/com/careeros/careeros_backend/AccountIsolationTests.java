@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Real MVC filters/controllers/services, synthetic in-memory repository doubles; no MongoDB or external services. */
-@WebMvcTest(controllers={PrivacyController.class,CompanyReadinessController.class,InternshipReadinessController.class,AuthController.class,StudentProfileController.class,ApplicationController.class,ResumeController.class,AdminDashboardController.class,ResumeRefinementController.class,ProjectController.class,InterviewController.class,GeminiController.class, JobRecommendationController.class, InternshipController.class, SkillGapController.class, LocalRoadmapController.class, LocalResumeReviewController.class, LocalOpportunityController.class, LearningResourceController.class, YouTubeController.class, ResumePdfController.class, LocalPortfolioController.class, PublicRepositoryEvidenceController.class, LocalCareerCopilotController.class, LocalInternshipAnalysisController.class}, properties={"server.address=127.0.0.1","careeros.allowed-origins=http://localhost:5173","careeros.auth.allow-unverified-local=true"})
+@WebMvcTest(controllers={PrivacyController.class,CompanyReadinessController.class,InternshipReadinessController.class,AuthController.class,StudentProfileController.class,ApplicationController.class,ResumeController.class,AdminDashboardController.class,ResumeRefinementController.class,ProjectController.class,InterviewController.class,GeminiController.class, JobRecommendationController.class, InternshipController.class, SkillGapController.class, LocalRoadmapController.class, LocalResumeReviewController.class, LocalOpportunityController.class, LearningResourceController.class, YouTubeController.class, ResumePdfController.class, LocalPortfolioController.class, PublicRepositoryEvidenceController.class, LocalCareerCopilotController.class, LocalInternshipAnalysisController.class}, properties={"server.address=127.0.0.1","careeros.allowed-origins=http://localhost:5173","careeros.auth.allow-unverified-local=true","careeros.privacy.single-instance-erase=true"})
 @Import({SecurityConfig.class,LocalApiReleaseGate.class,AuthService.class,StudentProfileService.class,ApplicationService.class,ResumeService.class,ResumePdfService.class,AttemptLimiter.class,OwnershipGuard.class,JobRecommendationService.class,InternshipRecommendationService.class,JSearchErrorHandler.class, LocalSkillGapService.class, LocalRoadmapService.class, LocalResumeReviewService.class, LocalOpportunityService.class, LearningResourceService.class, LocalPortfolioService.class, LocalCareerCopilotService.class, LocalInternshipAnalysisService.class, LocalAccountPolicy.class, AuthSessionGuard.class, AccountActionsService.class,LocalPrivacySerialGate.class})
 class AccountIsolationTests {
     @Autowired MockMvc mvc;
@@ -191,6 +191,24 @@ class AccountIsolationTests {
         mvc.perform(post("/api/gemini/ask").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content("{\"prompt\":\"synthetic\"}")).andExpect(status().isServiceUnavailable());verifyNoInteractions(gemini);
         mvc.perform(post("/api/auth/logout").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf())).andExpect(status().isNoContent());assertTrue(a.cookie().isInvalid());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test void absoluteAuthenticationAgeExpiresOldMissingAndFutureSessions() throws Exception {
+        Session a=registerAndLogin(A);
+        assertInstanceOf(Long.class,a.cookie().getAttribute(AuthSessionGuard.ISSUED_AT_ATTRIBUTE));
+        mvc.perform(get("/api/auth/me").session(a.cookie())).andExpect(status().isOk());
+        a.cookie().setAttribute(AuthSessionGuard.ISSUED_AT_ATTRIBUTE,System.currentTimeMillis()-AuthSessionGuard.MAX_AUTH_AGE_MILLIS-1000);
+        mvc.perform(get("/api/auth/me").session(a.cookie())).andExpect(status().isUnauthorized());
+        assertTrue(a.cookie().isInvalid());
+        Session renewed=loginVerified(A,PASS);
+        mvc.perform(get("/api/auth/me").session(renewed.cookie())).andExpect(status().isOk());
+        renewed.cookie().removeAttribute(AuthSessionGuard.ISSUED_AT_ATTRIBUTE);
+        mvc.perform(get("/api/auth/me").session(renewed.cookie())).andExpect(status().isUnauthorized());
+        assertTrue(renewed.cookie().isInvalid());
+        Session future=loginVerified(A,PASS);
+        future.cookie().setAttribute(AuthSessionGuard.ISSUED_AT_ATTRIBUTE,System.currentTimeMillis()+60000);
+        mvc.perform(get("/api/auth/me").session(future.cookie())).andExpect(status().isUnauthorized());
+        assertTrue(future.cookie().isInvalid());
     }
 
     @Test void unreviewedEmployerScoresAreDeniedAndMalformedInputIs400() throws Exception {
