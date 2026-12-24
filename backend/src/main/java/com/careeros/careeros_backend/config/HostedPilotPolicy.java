@@ -58,7 +58,7 @@ public record HostedPilotPolicy(boolean enabled, String origin, String host) {
                 userInfo==null||userInfo.indexOf(':')<=0||userInfo.endsWith(":")||db.getPort()!=-1||db.getRawFragment()!=null||
                 path==null||!path.matches("/careeros_hosted_synthetic_[a-z0-9_]{3,40}"))throw new IllegalArgumentException();
             String query=db.getRawQuery();
-            Set<String> allowedOptions=Set.of("retrywrites","w","authsource","appname","maxpoolsize","minpoolsize","serverselectiontimeoutms","connecttimeoutms","sockettimeoutms","tls","ssl");
+            Set<String> allowedOptions=Set.of("retrywrites","w","authsource","appname","maxpoolsize","minpoolsize","serverselectiontimeoutms","connecttimeoutms","sockettimeoutms","timeoutms","tls","ssl");
             Set<String> seen=new HashSet<>();
             if(query!=null) for(String item:query.split("&",-1)){
                 int split=item.indexOf('=');
@@ -66,8 +66,11 @@ public record HostedPilotPolicy(boolean enabled, String origin, String host) {
                 String option=URLDecoder.decode(item.substring(0,split),StandardCharsets.UTF_8).toLowerCase(Locale.ROOT);
                 String value=URLDecoder.decode(item.substring(split+1),StandardCharsets.UTF_8);
                 if(!allowedOptions.contains(option)||!seen.add(option)||value.isBlank()||
+                    ("timeoutms".equals(option)&&(Integer.parseInt(value)<1000||Integer.parseInt(value)>10000))||
                     (("tls".equals(option)||"ssl".equals(option))&&!"true".equalsIgnoreCase(value)))throw new IllegalArgumentException();
             }
+            if(env.getProperty("careeros.ops.admission-enabled",Boolean.class,false)&&!seen.contains("timeoutms"))
+                throw new IllegalArgumentException();
         } catch (RuntimeException ignored) { throw new IllegalStateException("Hosted pilot requires a dedicated authenticated TLS Atlas synthetic database"); }
         return new HostedPilotPolicy(true,origin,host);
     }

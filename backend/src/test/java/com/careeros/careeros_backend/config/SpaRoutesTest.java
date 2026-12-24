@@ -10,9 +10,11 @@ import com.careeros.careeros_backend.repository.UserRepository;
 import com.careeros.careeros_backend.security.LocalAccountPolicy;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(controllers=SpaRoutes.class,properties={"server.address=127.0.0.1","careeros.allowed-origins=http://localhost:5173"})
+@WebMvcTest(controllers={SpaRoutes.class,ReadinessEndpoint.class},properties={"server.address=127.0.0.1","careeros.allowed-origins=http://localhost:5173"})
 @Import({SecurityConfig.class, LocalAccountPolicy.class})
 class SpaRoutesTest {
     @Autowired MockMvc mvc;
@@ -26,6 +28,14 @@ class SpaRoutesTest {
         mvc.perform(get("/healthz")).andExpect(status().isOk()).andExpect(content().string("ok"));
     }
 
+    @Test void readinessDisabledIsGenericAndHealthIsNotAnAuthenticationBypass() throws Exception {
+        mvc.perform(get("/readyz")).andExpect(status().isServiceUnavailable()).andExpect(header().string("Cache-Control","no-store")).andExpect(content().string("unavailable"));
+        mvc.perform(head("/readyz")).andExpect(status().isServiceUnavailable()).andExpect(header().string("Cache-Control","no-store"));
+        mvc.perform(head("/healthz")).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"));
+        mvc.perform(post("/readyz")).andExpect(status().isForbidden());
+        mvc.perform(get("/readyz/private")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/actuator/health")).andExpect(status().isUnauthorized());
+    }
     @Test void unknownAndPrivateApiPathsAreNotForwardedOrPublic() throws Exception {
         for(String path : new String[]{"/unknown-page","/api/auth/me","/api/student-profile/fictional@example.test","/api/admin/dashboard"}) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());

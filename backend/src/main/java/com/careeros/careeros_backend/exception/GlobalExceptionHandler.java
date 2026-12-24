@@ -74,6 +74,15 @@ handleResumeAnalysisException(
         return ResponseEntity.badRequest().body(AuthResponse.builder().success(false)
                 .message("Invalid or incomplete request. Check the submitted fields.").build());
     }
+    @ExceptionHandler({org.springframework.dao.DataAccessResourceFailureException.class,
+            org.springframework.dao.QueryTimeoutException.class,
+            com.mongodb.MongoTimeoutException.class,
+            com.mongodb.MongoSocketException.class})
+    public ResponseEntity<AuthResponse> handleDatabaseUnavailable(Exception ignored) {
+        // A write may have committed before a connection failure. Do not replay automatically.
+        return ResponseEntity.status(503).cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(AuthResponse.builder().success(false).message("Service temporarily unavailable. Refresh before retrying changes.").build());
+    }
     @ExceptionHandler(Exception.class)
     public ResponseEntity<AuthResponse> handleException(
             Exception ex

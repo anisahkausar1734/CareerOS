@@ -29,6 +29,10 @@ import org.springframework.http.HttpMethod;
 
 @Configuration
 public class SecurityConfig {
+    @Value("${careeros.ops.admission-enabled:false}") private boolean admissionEnabled;
+    @Value("${careeros.ops.max-inflight:8}") private int maxInflight;
+    @Value("${careeros.ops.new-csrf-sessions-per-minute:30}") private int csrfSessions;
+    @Value("${careeros.ops.aggregate-logging:false}") private boolean aggregateLogging;
     @Value("${server.address:127.0.0.1}") private String bindAddress;
     @Value("${careeros.allowed-origins:http://localhost:5173}") private String allowedOrigins;
     private static boolean isLoopback(String host) { return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host) || "::1".equals(host) || "[::1]".equals(host); }
@@ -61,6 +65,7 @@ public class SecurityConfig {
                 .addHeaderWriter(new StaticHeadersWriter("Referrer-Policy","no-referrer"))
                 .contentSecurityPolicy(c -> c.policyDirectives("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")));
         } else http.cors(Customizer.withDefaults());
+        if(admissionEnabled)http.addFilterAfter(new OperationalAdmissionFilter(maxInflight,csrfSessions,aggregateLogging),SecurityContextHolderFilter.class);
         http
             .csrf(c -> c.csrfTokenRepository(csrf).csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .securityContext(c -> c.securityContextRepository(repository).requireExplicitSave(true))
@@ -73,7 +78,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/**").hasRole("STUDENT")
                 .requestMatchers(HttpMethod.GET, SpaRoutes.PUBLIC_PATHS).permitAll()
                 .requestMatchers(HttpMethod.GET, "/index.html", "/assets/**", "/favicon.ico","/favicon.svg","/icons.svg").permitAll()
-                .requestMatchers(HttpMethod.HEAD, "/healthz").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/healthz", "/readyz").permitAll()
                 .anyRequest().denyAll())
             .logout(l -> l.logoutUrl("/api/auth/logout").invalidateHttpSession(true).clearAuthentication(true).deleteCookies("JSESSIONID").logoutSuccessHandler((req,res,a) -> res.setStatus(HttpStatus.NO_CONTENT.value())))
             .requestCache(c -> c.disable());

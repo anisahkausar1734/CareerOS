@@ -15,7 +15,7 @@ final class HostedPilotRequestFilter extends OncePerRequestFilter {
     HostedPilotRequestFilter(HostedPilotPolicy policy){this.policy=policy;}
     @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain next)throws ServletException,IOException {
         String path=request.getRequestURI(),method=request.getMethod();
-        if ("/healthz".equals(path)&&("GET".equals(method)||"HEAD".equals(method))) { next.doFilter(request,response);return; }
+        if (Set.of("/healthz","/readyz").contains(path)&&("GET".equals(method)||"HEAD".equals(method))) { next.doFilter(request,response);return; }
         // No public deployment fallback based on forwarded host/proto. Platform edge must enforce HTTPS.
         if(!policy.host().equalsIgnoreCase(request.getHeader("Host"))) {response.setStatus(421);return;}
         String origin=request.getHeader("Origin");

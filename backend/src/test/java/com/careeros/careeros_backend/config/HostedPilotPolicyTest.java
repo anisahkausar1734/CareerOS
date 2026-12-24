@@ -82,6 +82,15 @@ class HostedPilotPolicyTest {
         assertTrue(HostedPilotPolicy.from(valid().withProperty("server.servlet.session.timeout","20m")).enabled());
         assertFalse(HostedPilotPolicy.from(new MockEnvironment().withProperty("server.servlet.session.timeout","PT30M")).enabled());
     }
+    @Test void operationalOverridesRemainBoundedAndForwardedHeadersDenied(){
+        for(var kv:java.util.Map.of("server.forward-headers-strategy","native","server.tomcat.remoteip.remote-ip-header","X-Forwarded-For","spring.mvc.log-request-details","true","server.tomcat.accesslog.enabled","true","server.error.include-message","always").entrySet())
+            assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty(kv.getKey(),kv.getValue())));
+        var missing=valid().withProperty("careeros.ops.admission-enabled","true");
+        assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(missing));
+        for(String duration:new String[]{"0","999","10001","bogus"})
+            assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty("spring.data.mongodb.uri","mongodb+srv://synthetic:test@cluster.example.mongodb.net/careeros_hosted_synthetic_test?tls=true&timeoutMS="+duration)));
+        assertTrue(HostedPilotPolicy.from(valid().withProperty("careeros.ops.admission-enabled","true").withProperty("spring.data.mongodb.uri","mongodb+srv://synthetic:test@cluster.example.mongodb.net/careeros_hosted_synthetic_test?tls=true&timeoutMS=5000")).enabled());
+    }
     @Test void rejectWrongOriginRealEmailOrWrongDb(){
         assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty("careeros.hosted-pilot.origin","https://wrong.onrender.com")));
         assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(valid().withProperty("careeros.hosted-pilot.emails","someone@real-domain.example")));

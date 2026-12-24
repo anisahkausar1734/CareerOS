@@ -15,6 +15,14 @@ final class ReleaseModePolicy {
     static void validate(Environment env,boolean hosted){
         for(String profile:env.getActiveProfiles())rejectUnreleasedProfile(profile);
         for(String profile:env.getDefaultProfiles())rejectUnreleasedProfile(profile);
+        if(!"none".equalsIgnoreCase(env.getProperty("server.forward-headers-strategy","none"))||
+            env.getProperty("server.tomcat.remoteip.remote-ip-header")!=null||
+            env.getProperty("server.tomcat.remoteip.protocol-header")!=null)
+            throw new IllegalStateException("Forwarded header attribution is not released");
+        if(env.getProperty("spring.mvc.log-request-details",Boolean.class,false)||env.getProperty("server.tomcat.accesslog.enabled",Boolean.class,false)||
+            env.getProperty("server.error.include-exception",Boolean.class,false)||
+            java.util.List.of("message","stacktrace","binding-errors").stream().anyMatch(key->!"never".equalsIgnoreCase(env.getProperty("server.error.include-"+key,"never"))))
+            throw new IllegalStateException("Request payload/error logging is not released");
         boolean mailProfile=java.util.Arrays.asList(env.getActiveProfiles()).contains("mail-validation");
         boolean mailValidation=env.getProperty("careeros.mail-validation.enabled",Boolean.class,false);
         if(env.getProperty("careeros.auth.mail-validation.enabled",Boolean.class,false))throw new IllegalStateException("Use the dedicated mail-validation release configuration");
