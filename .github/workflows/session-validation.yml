@@ -1,0 +1,34 @@
+name: Isolated MongoDB 8 session validation
+
+# Deliberately never runs on staging-test or main, PRs, schedules, or deployment.
+on:
+  push:
+    branches:
+      - validation-session
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-session-validation:
+    # Strict public-repository check keeps this on free standard public runners.
+    if: github.repository == 'anisahkausar1734/CareerOS' && github.ref == 'refs/heads/validation-session' && toJSON(github.event.repository.private) == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout exact public commit (no token or third-party action)
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          # A standard hosted runner is a fresh VM; only fetch this public event commit.
+          git init "$GITHUB_WORKSPACE"
+          GIT_TERMINAL_PROMPT=0 git -C "$GITHUB_WORKSPACE" -c core.hooksPath=/dev/null \
+            fetch --no-tags --depth=1 https://github.com/anisahkausar1734/CareerOS.git "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" -c core.hooksPath=/dev/null checkout --detach FETCH_HEAD
+          test "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+
+      - name: Verify official packages and run disposable session/backup validation
+        shell: bash
+        run: bash scripts/ci_session_validation.sh
