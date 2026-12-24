@@ -1,10 +1,10 @@
-import {useEffect,useState} from "react";
-import {Link} from "react-router-dom";
-import axios from "axios";
+import {Link,useLocation,useNavigate} from "react-router-dom";
 import {ArrowRight,ArrowUpRight,BookOpen,Briefcase,Compass,FileText,FolderGit2,Map,Target,RefreshCw,TrendingUp,Brain,BarChart3,ShieldCheck,Sparkles,SquarePen,Clock,Mic,ClipboardList} from "lucide-react";
 import JourneyArt from "../components/dashboard/JourneyArt";
 import {getIdentity} from "../services/session.js";
-import {API_ORIGIN,IS_HOSTED_BUILD} from "../config/apiOrigin.js";
+import {IS_HOSTED_BUILD} from "../config/apiOrigin.js";
+import NextStepCopilot from "../components/dashboard/NextStepCopilot.jsx";
+import {usePlanEvidence} from "../hooks/usePlanEvidence.js";
 import {yearAwarePlan} from "../utils/yearAwarePlan.js";
 import {dashboardJourney} from "../utils/dashboardPresentation.js";
 import "./DashboardHome.css";
@@ -24,21 +24,12 @@ const duration=a=>a?.minutes>0?"~"+a.minutes+" min":"Optional • no time schedu
 function IconBadge({Icon,tone="purple",size=19}){return <span className={"home-icon home-"+tone}><Icon size={size} strokeWidth={1.9}/></span>}
 export default function DashboardPage(){
  const email=getIdentity("email");
- const [record,setRecord]=useState({key:null,data:{}}),[attempt,setAttempt]=useState(0);
- const requestKey=JSON.stringify([email,attempt]);
- const state=record.key===requestKey?record.data:{};
- useEffect(()=>{let active=true;
- const routes={profile:"/api/student-profile/"+encodeURIComponent(email),roadmap:"/api/roadmap/me",projects:"/api/portfolio/me",resume:"/api/resume-analysis/me",applications:"/api/applications/me"};
- const update=(key,value)=>{if(active)setRecord(previous=>({key:requestKey,data:{...(previous.key===requestKey?previous.data:{}),[key]:value}}))};
- for(const [key,path] of Object.entries(routes))axios.get(API_ORIGIN+path).then(({data})=>update(key,{data})).catch(error=>update(key,{error:error.response?.status||"network"}));
- return()=>{active=false};
- },[email,requestKey]);
+ const location=useLocation(),navigate=useNavigate();
+ const {state,evidence,pending,refresh}=usePlanEvidence(email);
  const profile=state.profile?.data;
- const evidence=Object.fromEntries(Object.entries(state).map(([k,v])=>[k,v.data]));
  const plan=yearAwarePlan(profile,evidence,{hosted:IS_HOSTED_BUILD}),next=plan?.actions?.[0];
  const roadmap=state.roadmap?.data;
  const missing=Object.keys(state).filter(k=>k!=="profile"&&state[k]?.error);
- const pending=Object.keys(state).length<5;
  const journey=dashboardJourney(profile,plan,evidence,{hosted:IS_HOSTED_BUILD});
  const firstName=(profile?.fullName||getIdentity("fullName")||"student").trim().split(/\s+/)[0];
  const goal=plan?.goal||"Choose your direction";
@@ -63,11 +54,13 @@ export default function DashboardPage(){
  <dl><div><dt>Career goal</dt><dd>{goal}</dd></div><div><dt>Academic year</dt><dd>{stage}</dd></div><div><dt>Year focus</dt><dd><span className="home-stage"><Compass size={12}/>{plan?.stage||"Start with your profile"}</span></dd></div><div><dt>Weekly study time</dt><dd>{plan?.hours==null?"Flexible":plan.hours+" h / week"}</dd></div>{next&&<div><dt>Next step</dt><dd><Link to={next.path}>{next.title}</Link></dd><span className="home-duration"><Clock size={12}/>{duration(next)}</span></div>}</dl>
  </aside>
  </header>
+ <NextStepCopilot key={email} profile={profile} evidence={evidence} profileStatus={state.profile?.error} pending={pending} onRefresh={refresh} showWorkspaceLink/>
+ {location.state?.offerEvidence&&<section className="home-panel" aria-label="Optional onboarding evidence"><h2 className="home-heading">Have work to share? Add it anytime.</h2><p className="home-subtitle">Your plan is saved. Projects and a résumé are optional; record what you actually built or wrote. No skill is inferred automatically.</p><div className="home-buttons"><Link className="home-primary" to="/projects">Add a private project <ArrowRight size={14}/></Link><Link className="home-secondary" to={IS_HOSTED_BUILD?"/resume-refinement":"/resume-center"}>{IS_HOSTED_BUILD?"Draft a fictional résumé":"Add or review a résumé"} <ArrowRight size={14}/></Link><button className="home-text-link" onClick={()=>navigate("/dashboard",{replace:true,state:null})}>Skip for now</button></div></section>}
  <section aria-label="CareerOS guiding principles" className="home-values">{values.map(([Icon,title,subtitle,tone])=><div key={title}><IconBadge Icon={Icon} tone={tone}/><span><b>{title}</b><small>{subtitle}</small></span></div>)}</section>
  {!state.profile&&<p role="status" className="home-panel">Loading your private plan…</p>}
  {state.profile?.error===404&&<section className="home-panel"><h2 className="home-heading">Start with your own goals</h2><p className="home-subtitle">Set your year, interests and availability. Explore without choosing a role or uploading a résumé.</p><Link className="home-text-link" to="/profile-setup">Set up my plan <ArrowRight size={15}/></Link></section>}
- {state.profile?.error&&state.profile.error!==404&&<p role="alert" className="home-panel">Could not load your private profile. <button className="home-text-link" onClick={()=>setAttempt(a=>a+1)}>Retry</button></p>}
- {plan&&<section id="home-actions" className="home-section"><div className="home-section-header"><div><p className="home-kicker">Today / This week</p><h2 className="home-heading">Your next 3 actions</h2><p className="home-subtitle">Suggested from your year, goal, time and private records. Not a readiness score.</p></div><button onClick={()=>setAttempt(a=>a+1)} className="home-text-link"><RefreshCw size={15}/> Refresh</button></div>
+ {state.profile?.error&&state.profile.error!==404&&<p role="alert" className="home-panel">Could not load your private profile. <button className="home-text-link" onClick={refresh}>Retry</button></p>}
+ {plan&&<section id="home-actions" className="home-section"><div className="home-section-header"><div><p className="home-kicker">Today / This week</p><h2 className="home-heading">Your next 3 actions</h2><p className="home-subtitle">Suggested from your year, goal, time and private records. Not a readiness score.</p></div><button onClick={refresh} className="home-text-link"><RefreshCw size={15}/> Refresh</button></div>
  {plan.hours===0&&<p className="home-note">You have no study time set this week. Revisit these optional ideas when you're ready.</p>}
  {pending&&<p role="status" className="home-subtitle">Updating suggestions as your records load…</p>}{missing.length>0&&<p role="status" className="home-note">Some records could not load ({missing.join(", ")}). Suggestions use available information only.</p>}
  <div className="home-action-grid">{plan.actions.map((a,i)=><article key={a.id} className={"home-panel home-action"+(i===0?" home-priority":"")}>

@@ -3,6 +3,8 @@ import {useNavigate,useSearchParams} from "react-router-dom";
 import {BarChart3,Bot,MessageSquare,Mic} from "lucide-react";
 import axios from "axios";
 import {API_ORIGIN} from "../config/apiOrigin.js";
+import NextStepCopilot from "../components/dashboard/NextStepCopilot.jsx";
+import {usePlanEvidence} from "../hooks/usePlanEvidence.js";
 import {getAccount,subscribeAccount} from "../services/session.js";
 import {copilotError} from "../utils/copilot.js";
 import {COPILOT_ENDPOINT,COPILOT_TABS,copilotTab,guidanceSuggestions,guidanceRequest,guidanceMessage} from "../utils/unifiedCopilot.js";
@@ -11,6 +13,7 @@ const card="career-panel bg-white rounded-3xl border border-[#E8E6EF] p-6";
 const outline="rounded-xl border border-[#E8E6EF] px-4 py-2 text-sm text-[#7367F0] font-semibold disabled:opacity-50";
 function GuidancePanel({active}){
  const navigate=useNavigate();
+ const {state,evidence,pending:planPending,refresh}=usePlanEvidence(getAccount()?.email,active);
  const [question,setQuestion]=useState(""),[messages,setMessages]=useState([]),[loading,setLoading]=useState(false);
  const pending=useRef(null),transcript=useRef(null);
  useEffect(()=>()=>pending.current?.abort(),[]);
@@ -29,6 +32,7 @@ function GuidancePanel({active}){
    finally{if(pending.current===controller){pending.current=null;if(!controller.signal.aborted)setLoading(false)}}
  }
  return <div className="space-y-5">
+ <NextStepCopilot profile={state.profile?.data} evidence={evidence} profileStatus={state.profile?.error} pending={planPending} onRefresh={refresh}/>
  <section className={card}><h2 className="text-xl font-bold">Personal guidance and practice</h2><p className="mt-2 text-sm text-slate-600">Ask about your profile, skill gaps, roadmap, resume, projects, applications or interview practice. Each question is independent and uses current account evidence. No recruiter predictions or unknown company information are invented.</p>
  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">{guidanceSuggestions.map(({label,prompt})=><button type="button" disabled={loading} key={prompt} onClick={()=>setQuestion(prompt)} className="text-left rounded-xl border border-[#E8E6EF] p-4 bg-violet-50/40 hover:border-[#7367F0] disabled:opacity-50 text-sm font-medium">{label}</button>)}</div></section>
  <form onSubmit={askCopilot} className={card}><label htmlFor="copilot-question" className="block text-sm font-semibold mb-2">Ask a career question</label><textarea id="copilot-question" rows={4} maxLength={500} value={question} disabled={loading} onChange={e=>setQuestion(e.target.value)} placeholder="Ask CareerOS Copilot…" className="w-full border border-[#E8E6EF] rounded-xl p-4 resize-y"/>

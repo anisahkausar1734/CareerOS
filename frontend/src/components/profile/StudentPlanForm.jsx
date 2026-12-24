@@ -1,27 +1,29 @@
 import {useEffect,useState} from "react";
 import {Link,useNavigate} from "react-router-dom";
 import axios from "axios";
-import {API_ORIGIN} from "../../config/apiOrigin.js";
+import {API_ORIGIN,IS_HOSTED_BUILD} from "../../config/apiOrigin.js";
 import {getIdentity,getAccount} from "../../services/session.js";
 import {recordProfileDisplayName} from "../../services/profileDisplayName.js";
+import SkillPicker from "./SkillPicker.jsx";
+import {normalizeSkills} from "../../utils/skillSuggestions.js";
 import {optionalPrivateDetails} from "../../utils/privacyDetails.js";
+const endpoint=API_ORIGIN+"/api/student-profile";
 const years=["1st Year","2nd Year","3rd Year","4th Year","Unknown"];
-const blank={fullName:"",phoneNumber:"",studentId:"",collegeName:"",degree:"",branch:"",currentYear:"Unknown",graduationYear:"",dreamRole:"",exploring:true,skills:"",interests:"",weeklyHours:""};
+const blank={fullName:"",phoneNumber:"",studentId:"",collegeName:"",degree:"",branch:"",currentYear:"Unknown",graduationYear:"",dreamRole:"",exploring:true,skills:[],interests:"",weeklyHours:""};
 const box="w-full rounded-xl border border-slate-300 p-3 bg-white";
 function Field({label,children}){return <label className="block space-y-2"><span className="text-sm font-semibold text-slate-800">{label}</span>{children}</label>}
 const list=value=>value.split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
 export default function StudentPlanForm({edit=false}){
  const nav=useNavigate(),email=getIdentity("email");
  const [form,setForm]=useState({...blank,fullName:getIdentity("fullName")||""}),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false);
- const endpoint=API_ORIGIN+"/api/student-profile";
- useEffect(()=>{let active=true;axios.get(endpoint+"/"+encodeURIComponent(email)).then(({data})=>{if(active){if(!edit){nav("/profile/edit",{replace:true});return;}setForm({...blank,...Object.fromEntries(Object.entries(data).filter(([k,v])=>k in blank&&v!=null)),exploring:data.exploring??!data.dreamRole,skills:(Array.isArray(data.skills)?data.skills:[]).join(", "),interests:(Array.isArray(data.interests)?data.interests:[]).join(", ")});setLoaded(true)}}).catch(error=>{if(active){if(error.response?.status===404){if(edit)nav("/profile-setup",{replace:true});else setLoaded(true);}else setError("Could not load your profile. Nothing was changed. Return Home or reload to retry.")}}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[edit,email,nav]);
+ useEffect(()=>{let active=true;axios.get(endpoint+"/"+encodeURIComponent(email)).then(({data})=>{if(active){if(!edit){nav("/profile/edit",{replace:true});return;}setForm({...blank,...Object.fromEntries(Object.entries(data).filter(([k,v])=>k in blank&&v!=null)),exploring:data.exploring??!data.dreamRole,skills:normalizeSkills(data.skills),interests:(Array.isArray(data.interests)?data.interests:[]).join(", ")});setLoaded(true)}}).catch(error=>{if(active){if(error.response?.status===404){if(edit)nav("/profile-setup",{replace:true});else setLoaded(true);}else setError("Could not load your profile. Nothing was changed. Return Home or reload to retry.")}}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[edit,email,nav]);
  const set=(k,v)=>setForm(f=>({...f,[k]:v}));
  const input=(k,props={})=><input className={box} value={form[k]} onChange={e=>set(k,e.target.value)} {...props}/>;
  async function save(e){e.preventDefault();if(busy||!loaded)return;setError("");setBusy(true);const account=getAccount();try{
- const payload={...form,...optionalPrivateDetails(form),email,dreamRole:form.exploring?null:form.dreamRole.trim(),skills:list(form.skills),interests:list(form.interests),weeklyHours:form.weeklyHours===""?null:Number(form.weeklyHours),graduationYear:form.graduationYear===""?null:Number(form.graduationYear)};
+ const payload={...form,...optionalPrivateDetails(form),email,dreamRole:form.exploring?null:form.dreamRole.trim(),skills:normalizeSkills(form.skills),interests:list(form.interests),weeklyHours:form.weeklyHours===""?null:Number(form.weeklyHours),graduationYear:form.graduationYear===""?null:Number(form.graduationYear)};
  const saved=edit?await axios.put(endpoint+"/"+encodeURIComponent(email),payload):await axios.post(endpoint,payload);
  recordProfileDisplayName(account,saved.data);
- nav("/dashboard",{replace:true});
+ nav("/dashboard",{replace:true,state:edit?null:{offerEvidence:true}});
  }catch{setError("Could not save your plan. Check availability (0–40 hours), field lengths, and your connection, then retry.")}finally{setBusy(false)}}
  return <main className="career-onboarding min-h-screen bg-[#F5F3F8] px-4 py-8"><div className="max-w-4xl mx-auto space-y-5">
  <header className="career-hero rounded-3xl bg-gradient-to-br from-[#5145CD] to-[#8C70F6] p-7 md:p-10 text-white"><p className="tracking-widest uppercase text-xs font-bold">CareerOS · Your starting point</p><h1 className="mt-3 text-3xl md:text-4xl font-bold">{edit?"Update your career plan":"Make CareerOS yours"}</h1><p className="mt-3 max-w-xl text-white/90">Every year is different. Tell us what you want to explore, where you are now and how much time you have. No résumé or student ID required.</p></header>
@@ -34,10 +36,11 @@ export default function StudentPlanForm({edit=false}){
  <section className="space-y-4"><h2 className="text-xl font-bold">2 · What direction feels right?</h2><fieldset className="grid sm:grid-cols-2 gap-3"><legend className="sr-only">Career goal</legend>{[true,false].map(v=><label key={String(v)} className={"rounded-xl border p-4 cursor-pointer "+(form.exploring===v?"border-indigo-500 bg-indigo-50":"border-slate-200")}><input type="radio" name="exploring" checked={form.exploring===v} onChange={()=>set("exploring",v)} className="accent-indigo-600 mr-2"/>{v?"Still exploring":"I have a target role"}</label>)}</fieldset>
  {!form.exploring&&<Field label="Target role">{input("dreamRole",{required:true,maxLength:150,placeholder:"e.g. Backend Developer"})}</Field>}
  <Field label="Interests (optional, comma-separated)">{input("interests",{maxLength:972,placeholder:"e.g. Python, design, robotics"})}</Field>
- <Field label="Skills you have actually practiced (optional, comma-separated)">{input("skills",{maxLength:6480,placeholder:"e.g. Java, Git, SQL"})}</Field>
+ <SkillPicker value={form.skills} onChange={value=>set("skills",value)}/>
  <Field label="Hours you can spend each week (optional)">{input("weeklyHours",{type:"number",min:0,max:40,step:1,placeholder:"e.g. 4; 0 if taking a break"})}</Field>
  <p className="text-sm text-slate-500">Your plan is guidance, not a grade. You can change your preferences anytime.</p></section>
  {edit&&<details className="border rounded-xl p-4"><summary className="cursor-pointer font-semibold">Optional private details · not needed for your plan</summary><p className="mt-3 text-sm text-slate-600">Neither field is required for sign-in, career guidance, or university verification. They are saved to your active profile only if you enter a value. Leave both blank unless needed; use fictional values for testing. To remove previously saved values, clear the fields and select Save changes. This does not erase past exports, backups, or unrelated records.</p><div className="grid sm:grid-cols-2 gap-4 mt-4"><Field label="Phone number (optional; not used for sign-in)">{input("phoneNumber",{maxLength:150,autoComplete:"off",inputMode:"tel"})}</Field><Field label="Self-reported student ID (optional; not verified)">{input("studentId",{maxLength:40,autoComplete:"off"})}</Field></div><button type="button" className="mt-3 text-sm font-semibold text-indigo-700 underline" onClick={()=>setForm(f=>({...f,phoneNumber:"",studentId:""}))} disabled={busy}>Clear both optional fields</button><p className="text-xs text-slate-500 mt-1">The cleared values take effect only after Save changes succeeds.</p></details>}
+ {!edit&&<section className="rounded-xl border border-violet-200 bg-violet-50/40 p-4"><h2 className="text-lg font-semibold">3 · Add evidence later (entirely optional)</h2><p className="mt-2 text-sm text-slate-600">Already built projects or drafted a résumé? After saving, you can record your projects privately or {IS_HOSTED_BUILD?"work on a fictional résumé draft in your browser":"choose whether to upload a résumé or draft one privately"}. You can skip both and go straight to Copilot. No evidence is required to use CareerOS.</p></section>}
  <div className="flex flex-wrap gap-3 items-center"><button disabled={busy} className="rounded-xl bg-indigo-600 text-white py-3 px-6 font-semibold disabled:opacity-50">{busy?"Saving…":edit?"Save changes":"Start my plan"}</button>{edit&&<Link to="/dashboard" className="text-indigo-700 font-semibold">Cancel</Link>}</div>
  </form>}
  {!loaded&&!loading&&<Link to="/dashboard">Return Home</Link>}
