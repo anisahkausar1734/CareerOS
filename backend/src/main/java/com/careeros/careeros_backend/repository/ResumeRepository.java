@@ -9,4 +9,6 @@ public interface ResumeRepository
         extends MongoRepository<Resume, String> {
 
     Optional<Resume> findByEmail(String email);
+    long deleteAllByEmail(String email);
+    boolean existsByEmailAndPdfBytesIsNotNull(String email);
 }

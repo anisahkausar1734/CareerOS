@@ -32,9 +32,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Real MVC filters/controllers/services, synthetic in-memory repository doubles; no MongoDB or external services. */
-@WebMvcTest(controllers={PrivacyController.class,CompanyReadinessController.class,InternshipReadinessController.class,AuthController.class,StudentProfileController.class,ApplicationController.class,ResumeController.class,AdminDashboardController.class,ResumeRefinementController.class,ProjectController.class,InterviewController.class,GeminiController.class, JobRecommendationController.class, InternshipController.class, SkillGapController.class, LocalRoadmapController.class, LocalResumeReviewController.class, LocalOpportunityController.class, LearningResourceController.class, YouTubeController.class, ResumePdfController.class, LocalPortfolioController.class, PublicRepositoryEvidenceController.class, LocalCareerCopilotController.class, LocalInternshipAnalysisController.class}, properties={"server.address=127.0.0.1","careeros.allowed-origins=http://localhost:5173","careeros.auth.allow-unverified-local=true","careeros.privacy.single-instance-erase=true"})
-@Import({SecurityConfig.class,LocalApiReleaseGate.class,AuthService.class,StudentProfileService.class,ApplicationService.class,ResumeService.class,ResumePdfService.class,AttemptLimiter.class,OwnershipGuard.class,JobRecommendationService.class,InternshipRecommendationService.class,JSearchErrorHandler.class, LocalSkillGapService.class, LocalRoadmapService.class, LocalResumeReviewService.class, LocalOpportunityService.class, LearningResourceService.class, LocalPortfolioService.class, LocalCareerCopilotService.class, LocalInternshipAnalysisService.class, LocalAccountPolicy.class, AuthSessionGuard.class, AccountActionsService.class,LocalPrivacySerialGate.class})
+@WebMvcTest(controllers={PrivacyController.class,CompanyReadinessController.class,InternshipReadinessController.class,AuthController.class,StudentProfileController.class,ApplicationController.class,ResumeController.class,AdminDashboardController.class,ResumeRefinementController.class,ProjectController.class,InterviewController.class,GeminiController.class, JobRecommendationController.class, InternshipController.class, SkillGapController.class, LocalRoadmapController.class, LocalResumeReviewController.class, LocalOpportunityController.class, LearningResourceController.class, YouTubeController.class, ResumePdfController.class, LocalPortfolioController.class, PublicRepositoryEvidenceController.class, LocalCareerCopilotController.class, LocalInternshipAnalysisController.class}, properties={"server.address=127.0.0.1","careeros.allowed-origins=http://localhost:5173","careeros.auth.allow-unverified-local=true","careeros.privacy.single-instance-erase=false"})
+@Import({SecurityConfig.class,LocalApiReleaseGate.class,AuthService.class,StudentProfileService.class,ApplicationService.class,ResumeService.class,ResumePdfService.class,AttemptLimiter.class,OwnershipGuard.class,JobRecommendationService.class,InternshipRecommendationService.class,JSearchErrorHandler.class, LocalSkillGapService.class, LocalRoadmapService.class, LocalResumeReviewService.class, LocalOpportunityService.class, LearningResourceService.class, LocalPortfolioService.class, LocalCareerCopilotService.class, LocalInternshipAnalysisService.class, LocalAccountPolicy.class, AuthSessionGuard.class, AccountActionsService.class,AccountIsolationTests.TestSerialGateConfig.class})
 class AccountIsolationTests {
+    // Exercises the legacy same-process serialization independently of the real destructive release gate.
+    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods=false)
+    static class TestSerialGateConfig {
+        @org.springframework.context.annotation.Bean LocalPrivacySerialGate testSerialGate(){return new LocalPrivacySerialGate();}
+    }
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired PasswordEncoder encoder;
@@ -51,6 +56,7 @@ class AccountIsolationTests {
     @MockitoBean StudentProfileRepository profiles;
     @MockitoBean ApplicationRepository applications;
     @MockitoBean ResumeRepository resumes;
+    @MockitoBean ResumePrivacyLifecycle resumePrivacy;
     @MockitoBean ProjectRepository projects;
     @MockitoBean InterviewSessionRepository interviews;
     @MockitoBean ResumeRefinementRepository refinements;
@@ -94,7 +100,8 @@ class AccountIsolationTests {
         when(profiles.save(any(StudentProfile.class))).thenAnswer(i->{StudentProfile p=i.getArgument(0);profileMap.put(p.getEmail(),p);return p;});
         when(resumes.findByEmail(anyString())).thenAnswer(i->Optional.ofNullable(resumeMap.get(i.getArgument(0))));
         when(resumes.save(any(Resume.class))).thenAnswer(i->{Resume r=i.getArgument(0);resumeMap.put(r.getEmail(),r);return r;});
-        doAnswer(i->{Resume r=i.getArgument(0);resumeMap.remove(r.getEmail());return null;}).when(resumes).delete(any(Resume.class));
+        when(resumes.existsByEmailAndPdfBytesIsNotNull(anyString())).thenAnswer(i->Optional.ofNullable(resumeMap.get(i.getArgument(0))).filter(r->r.getPdfBytes()!=null).isPresent());
+        when(resumes.deleteAllByEmail(anyString())).thenAnswer(i->resumeMap.remove(i.getArgument(0))==null?0L:1L);
         when(projects.findByEmail(anyString())).thenAnswer(i->projectMap.values().stream().filter(p->p.getEmail().equals(i.getArgument(0))).toList());
         when(projects.findById(anyString())).thenAnswer(i->Optional.ofNullable(projectMap.get(i.getArgument(0))));
         when(projects.save(any(Project.class))).thenAnswer(i->{Project p=i.getArgument(0);if(p.getId()==null)p.setId(UUID.randomUUID().toString());projectMap.put(p.getId(),p);return p;});
@@ -164,11 +171,13 @@ class AccountIsolationTests {
         mvc.perform(multipart("/api/resumes/upload").file(fake).param("email",A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf())).andExpect(status().isBadRequest());
         mvc.perform(multipart("/api/resumes/upload").file(tooLarge).param("email",A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf())).andExpect(status().isBadRequest());
         mvc.perform(multipart("/api/resumes/upload").file(valid).param("email",A).session(b.cookie()).header("X-CSRF-TOKEN",b.csrf())).andExpect(status().isForbidden());
+        verifyNoInteractions(resumePrivacy);
         mvc.perform(multipart("/api/resumes/upload").file(valid).param("email",A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf())).andExpect(status().isOk()).andExpect(jsonPath("$.resumeUrl").value("/api/resumes/file")).andExpect(jsonPath("$.pdfBytes").doesNotExist());
         mvc.perform(get("/api/resumes/file").session(a.cookie())).andExpect(status().isOk()).andExpect(content().bytes(pdf));
         mvc.perform(get("/api/resumes/file").session(b.cookie())).andExpect(status().isNotFound());
         mvc.perform(get("/api/resumes/"+A).session(b.cookie())).andExpect(status().isForbidden());
         mvc.perform(delete("/api/resumes/"+A).session(b.cookie()).header("X-CSRF-TOKEN",b.csrf())).andExpect(status().isForbidden());
+        verify(resumePrivacy).clearRetiredArtifacts(A);verify(resumePrivacy,never()).clearRetiredArtifacts(B);
         when(projects.findById("p-a")).thenReturn(Optional.of(Project.builder().id("p-a").email(A).build()));
         mvc.perform(get("/api/projects/report/p-a").session(b.cookie())).andExpect(status().isNotFound());verifyNoInteractions(projectService);
         when(refinements.findById("r-a")).thenReturn(Optional.of(ResumeRefinement.builder().id("r-a").email(A).build()));
@@ -306,6 +315,9 @@ class AccountIsolationTests {
         mvc.perform(get(endpoint).session(a.cookie())).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("TEXT_UNAVAILABLE")).andExpect(jsonPath("$.reviewScore").doesNotExist());
         mvc.perform(delete("/api/resumes/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf())).andExpect(status().isOk());
         mvc.perform(get(endpoint).session(a.cookie())).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RESUME_REQUIRED"));
+        mvc.perform(delete("/api/resumes/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf())).andExpect(status().isOk());
+        verify(resumePrivacy,times(5)).clearRetiredArtifacts(A);verify(resumePrivacy,never()).clearRetiredArtifacts(B);
+        verify(resumePrivacy,times(2)).syncProfileFlags(A,false);
         verifyNoInteractions(gemini,jobProvider);
     }
 

@@ -285,33 +285,7 @@ py-2
 
         </div>
 
-        {/* Phone */}
-
-        <div
-            className="
-                flex
-                items-center
-                gap-2
-                mt-2
-            "
-        >
-
-            <Phone
-                size={15}
-                strokeWidth={2}
-                className="text-slate-700"
-            />
-
-            <p
-                className="
-                    text-[14px]
-                    text-slate-800
-                "
-            >
-                {profile?.phoneNumber || "Not Added"}
-            </p>
-
-        </div>
+        {/* Optional phone number is shown only in the Personal Information card below. */}
 
     </div>
 
@@ -574,7 +548,7 @@ items-start
                         text-slate-500
                     "
                 >
-                    Phone
+                    Phone (optional)
                 </p>
 
                 <p
@@ -586,7 +560,7 @@ items-start
                         break-all
                     "
                 >
-                    {profile?.phoneNumber || "Not Added"}
+                    {profile?.phoneNumber || "Not provided"}
                 </p>
 
             </div>

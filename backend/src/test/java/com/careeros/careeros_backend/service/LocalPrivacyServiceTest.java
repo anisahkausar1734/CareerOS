@@ -35,12 +35,20 @@ class LocalPrivacyServiceTest {
     @Test void exportRetainsOwnSavedListingReferenceButNoRawProviderRecord(){
         when(db.stream(any(Query.class),eq(Document.class),anyString())).thenAnswer(i->{
             if(!"applications".equals(i.getArgument(2))) return Stream.empty();
-            return Stream.of(new Document("company","Fictional Corp").append("listingUrl","https://example.test/job").append("listingId","synthetic:listing").append("rawProviderPayload","SECRET"));
+            return Stream.of(new Document("email",A).append("company","Fictional Corp").append("listingUrl","https://example.test/job").append("listingId","synthetic:listing").append("rawProviderPayload","SECRET"));
         });
         var output=svc.export(A).toString();
         assertTrue(output.contains("https://example.test/job"));
         assertTrue(output.contains("synthetic:listing"));
         assertFalse(output.contains("SECRET"));
+    }
+    @Test void mismatchedExportOwnerAndNonFixtureErasureDenied(){
+        when(db.stream(any(Query.class),eq(Document.class),anyString())).thenReturn(Stream.of(new Document("email","other@example.test")));
+        assertThrows(ResponseStatusException.class,()->svc.export(A));
+        clearInvocations(db);
+        assertThrows(ResponseStatusException.class,()->svc.erase("real@example.com","pw","DELETE MY ACCOUNT"));
+        assertFalse(svc.complete("real@example.com","id"));
+        verifyNoInteractions(db,users,encoder);
     }
     @Test void wrongPasswordOrConfirmationDoesNotWrite(){
         when(users.findByEmail(A)).thenReturn(Optional.of(User.builder().id("a").email(A).password("hash").isActive(true).build()));

@@ -49,8 +49,9 @@ export default function ResumeCenterPage(){
   async function upload(){
     if(IS_HOSTED_BUILD||!file||busy)return;
     if(file.size>2*1024*1024||!file.size||file.type!=="application/pdf"){setError("Choose a nonempty PDF up to 2 MB.");return;}
+    if(!window.confirm("This upload may replace the current PDF and extracted text, and remove retired generated résumé-related caches from the active database? Download your current PDF first if you want a copy. Your other records, downloaded files and backups are not erased."))return;
     setBusy(true);setError("");setNotice("");
-    try{const form=new FormData();form.append("email",getIdentity("email"));form.append("file",file);await axios.post(`${API_ORIGIN}/api/resumes/upload`,form);setFile(null);if(fileInput.current)fileInput.current.value="";const refreshed=await load();setNotice(refreshed?"Your private PDF was uploaded; the review was refreshed.":"Your private PDF was uploaded, but review refresh failed. Retry the review.");}
+    try{const form=new FormData();form.append("email",getIdentity("email"));form.append("file",file);await axios.post(`${API_ORIGIN}/api/resumes/upload`,form);setFile(null);if(fileInput.current)fileInput.current.value="";const refreshed=await load();setNotice(refreshed?"Your current PDF and extracted text were saved; retired generated résumé-related caches were cleared and the review was refreshed.":"Your current PDF and extracted text were saved and retired generated résumé-related caches cleared, but review refresh failed. Retry the review.");}
     catch(e){setError("Upload failed. Use a readable, unencrypted text-based PDF of up to 10 pages and 2 MB.");}
     finally{setBusy(false);}
   }
@@ -60,9 +61,9 @@ export default function ResumeCenterPage(){
     catch{setError("Download failed. Refresh your resume and retry.");}finally{setBusy(false);}
   }
   async function remove(){
-    if(!window.confirm("Delete your uploaded resume from your account?"))return;
+    if(!window.confirm(hasResume?"Delete the current PDF, its extracted text and retired generated résumé-related caches from the active database? This cannot erase your other records, older manually entered interview content, downloads or backups.":"Clear any remaining retired generated résumé-related records in the active database? This does not delete your profile, projects, tracker, local roadmap progress, manually entered interview history, downloads or backups."))return;
     setBusy(true);setError("");
-    try{await axios.delete(`${API_ORIGIN}/api/resumes/${encodeURIComponent(getIdentity("email"))}`);const refreshed=await load();setNotice(refreshed?"Your uploaded PDF was deleted.":"PDF deletion confirmed, but review reload failed. Refresh again.");}catch{setError("Deletion was not confirmed. Refresh and retry.");}finally{setBusy(false);}
+    try{await axios.delete(`${API_ORIGIN}/api/resumes/${encodeURIComponent(getIdentity("email"))}`);const refreshed=await load();setNotice(refreshed?"Current PDF, extracted text and retired generated résumé-related caches were removed from the active database.":"PDF, extracted text and retired generated résumé-related cache deletion confirmed, but review reload failed. Refresh again.");}catch{setError("Deletion was not confirmed. Refresh and retry.");}finally{setBusy(false);}
   }
   function report(){
     const lines=["CareerOS — Local Resume Review",data.summary,"Target: "+(data.targetRole||"Not selected"),"Checklist: "+fmt(data.reviewScore),"Role mentions: "+fmt(data.roleCoverage),"Profile skill mentions: "+fmt(data.profileCoverage),...data.checklist.map(c=>(c.found?"Found: ":"Not found: ")+c.title+" — "+c.guidance),"Role terms detected: "+data.roleMentions.join(", "),"Role terms not detected: "+data.roleNotFound.join(", "),"Declared terms detected: "+data.profileMentions.join(", "),"Declared terms not detected: "+data.profileNotFound.join(", "),data.narrative,"Next milestone: "+data.nextMilestone];
@@ -94,7 +95,8 @@ export default function ResumeCenterPage(){
         <button disabled={!file||busy||loading} onClick={upload} className={btn+" text-white bg-[#7367F0]"}><Upload size={16}/>{hasResume?"Replace PDF":"Upload PDF"}</button>
       </div>}
         {hasResume&&<div className="mt-3 flex flex-wrap gap-2"><button disabled={busy||loading} onClick={original} className={btn}><Download size={16}/>Download PDF</button><button disabled={busy||loading} onClick={remove} className={btn+" text-red-700"}><Trash2 size={16}/>Delete PDF</button></div>}
-      <p className="text-xs mt-3 text-slate-500">Scanned images are not analyzed. Your PDF stays in your signed-in account.</p><button onClick={()=>navigate("/resume-refinement")} className={btn+" mt-3 bg-white text-[#7367F0]"}>Edit a local text draft →</button>
+        {!IS_HOSTED_BUILD&&!hasResume&&data?.status==="RESUME_REQUIRED"&&<div className="mt-3"><p className="text-xs text-slate-600">No current PDF is stored. If you used an older version of CareerOS, generated résumé-related records may remain.</p><button disabled={busy||loading} onClick={remove} className={btn+" mt-2 text-red-700"}><Trash2 size={16}/>Clear old résumé-related records</button></div>}
+      <div className="rounded-xl bg-[#F8F7FD] p-4 text-xs mt-3 text-slate-600 space-y-2"><p><strong>What is stored:</strong> Your uploaded PDF and its extracted text are stored in the configured CareerOS database, tied to your signed-in account. Scanned images are not analyzed. The current checklist is computed on the server; it does not send the PDF to an external AI provider.</p><p><strong>Replace or delete:</strong> Successful replacement overwrites the current PDF and extracted text; deletion removes them. Both remove retired generated résumé-related caches in the active database. Your separately entered profile, projects, roadmap progress, tracker, and manually entered interview history are not erased. Previously downloaded files, older backups, and prior third-party copies cannot be erased by these actions.</p><p>Do not upload student IDs, government ID numbers, home addresses, or unnecessary personal information. Keep PDF and report downloads private.</p></div><button onClick={()=>navigate("/resume-refinement")} className={btn+" mt-3 bg-white text-[#7367F0]"}>Edit a local text draft →</button>
     </section>
     {loading&&<section className={card} role="status">Reviewing your current PDF and profile…</section>}
     {error&&<p role="alert" className="p-4 bg-red-50 text-red-800 rounded-xl">{error}</p>}

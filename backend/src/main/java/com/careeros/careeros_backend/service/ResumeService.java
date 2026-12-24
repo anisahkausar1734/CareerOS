@@ -4,7 +4,7 @@ import com.careeros.careeros_backend.dto.ResumeResponse;
 import com.careeros.careeros_backend.exception.ResumeNotFoundException;
 import com.careeros.careeros_backend.model.Resume;
 import com.careeros.careeros_backend.repository.ResumeRepository;
-import com.careeros.careeros_backend.repository.StudentProfileRepository;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -21,7 +21,12 @@ import java.nio.charset.StandardCharsets;
 @RequiredArgsConstructor
 public class ResumeService {
     private final ResumeRepository resumeRepository;
-    private final StudentProfileRepository profiles;
+    private final ResumePrivacyLifecycle privacy;
+    // Bounded per-process stripes serialize explicit upload/delete for the same account.
+    // This is not a distributed erasure/mutation fence; real-student release stays closed.
+    private static final Object[] LOCKS = new Object[64];
+    static { java.util.Arrays.setAll(LOCKS, i -> new Object()); }
+    private static Object lock(String owner) { return LOCKS[Math.floorMod(owner.hashCode(), LOCKS.length)]; }
     public static final int MAX_BYTES = 2 * 1024 * 1024;
     public ResumeResponse uploadResume(String email, MultipartFile file) {
         if (file == null || file.isEmpty() || file.getSize() > MAX_BYTES)
@@ -31,7 +36,7 @@ public class ResumeService {
         String resumeText;
         try {
             bytes = file.getBytes();
-            if (bytes.length < 5 || !new String(bytes, 0, 5, StandardCharsets.US_ASCII).equals("%PDF-")) throw invalidPdf();
+            if (bytes.length > MAX_BYTES || bytes.length < 5 || !new String(bytes, 0, 5, StandardCharsets.US_ASCII).equals("%PDF-")) throw invalidPdf();
             try (PDDocument document = Loader.loadPDF(bytes)) {
                 if (document.isEncrypted() || document.getNumberOfPages() < 1 || document.getNumberOfPages() > 10) throw invalidPdf();
                 PDFTextStripper stripper = new PDFTextStripper();
@@ -40,17 +45,29 @@ public class ResumeService {
                 if (resumeText.length() > 100000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Resume has too much extracted text");
             }
         } catch (IOException | IllegalArgumentException ex) { throw invalidPdf(); }
-        Resume resume = resumeRepository.findByEmail(email).orElseGet(() -> Resume.builder().email(email).build());
-        // Never publish a Cloudinary URL or retain the original (potentially identifying) upload filename.
-        resume.setResumeFileName("resume.pdf"); resume.setResumeUrl(null); resume.setPdfBytes(bytes);
-        resume.setResumeText(resumeText); resume.setUploadedAt(LocalDateTime.now());
-        Resume saved = resumeRepository.save(resume);
-        profiles.findByEmail(email).ifPresent(p -> { p.setHasResume(true); profiles.save(p); });
-        return map(saved);
+        synchronized(lock(email)) {
+            privacy.clearRetiredArtifacts(email);
+            Resume resume = resumeRepository.findByEmail(email).orElseGet(() -> Resume.builder().email(email).build());
+            // Never publish a Cloudinary URL or retain the original (potentially identifying) upload filename.
+            resume.setResumeFileName("resume.pdf"); resume.setResumeUrl(null); resume.setPdfBytes(bytes);
+            resume.setResumeText(resumeText); resume.setUploadedAt(LocalDateTime.now());
+            Resume saved = resumeRepository.save(resume);
+            privacy.syncProfileFlags(email,true);
+            return map(saved);
+        }
     }
     public ResumeResponse getResume(String email) { return map(find(email)); }
     public byte[] download(String email) { Resume resume = find(email); if (resume.getPdfBytes()==null) throw missing(); return resume.getPdfBytes(); }
-    public void deleteResume(String email) { resumeRepository.delete(find(email)); profiles.findByEmail(email).ifPresent(p -> { p.setHasResume(false); profiles.save(p); }); }
+    /** Idempotent owner-requested deletion: also removes orphaned retired artifacts
+     * when no current PDF remains. A failed cleanup is not reported as successful;
+     * the same request can be retried. */
+    public void deleteResume(String email) {
+        synchronized(lock(email)) {
+            privacy.clearRetiredArtifacts(email);
+            resumeRepository.deleteAllByEmail(email);
+            privacy.syncProfileFlags(email,false);
+        }
+    }
     private Resume find(String email) { return resumeRepository.findByEmail(email).orElseThrow(ResumeService::missing); }
     private static ResumeNotFoundException missing() { return new ResumeNotFoundException("Resume not found; please re-upload privately"); }
     private static ResponseStatusException invalidPdf() { return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Upload a readable, unencrypted PDF of up to 10 pages"); }

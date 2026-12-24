@@ -70,7 +70,7 @@ export default function OpportunityPage({ internship = false }) {
             <div className="bg-green-50 p-4 rounded-xl"><p className="text-sm text-gray-600">Live provider</p><p className="font-bold mt-1">{IS_HOSTED_BUILD?"Disabled in pilot":context.configured ? "Configured (not yet checked)" : "Not configured"}</p></div>
           </div>
           {!context.hasProfile && <p className="mt-3 text-sm text-gray-600">Complete your student profile for local keyword ordering. You can still choose a generic search role.</p>}
-          <p className="mt-3 text-sm text-slate-600">Your account, email, student ID, résumé and declared skills are never sent to the search provider. The suggested role is chosen from a public catalog and only sent when you submit.</p>
+          <p className="mt-3 text-sm text-slate-600">When enabled, a submitted search sends the chosen catalog role, location and selected work-mode, employment and experience filters to JSearch (OpenWeb Ninja); the provider may record the query. Preferred company filtering stays within CareerOS. Your account, email, student ID, résumé and declared skills are not sent to this search provider. Opening an original listing in another tab leaves CareerOS and that site applies its own privacy practices.</p>
         </section>}
 
         {(IS_HOSTED_BUILD||context&&!context.configured) && <section role="status" className="rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 p-5 mb-6">

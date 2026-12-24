@@ -104,4 +104,42 @@
         </plugins>
     </build>
 
+
+    <!-- Validation-only source and dependency. Normal builds do not contain Spring Session or the experimental repository. -->
+    <profiles>
+        <profile>
+            <id>session-validation</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.springframework.session</groupId>
+                    <artifactId>spring-session-core</artifactId>
+                </dependency>
+            </dependencies>
+            <build>
+                <finalName>careeros-backend-session-validation</finalName>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <version>3.6.1</version>
+                        <executions>
+                            <execution>
+                                <id>session-validation-source</id>
+                                <phase>generate-sources</phase>
+                                <goals><goal>add-source</goal></goals>
+                                <configuration><sources><source>src/session-validation/java</source></sources></configuration>
+                            </execution>
+                            <execution>
+                                <id>session-validation-tests</id>
+                                <phase>generate-test-sources</phase>
+                                <goals><goal>add-test-source</goal></goals>
+                                <configuration><sources><source>src/session-validation-test/java</source></sources></configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
 </project>

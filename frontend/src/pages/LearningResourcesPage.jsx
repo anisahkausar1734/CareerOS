@@ -63,7 +63,7 @@ export default function LearningResourcesPage() {
           </section>
           <section className="bg-indigo-50 rounded-2xl border border-indigo-100 p-5 mb-6 text-sm text-indigo-950">
             <h2 className="font-semibold mb-2">How links work</h2>
-            <p>Documentation links are curated learning suggestions. YouTube buttons open an ordinary search on youtube.com for a generic technical topic; they are not API video results, ranked recommendations, endorsements or verified courses. No request to YouTube is made automatically; opening a link leaves CareerOS and the destination's own privacy policy applies. CareerOS sends no identity, resume, profile or skill list. Use free materials only; paid courses or certificates are optional and not needed here.</p>
+            <p>Documentation links are curated learning suggestions. YouTube buttons open an ordinary search on youtube.com for a generic technical topic; they are not API video results, ranked recommendations, endorsements or verified courses. No request to YouTube is made automatically; opening a link leaves CareerOS. The destination may receive the generic search term, your IP address, browser information and any cookies or sign-in from its own site; its privacy policy applies. CareerOS does not attach your identity, resume, profile or skill list. Use free materials only; paid courses or certificates are optional and not needed here.</p>
           </section>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h2 className="text-2xl font-bold">Recommended Resources</h2>

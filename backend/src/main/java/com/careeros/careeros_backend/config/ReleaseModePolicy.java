@@ -24,9 +24,15 @@ final class ReleaseModePolicy {
         if(!hosted&&!Set.of("127.0.0.1","localhost","::1","[::1]").contains(bind))
             throw new IllegalStateException("Non-hosted release modes must bind to loopback");
         if(env.getProperty("careeros.production.enabled",Boolean.class,false))throw new IllegalStateException("Real-student production is not released");
-        String expected=hosted?"hosted-synthetic":mailValidation?"mail-validation":"local";
+        SessionValidationPolicy sessionValidation=SessionValidationPolicy.from(env);
+        if(sessionValidation.enabled()){
+            if(hosted||mailValidation)throw new IllegalStateException("Session validation must remain isolated");
+            SessionValidationPolicy.requireValidationBuild();
+        }
+        SyntheticErasurePolicy privacyValidation=SyntheticErasurePolicy.from(env);
+        String expected=hosted?"hosted-synthetic":mailValidation?"mail-validation":sessionValidation.enabled()?"session-validation":privacyValidation.enabled()?"privacy-validation":"local";
         String requested=env.getProperty("careeros.release.mode",expected).strip().toLowerCase(Locale.ROOT);
-        if(!expected.equals(requested))throw new IllegalStateException("CareerOS supports only local, local mail-validation, or closed hosted-synthetic release modes");
+        if(!expected.equals(requested))throw new IllegalStateException("CareerOS supports only local, isolated validation, or closed hosted-synthetic release modes");
         if(!hosted&&java.util.Arrays.asList(env.getActiveProfiles()).contains("hosted-pilot"))
             throw new IllegalStateException("Hosted pilot profile must enforce its closed-pilot policy");
         // Match the explicitly configured defaults. No URL rewriting, broader domain,

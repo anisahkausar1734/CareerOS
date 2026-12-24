@@ -4,6 +4,7 @@ import axios from "axios";
 import {API_ORIGIN} from "../../config/apiOrigin.js";
 import {getIdentity,getAccount} from "../../services/session.js";
 import {recordProfileDisplayName} from "../../services/profileDisplayName.js";
+import {optionalPrivateDetails} from "../../utils/privacyDetails.js";
 const years=["1st Year","2nd Year","3rd Year","4th Year","Unknown"];
 const blank={fullName:"",phoneNumber:"",studentId:"",collegeName:"",degree:"",branch:"",currentYear:"Unknown",graduationYear:"",dreamRole:"",exploring:true,skills:"",interests:"",weeklyHours:""};
 const box="w-full rounded-xl border border-slate-300 p-3 bg-white";
@@ -17,7 +18,7 @@ export default function StudentPlanForm({edit=false}){
  const set=(k,v)=>setForm(f=>({...f,[k]:v}));
  const input=(k,props={})=><input className={box} value={form[k]} onChange={e=>set(k,e.target.value)} {...props}/>;
  async function save(e){e.preventDefault();if(busy||!loaded)return;setError("");setBusy(true);const account=getAccount();try{
- const payload={...form,email,dreamRole:form.exploring?null:form.dreamRole.trim(),skills:list(form.skills),interests:list(form.interests),weeklyHours:form.weeklyHours===""?null:Number(form.weeklyHours),graduationYear:form.graduationYear===""?null:Number(form.graduationYear)};
+ const payload={...form,...optionalPrivateDetails(form),email,dreamRole:form.exploring?null:form.dreamRole.trim(),skills:list(form.skills),interests:list(form.interests),weeklyHours:form.weeklyHours===""?null:Number(form.weeklyHours),graduationYear:form.graduationYear===""?null:Number(form.graduationYear)};
  const saved=edit?await axios.put(endpoint+"/"+encodeURIComponent(email),payload):await axios.post(endpoint,payload);
  recordProfileDisplayName(account,saved.data);
  nav("/dashboard",{replace:true});
@@ -26,8 +27,8 @@ export default function StudentPlanForm({edit=false}){
  <header className="career-hero rounded-3xl bg-gradient-to-br from-[#5145CD] to-[#8C70F6] p-7 md:p-10 text-white"><p className="tracking-widest uppercase text-xs font-bold">CareerOS · Your starting point</p><h1 className="mt-3 text-3xl md:text-4xl font-bold">{edit?"Update your career plan":"Make CareerOS yours"}</h1><p className="mt-3 max-w-xl text-white/90">Every year is different. Tell us what you want to explore, where you are now and how much time you have. No résumé or student ID required.</p></header>
  {loading&&<p role="status">Loading your private profile…</p>}{error&&<p role="alert" className="rounded-xl bg-red-50 text-red-800 p-4">{error}</p>}
  {loaded&&<form onSubmit={save} className="career-panel bg-white rounded-3xl border border-violet-100 p-5 md:p-8 space-y-7">
- <section className="space-y-4"><h2 className="text-xl font-bold">1 · Where are you now?</h2><div className="grid sm:grid-cols-2 gap-4">
- <Field label="Name">{input("fullName",{required:true,maxLength:150})}</Field><Field label="Academic year"><select className={box} value={years.includes(form.currentYear)?form.currentYear:"Unknown"} onChange={e=>set("currentYear",e.target.value)}>{years.map(y=><option key={y}>{y}</option>)}</select></Field>
+ <section className="space-y-4"><h2 className="text-xl font-bold">1 · Where are you now?</h2><p className="text-sm text-slate-600">These preferences are saved to your signed-in profile in the configured CareerOS database. Only a display name is required here; leave unnecessary details blank. Use fictional data while testing.</p><div className="grid sm:grid-cols-2 gap-4">
+ <Field label="Display name (fictional for testing)">{input("fullName",{required:true,maxLength:150})}</Field><Field label="Academic year"><select className={box} value={years.includes(form.currentYear)?form.currentYear:"Unknown"} onChange={e=>set("currentYear",e.target.value)}>{years.map(y=><option key={y}>{y}</option>)}</select></Field>
  <Field label="College (optional)">{input("collegeName",{maxLength:150})}</Field><Field label="Degree (optional)">{input("degree",{maxLength:150,placeholder:"B.Tech"})}</Field><Field label="Branch (optional)">{input("branch",{maxLength:150,placeholder:"CSE"})}</Field><Field label="Graduation year (optional)">{input("graduationYear",{type:"number",min:1900,max:2100})}</Field>
  </div></section>
  <section className="space-y-4"><h2 className="text-xl font-bold">2 · What direction feels right?</h2><fieldset className="grid sm:grid-cols-2 gap-3"><legend className="sr-only">Career goal</legend>{[true,false].map(v=><label key={String(v)} className={"rounded-xl border p-4 cursor-pointer "+(form.exploring===v?"border-indigo-500 bg-indigo-50":"border-slate-200")}><input type="radio" name="exploring" checked={form.exploring===v} onChange={()=>set("exploring",v)} className="accent-indigo-600 mr-2"/>{v?"Still exploring":"I have a target role"}</label>)}</fieldset>
@@ -36,7 +37,7 @@ export default function StudentPlanForm({edit=false}){
  <Field label="Skills you have actually practiced (optional, comma-separated)">{input("skills",{maxLength:6480,placeholder:"e.g. Java, Git, SQL"})}</Field>
  <Field label="Hours you can spend each week (optional)">{input("weeklyHours",{type:"number",min:0,max:40,step:1,placeholder:"e.g. 4; 0 if taking a break"})}</Field>
  <p className="text-sm text-slate-500">Your plan is guidance, not a grade. You can change your preferences anytime.</p></section>
- {edit&&<details className="border rounded-xl p-4"><summary className="cursor-pointer font-semibold">Optional private profile details</summary><div className="grid sm:grid-cols-2 gap-4 mt-4"><Field label="Phone (optional)">{input("phoneNumber",{maxLength:150})}</Field><Field label="Self-reported student ID (optional)">{input("studentId",{maxLength:40})}</Field></div></details>}
+ {edit&&<details className="border rounded-xl p-4"><summary className="cursor-pointer font-semibold">Optional private details · not needed for your plan</summary><p className="mt-3 text-sm text-slate-600">Neither field is required for sign-in, career guidance, or university verification. They are saved to your active profile only if you enter a value. Leave both blank unless needed; use fictional values for testing. To remove previously saved values, clear the fields and select Save changes. This does not erase past exports, backups, or unrelated records.</p><div className="grid sm:grid-cols-2 gap-4 mt-4"><Field label="Phone number (optional; not used for sign-in)">{input("phoneNumber",{maxLength:150,autoComplete:"off",inputMode:"tel"})}</Field><Field label="Self-reported student ID (optional; not verified)">{input("studentId",{maxLength:40,autoComplete:"off"})}</Field></div><button type="button" className="mt-3 text-sm font-semibold text-indigo-700 underline" onClick={()=>setForm(f=>({...f,phoneNumber:"",studentId:""}))} disabled={busy}>Clear both optional fields</button><p className="text-xs text-slate-500 mt-1">The cleared values take effect only after Save changes succeeds.</p></details>}
  <div className="flex flex-wrap gap-3 items-center"><button disabled={busy} className="rounded-xl bg-indigo-600 text-white py-3 px-6 font-semibold disabled:opacity-50">{busy?"Saving…":edit?"Save changes":"Start my plan"}</button>{edit&&<Link to="/dashboard" className="text-indigo-700 font-semibold">Cancel</Link>}</div>
  </form>}
  {!loaded&&!loading&&<Link to="/dashboard">Return Home</Link>}

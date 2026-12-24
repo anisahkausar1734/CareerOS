@@ -1,6 +1,8 @@
 package com.careeros.careeros_backend.service;
 
 import com.careeros.careeros_backend.model.User;
+import com.careeros.careeros_backend.config.SyntheticErasurePolicy;
+import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.repository.UserRepository;
 import com.careeros.careeros_backend.security.LocalPrivacySerialGate;
 import org.bson.Document;
@@ -46,11 +48,12 @@ public class LocalPrivacyService {
     }
     private static Query own(String email){return Query.query(Criteria.where("email").is(email));}
     public Map<String,Object> export(String email){
+        if(email==null||email.isBlank()||!email.equals(AccountAccess.normalize(email)))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account access denied");
         Map<String,Object> result=new LinkedHashMap<>();
         long outputChars=0;
         for(var entry:FIELDS.entrySet()){
             Query q=own(email).limit(501);
-            q.fields().exclude("_id");entry.getValue().forEach(q.fields()::include);
+            q.fields().exclude("_id").include("email");entry.getValue().forEach(q.fields()::include);
             List<Map<String,Object>> sanitized=new ArrayList<>();
             q.cursorBatchSize(5);
             try(var rows=mongo.stream(q,Document.class,entry.getKey())){
@@ -58,6 +61,8 @@ public class LocalPrivacyService {
             while(iterator.hasNext()){
                 if(sanitized.size()>=500)throw tooLarge();
                 Document row=iterator.next();
+                // Defense in depth: never export a row with absent or mismatched ownership.
+                if(!email.equals(row.get("email")))throw new ResponseStatusException(HttpStatus.CONFLICT,"Private export ownership could not be confirmed");
                 Map<String,Object> safe=new LinkedHashMap<>();
                 for(String field:entry.getValue()){
                     Object v=row.get(field);
@@ -70,12 +75,12 @@ public class LocalPrivacyService {
             }}
             result.put(entry.getKey(),sanitized);
         }
-        result.put("scope","Selected local account/profile/record fields. Private PDF is separately downloadable from Resume Center. Legacy raw provider payloads, credentials, tokens, security metadata and shared caches are omitted.");
+        result.put("scope","Selected active-database account/profile/record fields, including explicitly retained legacy fields. Private PDF is separately downloadable from Resume Center. Legacy nested or raw provider payloads, credentials, tokens, security metadata, shared caches, and backup/provider copies are omitted. This is not a complete operator backup or a statement of all historical vendor data.");
         return result;
     }
     private static ResponseStatusException tooLarge(){return new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,"Export exceeds local limit.");}
     public boolean erase(String email,String password,String confirmation){
-        if(!enabled)throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Local account erasure is not configured.");
+        if(!enabled||!SyntheticErasurePolicy.fixtureEmail(email))throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Account erasure is available only in a disposable synthetic validation environment.");
         if(!"DELETE MY ACCOUNT".equals(confirmation)||password==null||password.getBytes(StandardCharsets.UTF_8).length>72)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Confirm deletion and current password.");
         LocalPrivacySerialGate.LOCK.lock();
@@ -93,13 +98,15 @@ public class LocalPrivacyService {
     }
     /** Return false on a retryable failure. Do not log the email, query, personal payload or exception. */
     boolean complete(String email,String id){
+        if(!enabled||!SyntheticErasurePolicy.fixtureEmail(email)||id==null||id.isBlank())return false;
+        LocalPrivacySerialGate.LOCK.lock();
         try{
             Query pending=Query.query(Criteria.where("_id").is(id).and("email").is(email).and("isActive").is(false).and("deletionPending").is(true));
             if(!mongo.exists(pending,User.class))return false;
             for(String collection:OWNED)mongo.remove(own(email),collection);
             for(String collection:OWNED)if(mongo.count(own(email),collection)!=0)return false;
             return mongo.remove(pending,User.class).getDeletedCount()==1;
-        }catch(RuntimeException ex){return false;}
+        }catch(RuntimeException ex){return false;}finally{LocalPrivacySerialGate.LOCK.unlock();}
     }
     @Scheduled(fixedDelay=60000,initialDelay=60000)
     public void retryPending(){

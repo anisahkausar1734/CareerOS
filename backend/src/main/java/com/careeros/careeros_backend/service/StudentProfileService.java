@@ -40,7 +40,7 @@ public class StudentProfileService {
         );
 
         profile.setPhoneNumber(
-                request.getPhoneNumber()
+                normalizeOptionalPhone(request.getPhoneNumber())
         );
 
         profile.setStudentId(normalizeStudentId(request.getStudentId()));
@@ -70,7 +70,7 @@ public class StudentProfileService {
                 request.getSkills()
         );
 
-        profile.setHasResume(resumeRepository.findByEmail(profile.getEmail()).filter(r -> r.getPdfBytes()!=null).isPresent());
+        profile.setHasResume(resumeRepository.existsByEmailAndPdfBytesIsNotNull(profile.getEmail()));
 
 
 
@@ -148,7 +148,7 @@ public StudentProfileResponse updateProfile(
     );
 
     profile.setPhoneNumber(
-            request.getPhoneNumber()
+            normalizeOptionalPhone(request.getPhoneNumber())
     );
 
     profile.setStudentId(normalizeStudentId(request.getStudentId()));
@@ -178,7 +178,7 @@ public StudentProfileResponse updateProfile(
             request.getSkills()
     );
 
-    profile.setHasResume(resumeRepository.findByEmail(profile.getEmail()).filter(r -> r.getPdfBytes()!=null).isPresent());
+    profile.setHasResume(resumeRepository.existsByEmailAndPdfBytesIsNotNull(profile.getEmail()));
 
     profile.setCareerReadiness(
             calculateReadiness(profile)
@@ -268,12 +268,20 @@ public Integer calculateReadiness(
         if (request.getWeeklyHours() != null && (request.getWeeklyHours() < 0 || request.getWeeklyHours() > 40))
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Weekly availability must be 0–40 hours");
         normalizeStudentId(request.getStudentId());
+        normalizeOptionalPhone(request.getPhoneNumber());
     }
     private static String normalizeStudentId(String id) {
         if (id == null || id.isBlank()) return null;
         String value = id.trim();
         if (value.length() > 40 || !value.matches("[a-zA-Z0-9._/-]+"))
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Student ID must be 1–40 letters, digits or . _ / -");
+        return value;
+    }
+    private static String normalizeOptionalPhone(String phone) {
+        if (phone == null || phone.isBlank()) return null;
+        String value=phone.strip();
+        if (value.length()>32 || !value.matches("[0-9+(). /-]+"))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,"Optional phone number is invalid");
         return value;
     }
     private StudentProfileResponse mapToResponse(
@@ -323,7 +331,7 @@ public Integer calculateReadiness(
                         profile.getCurrentStage()
                 )
 .hasResume(
-        profile.getHasResume()
+        resumeRepository.existsByEmailAndPdfBytesIsNotNull(profile.getEmail())
 )
 
                 .skillGapCompleted(
@@ -335,7 +343,7 @@ public Integer calculateReadiness(
 )
 
 .resumeAnalysisCompleted(
-        profile.getResumeAnalysisCompleted()
+        false
 )
 
 .interviewCompleted(
@@ -344,10 +352,6 @@ public Integer calculateReadiness(
 
 .applicationsStarted(
         profile.getApplicationsStarted()
-)
-
-.hasResume(
-        profile.getHasResume()
 )
 
 
