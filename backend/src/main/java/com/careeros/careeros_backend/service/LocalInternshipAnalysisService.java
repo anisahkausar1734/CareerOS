@@ -27,7 +27,7 @@ public class LocalInternshipAnalysisService {
         String chosen=input.strip();
         String lookup=chosen.replaceFirst("(?i)\\s+(?:intern|internship)$","").strip();
         Optional<RoleSkillRubric.Role> known=RoleSkillRubric.resolve(lookup);
-        StudentProfile profile=profiles.findByEmail(email).orElse(null);
+        StudentProfile profile=OwnedStudentRecords.profile(profiles,email).orElse(null);
         Collection<String> skills=profile==null?List.of():profile.getSkills();
         List<String> entered=List.copyOf(RoleSkillRubric.normalizeDeclared(skills).values());
         String canonical=known.map(RoleSkillRubric.Role::label).orElse(chosen);

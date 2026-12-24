@@ -2,6 +2,7 @@ package com.careeros.careeros_backend.controller;
 
 import com.careeros.careeros_backend.security.OwnershipGuard;
 import com.careeros.careeros_backend.security.AccountAccess;
+import com.careeros.careeros_backend.security.OwnerScope;
 import com.careeros.careeros_backend.dto.ResumeRefinementRequestDTO;
 import com.careeros.careeros_backend.dto.ResumeRefinementResponseDTO;
 import com.careeros.careeros_backend.service.ResumeRefinementService;
@@ -46,6 +47,9 @@ getHistory(
         String email
 ) {
         email = AccountAccess.requireEmail(email);
+        // Retired email-only histories have not been migrated. New incarnations
+        // must not inherit an old account's documents. No historical writer is released.
+        if(!OwnerScope.require(email).legacyUnboundAllowed())return ResponseEntity.ok(java.util.List.of());
 
     return ResponseEntity.ok(
             resumeRefinementService
@@ -61,6 +65,8 @@ getVersion(
         @PathVariable
         String id
 ) {
+        if(!OwnerScope.require(AccountAccess.currentEmail()).legacyUnboundAllowed())
+            return ResponseEntity.notFound().build();
         ownershipGuard.refinement(id);
 
     return ResponseEntity.ok(

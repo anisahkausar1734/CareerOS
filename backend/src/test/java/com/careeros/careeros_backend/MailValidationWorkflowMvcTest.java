@@ -59,6 +59,7 @@ class MailValidationWorkflowMvcTest {
   when(users.existsByEmail(anyString())).thenAnswer(i->user.get()!=null&&EMAIL.equals(i.getArgument(0)));
   when(users.save(any(User.class))).thenAnswer(i->{User u=i.getArgument(0);u.setId("fictional-account");user.set(u);return u;});
   when(users.findByEmail(anyString())).thenAnswer(i->EMAIL.equals(i.getArgument(0))?Optional.ofNullable(user.get()):Optional.empty());
+  when(users.findById(anyString())).thenAnswer(i->"fictional-account".equals(i.getArgument(0))?Optional.ofNullable(user.get()):Optional.empty());
   when(mail.availableFor(EMAIL)).thenReturn(true);
   doAnswer(i->{captured.put(i.getArgument(1),i.getArgument(2));return null;}).when(mail).send(eq(EMAIL),anyString(),anyString());
   doAnswer(i->{codes.put(i.getArgument(2),new AccountToken("fixture",i.getArgument(0),i.getArgument(1),i.getArgument(2),i.getArgument(3),i.getArgument(4),i.getArgument(5)));return null;}).when(tokens).issue(anyString(),anyString(),anyString(),anyString(),anyLong(),any());

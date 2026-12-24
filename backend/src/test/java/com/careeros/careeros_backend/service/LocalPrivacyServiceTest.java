@@ -24,16 +24,20 @@ class LocalPrivacyServiceTest {
     final UserRepository users=mock(UserRepository.class);
     final PasswordEncoder encoder=mock(PasswordEncoder.class);
     final LocalPrivacyService svc=new LocalPrivacyService(db,users,encoder,true);
+    @org.junit.jupiter.api.BeforeEach void bind(){OwnerTestContext.bind(User.builder().id("a").email(A).isActive(true).authVersion(0L).build());}
+    @org.junit.jupiter.api.AfterEach void clear(){OwnerTestContext.clear();}
+    private Document accountRow(){return new Document("_id","a").append("email",A).append("isActive",true).append("authVersion",0L);}
     @Test void exportFiltersReturnedDocumentsEvenIfMockIgnoresProjection(){
-        when(db.stream(any(Query.class),eq(Document.class),anyString())).thenAnswer(i->Stream.of(new Document("email",A).append("password","SECRET").append("pdfBytes","SECRET").append("digest","SECRET").append("unknown",Map.of("email","other@example.test"))));
+        when(db.stream(any(Query.class),eq(Document.class),anyString())).thenAnswer(i->Stream.of(("users".equals(i.getArgument(2))?accountRow():new Document("email",A)).append("password","SECRET").append("pdfBytes","SECRET").append("digest","SECRET").append("unknown",Map.of("email","other@example.test"))));
         var output=svc.export(A);
         assertFalse(output.toString().contains("SECRET"));
         assertFalse(output.toString().contains("other@example.test"));
         assertFalse(output.containsKey("account_tokens"));
-        verify(db,times(LocalPrivacyService.FIELDS.size())).stream(argThat(q->A.equals(q.getQueryObject().get("email"))),eq(Document.class),anyString());
+        verify(db,times(LocalPrivacyService.FIELDS.size())).stream(argThat(q->q.getQueryObject().toJson().contains(A)),eq(Document.class),anyString());
     }
     @Test void exportRetainsOwnSavedListingReferenceButNoRawProviderRecord(){
         when(db.stream(any(Query.class),eq(Document.class),anyString())).thenAnswer(i->{
+            if("users".equals(i.getArgument(2)))return Stream.of(accountRow());
             if(!"applications".equals(i.getArgument(2))) return Stream.empty();
             return Stream.of(new Document("email",A).append("company","Fictional Corp").append("listingUrl","https://example.test/job").append("listingId","synthetic:listing").append("rawProviderPayload","SECRET"));
         });
@@ -50,8 +54,17 @@ class LocalPrivacyServiceTest {
         assertFalse(svc.complete("real@example.com","id"));
         verifyNoInteractions(db,users,encoder);
     }
+    @Test void strictExportRejectsOldOwnerRowEvenIfDatabaseStubIgnoresQuery(){
+        OwnerTestContext.bind(User.builder().id("a").email(A).isActive(true).authVersion(0L).ownershipSchema(1).build());
+        when(db.stream(any(Query.class),eq(Document.class),anyString())).thenAnswer(i->{
+            if("users".equals(i.getArgument(2)))return Stream.of(accountRow().append("ownershipSchema",1));
+            if("applications".equals(i.getArgument(2)))return Stream.of(new Document("email",A).append("ownerAccountId","old-incarnation").append("notes","private old data"));
+            return Stream.empty();
+        });
+        assertThrows(ResponseStatusException.class,()->svc.export(A));
+    }
     @Test void wrongPasswordOrConfirmationDoesNotWrite(){
-        when(users.findByEmail(A)).thenReturn(Optional.of(User.builder().id("a").email(A).password("hash").isActive(true).build()));
+        when(users.findById("a")).thenReturn(Optional.of(User.builder().id("a").email(A).password("hash").isActive(true).build()));
         assertThrows(ResponseStatusException.class,()->svc.erase(A,"wrong","DELETE MY ACCOUNT"));
         assertThrows(ResponseStatusException.class,()->svc.erase(A,"wrong","DELETE"));
         verifyNoInteractions(db);
@@ -63,7 +76,7 @@ class LocalPrivacyServiceTest {
         verifyNoInteractions(db,users,encoder);
     }
     @Test void failureKeepsDisabledAccountAndRetryRemovesOnlyOwnedCollections(){
-        when(users.findByEmail(A)).thenReturn(Optional.of(User.builder().id("a").email(A).password("hash").isActive(true).authVersion(0L).build()));
+        when(users.findById("a")).thenReturn(Optional.of(User.builder().id("a").email(A).password("hash").isActive(true).authVersion(0L).build()));
         when(encoder.matches("pw","hash")).thenReturn(true);
         when(db.updateFirst(any(Query.class),any(Update.class),eq(User.class))).thenReturn(UpdateResult.acknowledged(1,1L,null));
         when(db.exists(any(Query.class),eq(User.class))).thenReturn(true);

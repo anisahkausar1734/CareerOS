@@ -3,6 +3,8 @@ package com.careeros.careeros_backend.service;
 import com.careeros.careeros_backend.model.User;
 import com.careeros.careeros_backend.config.SyntheticErasurePolicy;
 import com.careeros.careeros_backend.security.AccountAccess;
+import com.careeros.careeros_backend.security.OwnerScope;
+import org.bson.types.ObjectId;
 import com.careeros.careeros_backend.repository.UserRepository;
 import com.careeros.careeros_backend.security.LocalPrivacySerialGate;
 import org.bson.Document;
@@ -48,35 +50,55 @@ public class LocalPrivacyService {
     }
     private static Query own(String email){return Query.query(Criteria.where("email").is(email));}
     public Map<String,Object> export(String email){
-        if(email==null||email.isBlank()||!email.equals(AccountAccess.normalize(email)))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account access denied");
+        var owner=OwnerScope.require(email);
         Map<String,Object> result=new LinkedHashMap<>();
         long outputChars=0;
-        for(var entry:FIELDS.entrySet()){
-            Query q=own(email).limit(501);
-            q.fields().exclude("_id").include("email");entry.getValue().forEach(q.fields()::include);
+        // Confirm this exact user incarnation before reading any child collection.
+        List<Map.Entry<String,List<String>>> entries=new ArrayList<>(FIELDS.entrySet());
+        entries.sort(Comparator.comparingInt(e->"users".equals(e.getKey())?0:1));
+        for(var entry:entries){
+            boolean account="users".equals(entry.getKey());
+            Object storedId=ObjectId.isValid(owner.accountId())?new ObjectId(owner.accountId()):owner.accountId();
+            Query q=Query.query(account?Criteria.where("_id").is(storedId).and("email").is(owner.email()):OwnedStudentRecords.criteria(owner)).limit(501);
+            q.fields().include("email");entry.getValue().forEach(q.fields()::include);
+            if(account)q.fields().include("_id").include("authVersion").include("isActive").include("ownershipSchema");
+            else q.fields().exclude("_id").include("ownerAccountId");
             List<Map<String,Object>> sanitized=new ArrayList<>();
             q.cursorBatchSize(5);
             try(var rows=mongo.stream(q,Document.class,entry.getKey())){
-            var iterator=rows.iterator();
-            while(iterator.hasNext()){
-                if(sanitized.size()>=500)throw tooLarge();
-                Document row=iterator.next();
-                // Defense in depth: never export a row with absent or mismatched ownership.
-                if(!email.equals(row.get("email")))throw new ResponseStatusException(HttpStatus.CONFLICT,"Private export ownership could not be confirmed");
-                Map<String,Object> safe=new LinkedHashMap<>();
-                for(String field:entry.getValue()){
-                    Object v=row.get(field);
-                    if(v instanceof String || v instanceof Number || v instanceof Boolean || v instanceof Date) safe.put(field,v);
-                    else if(v instanceof List<?> list && list.stream().allMatch(x->x instanceof String || x instanceof Number || x instanceof Boolean))safe.put(field,list);
+                var iterator=rows.iterator();
+                while(iterator.hasNext()){
+                    if(sanitized.size()>=500)throw tooLarge();
+                    Document row=iterator.next();
+                    // Never expose owner IDs or security metadata; verify scope before projection.
+                    if(!owner.email().equals(row.get("email"))||!(account?accountRow(owner,row):childRow(owner,row)))
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,"Private export ownership could not be confirmed");
+                    Map<String,Object> safe=new LinkedHashMap<>();
+                    for(String field:entry.getValue()){
+                        Object v=row.get(field);
+                        if(v instanceof String || v instanceof Number || v instanceof Boolean || v instanceof Date) safe.put(field,v);
+                        else if(v instanceof List<?> list && list.stream().allMatch(x->x instanceof String || x instanceof Number || x instanceof Boolean))safe.put(field,list);
+                    }
+                    outputChars+=safe.toString().length()+512L;
+                    if(outputChars>1_000_000)throw tooLarge();
+                    sanitized.add(safe);
                 }
-                outputChars+=safe.toString().length()+512L;
-                if(outputChars>1_000_000)throw tooLarge();
-                sanitized.add(safe);
-            }}
+            }
+            if(account&&sanitized.size()!=1)throw new ResponseStatusException(HttpStatus.CONFLICT,"Verified account no longer available");
             result.put(entry.getKey(),sanitized);
         }
-        result.put("scope","Selected active-database account/profile/record fields, including explicitly retained legacy fields. Private PDF is separately downloadable from Resume Center. Legacy nested or raw provider payloads, credentials, tokens, security metadata, shared caches, and backup/provider copies are omitted. This is not a complete operator backup or a statement of all historical vendor data.");
+        result.put("scope","Selected active-database account/profile/record fields for this account incarnation, including unbound legacy fields only for preexisting-account compatibility. Private PDF is separately downloadable. Legacy nested/raw provider payloads, other-owner records, credentials, tokens, security metadata, shared caches, and backup/provider copies are omitted. Not a complete operator backup or historical vendor data statement.");
         return result;
+    }
+    private static boolean accountRow(OwnerScope.Identity owner,Document row){
+        Object id=row.get("_id"),version=row.get("authVersion"),schema=row.get("ownershipSchema");
+        return id!=null&&owner.accountId().equals(id.toString())&&Boolean.TRUE.equals(row.get("isActive"))
+            &&(version==null?owner.authVersion()==0:version instanceof Number n&&n.longValue()==owner.authVersion())
+            &&(owner.legacyUnboundAllowed()?schema==null:schema instanceof Number n&&n.intValue()==OwnerScope.CURRENT_SCHEMA);
+    }
+    private static boolean childRow(OwnerScope.Identity owner,Document row){
+        Object id=row.get("ownerAccountId");
+        return (id==null||id instanceof String)&&owner.canAccess((String)id);
     }
     private static ResponseStatusException tooLarge(){return new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,"Export exceeds local limit.");}
     public boolean erase(String email,String password,String confirmation){
@@ -85,7 +107,8 @@ public class LocalPrivacyService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Confirm deletion and current password.");
         LocalPrivacySerialGate.LOCK.lock();
         try{
-            User user=users.findByEmail(email).orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+            var owner=OwnerScope.require(email);
+            User user=users.findById(owner.accountId()).filter(owner::matches).orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED));
             if(!Boolean.TRUE.equals(user.getIsActive())||user.getId()==null||user.getPassword()==null||!passwords.matches(password,user.getPassword()))
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Confirm deletion and current password.");
             long version=AccountCredentialStore.version(user);

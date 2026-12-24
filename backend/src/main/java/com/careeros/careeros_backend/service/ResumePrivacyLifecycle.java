@@ -17,17 +17,11 @@ public class ResumePrivacyLifecycle {
     private final MongoTemplate mongo;
     public ResumePrivacyLifecycle(MongoTemplate mongo){this.mongo=mongo;}
 
-    private static Criteria owner(String email){
-        if(email==null||email.isBlank()||!email.equals(AccountAccess.normalize(email)))
-            throw new IllegalArgumentException("A normalized private owner is required");
-        return Criteria.where("email").is(email);
-    }
-
     /** Run only after a replacement PDF has been validated, or an explicit deletion.
      * Never remove the current declared-skill rubric result or tracked roadmap progress. */
     public void clearRetiredArtifacts(String email){
         for(String collection:RETIRED){
-            if(!mongo.remove(Query.query(owner(email)),collection).wasAcknowledged())
+            if(!mongo.remove(Query.query(OwnedStudentRecords.criteria(email)),collection).wasAcknowledged())
                 throw new IllegalStateException("Private cleanup could not be confirmed");
         }
         // Only the explicitly reviewed declared-skills rubric is known not to use a PDF.
@@ -35,13 +29,13 @@ public class ResumePrivacyLifecycle {
         Criteria old=new Criteria().orOperator(
             Criteria.where("resumeConsidered").ne(false),
             Criteria.where("rubricVersion").ne(RoleSkillRubric.VERSION));
-        if(!mongo.remove(Query.query(new Criteria().andOperator(owner(email),old)),"skill_gap_analysis").wasAcknowledged())
+        if(!mongo.remove(Query.query(new Criteria().andOperator(OwnedStudentRecords.criteria(email),old)),"skill_gap_analysis").wasAcknowledged())
             throw new IllegalStateException("Private cleanup could not be confirmed");
     }
 
     /** Atomic narrow update, not a whole-profile replacement that can lose unrelated edits. */
     public void syncProfileFlags(String email,boolean present){
-        if(!mongo.updateFirst(Query.query(owner(email)),
+        if(!mongo.updateFirst(Query.query(OwnedStudentRecords.criteria(email)),
             new Update().set("hasResume",present).set("resumeAnalysisCompleted",false),StudentProfile.class).wasAcknowledged())
             throw new IllegalStateException("Private profile update could not be confirmed");
     }

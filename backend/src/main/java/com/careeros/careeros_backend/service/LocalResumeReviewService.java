@@ -31,8 +31,8 @@ public class LocalResumeReviewService {
     public Review review(String email) { return reviewForRole(email,null); }
     /** Evaluate a chosen role without mutating the stored profile or cached review. */
     public Review reviewForRole(String email,String chosenRole) {
-        Resume resume=resumes.findByEmail(email).orElse(null);
-        StudentProfile profile=profiles.findByEmail(email).orElse(null);
+        Resume resume=OwnedStudentRecords.resume(resumes,email).orElse(null);
+        StudentProfile profile=OwnedStudentRecords.profile(profiles,email).orElse(null);
         String role=chosenRole!=null?chosenRole:profile==null || profile.getDreamRole()==null?"":profile.getDreamRole().strip();
         String stage=profile==null || profile.getCurrentYear()==null?"Not provided":profile.getCurrentYear();
         if(resume==null||resume.getPdfBytes()==null)

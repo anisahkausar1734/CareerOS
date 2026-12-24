@@ -5,6 +5,7 @@ import com.careeros.careeros_backend.dto.UpdateProfileRequest;
 import com.careeros.careeros_backend.exception.UserNotFoundException;
 import com.careeros.careeros_backend.model.User;
 import com.careeros.careeros_backend.repository.UserRepository;
+import com.careeros.careeros_backend.security.OwnerScope;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -18,8 +19,8 @@ public class UserProfileService {
 
     public ProfileResponse getProfile(String email) {
 
-        Optional<User> optionalUser =
-                userRepository.findByEmail(email);
+        var owner=OwnerScope.require(email);
+        Optional<User> optionalUser = userRepository.findById(owner.accountId()).filter(owner::matches);
 
         if (optionalUser.isEmpty()) {
             throw new UserNotFoundException("User not found");

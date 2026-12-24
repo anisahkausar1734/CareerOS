@@ -2,6 +2,7 @@ package com.careeros.careeros_backend.controller;
 
 import com.careeros.careeros_backend.security.OwnershipGuard;
 import com.careeros.careeros_backend.security.AccountAccess;
+import com.careeros.careeros_backend.security.OwnerScope;
 import com.careeros.careeros_backend.dto.*;
 import com.careeros.careeros_backend.service.InterviewService;
 import lombok.RequiredArgsConstructor;
@@ -51,8 +52,10 @@ public InterviewReportResponse endInterview(
 public List<InterviewHistoryResponse>
 getInterviewHistory() {
 
-    return interviewService
-            .getInterviewHistory(AccountAccess.currentEmail());
+    String email=AccountAccess.currentEmail();
+    // New incarnations have no authorized retired email-only interview history.
+    if(!OwnerScope.require(email).legacyUnboundAllowed())return List.of();
+    return interviewService.getInterviewHistory(email);
 }
 
 }

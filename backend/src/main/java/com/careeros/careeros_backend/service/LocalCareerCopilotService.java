@@ -2,6 +2,8 @@ package com.careeros.careeros_backend.service;
 
 import com.careeros.careeros_backend.dto.SkillGapResponse;
 import com.careeros.careeros_backend.repository.ApplicationRepository;
+import com.careeros.careeros_backend.model.Application;
+import com.careeros.careeros_backend.security.OwnerScope;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -52,7 +54,8 @@ public class LocalCareerCopilotService {
         };
     }
     private Answer outcomes(String email){
-        long total=applications.countByEmail(email), interviews=applications.countByEmailAndStatus(email,"INTERVIEW"), applied=applications.countByEmailAndStatus(email,"APPLIED");
+        var own=ownedApplications(email);
+        long total=own.size(), interviews=own.stream().filter(x->"INTERVIEW".equals(x.getStatus())).count(), applied=own.stream().filter(x->"APPLIED".equals(x.getStatus())).count();
         var r=resume.review(email);
         String text="I cannot know why employers did or did not invite you. Your tracker currently contains "+total+" entries: "+applied+" marked APPLIED and "+interviews+" marked INTERVIEW. These are current self-reported statuses, not a response rate or a complete history.\n\n";
         text+="READY".equals(r.status())?"Your resume has "+found(r)+" of "+r.checklist().size()+" document checklist signals. "+r.nextMilestone()+"\n\n":r.message()+"\n\n";
@@ -100,13 +103,20 @@ public class LocalCareerCopilotService {
         return answer(Topic.ROADMAP,text,List.of("Current role roadmap and private milestone checks"),true,link("Career Roadmap","/roadmap"),link("Learning Resources","/resources"));
     }
     private Answer tracker(String email){
-        long total=applications.countByEmail(email),saved=applications.countByEmailAndStatus(email,"SAVED"),applied=applications.countByEmailAndStatus(email,"APPLIED");
+        var own=ownedApplications(email);
+        long total=own.size(),saved=own.stream().filter(x->"SAVED".equals(x.getStatus())).count(),applied=own.stream().filter(x->"APPLIED".equals(x.getStatus())).count();
         return answer(Topic.TRACKER,"You have "+total+" private tracker entries: "+saved+" marked SAVED and "+applied+" marked APPLIED. These are current statuses, not applications submitted by CareerOS.\n\nReview original vacancy requirements, deadlines and eligibility; apply yourself if suitable, then update the date/status and track outcomes. I did not search for live vacancies or contact employers.",List.of("Private application tracker"),true,link("Internship Opportunities","/internships"),link("Job Opportunities","/jobs"),link("Application Tracker","/application-tracker"));
     }
     private Answer prep(String email){
         var s=skillGap.get(email);
         String text=(ready(s)?"For "+s.getTargetRole()+", "+(s.getPrioritySkills().isEmpty()?"choose one declared core skill to explain.":"practice explaining "+s.getPrioritySkills().get(0)+"."):s.getScoreExplanation())+"\n\nChoose one project. Explain the problem, your implementation, one failure, how you tested it, and a trade-off. Reproduce a small coding task without generated answers. Ask an interviewer for clarification when needed. I cannot predict the employer's interview questions.";
         return answer(Topic.INTERVIEW_PREP,text,List.of("Current role rubric"),true,link("Skill Gap","/skill-gap"),link("Project Portfolio","/projects"),link("Learning Resources","/resources"));
+    }
+    private List<Application> ownedApplications(String email){
+        var owner=OwnerScope.require(email);
+        List<String> ids=owner.legacyUnboundAllowed()?Arrays.asList(owner.accountId(),null):List.of(owner.accountId());
+        return applications.findAllOwned(owner.email(),ids).stream()
+            .filter(a->owner.email().equals(a.getEmail())&&owner.canAccess(a.getOwnerAccountId())).toList();
     }
     private static long found(LocalResumeReviewService.Review r){return r.checklist().stream().filter(LocalResumeReviewService.Check::found).count();}
     private static boolean ready(SkillGapResponse s){return "READY".equals(s.getAnalysisStatus());}

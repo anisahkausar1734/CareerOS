@@ -7,6 +7,12 @@ import com.careeros.careeros_backend.dto.projectanalysis.ProjectEngineeringAnaly
 import com.careeros.careeros_backend.dto.ProjectIntelligenceResponse;
 import com.careeros.careeros_backend.dto.ProjectResponse;
 import com.careeros.careeros_backend.model.Project;
+import com.careeros.careeros_backend.security.AccountAccess;
+import com.careeros.careeros_backend.security.OwnerScope;
+import com.careeros.careeros_backend.security.ScopedPortfolioApplicationQueries;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import com.careeros.careeros_backend.repository.ProjectRepository;
 import com.careeros.careeros_backend.repository.RoadmapRepository;
 import com.careeros.careeros_backend.service.projectanalysis.orchestrator.ProjectAnalysisOrchestrator;
@@ -24,6 +30,7 @@ public class ProjectServiceImpl
         implements ProjectService {
 
     private final ProjectRepository projectRepository;
+    private final MongoTemplate mongo;
 
     private final GithubGraphQLService githubGraphQLService;
 
@@ -169,11 +176,11 @@ public ProjectAnalysisResponse reAnalyzeProject(
             String email
     ) {
 
+        OwnerScope.Identity scope=OwnerScope.require(email);
         return projectRepository
-                .findByEmail(
-                        email
-                )
+                .findAllOwned(scope.email(),ScopedPortfolioApplicationQueries.owners(scope))
                 .stream()
+                .filter(p->scope.email().equals(p.getEmail())&&scope.canAccess(p.getOwnerAccountId()))
                 .map(
                         this::mapProject
                 )
@@ -185,9 +192,9 @@ public ProjectAnalysisResponse reAnalyzeProject(
             String projectId
     ) {
 
-        projectRepository.deleteById(
-                projectId
-        );
+        OwnerScope.Identity scope=OwnerScope.require(AccountAccess.currentEmail());
+        Project p=owned(scope,projectId);
+        if(mongo.remove(ScopedPortfolioApplicationQueries.selected(scope,projectId,p.getOwnerAccountId()),Project.class).getDeletedCount()!=1)throw missing();
     }
 @Override
 public ProjectAnalysisResponse analyzeProject(
@@ -203,14 +210,17 @@ public ProjectAnalysisResponse analyzeProject(
 @Override
 public ProjectResponse getProjectById(String projectId) {
 
-    Project project = projectRepository.findById(projectId)
-            .orElseThrow(() ->
-                    new RuntimeException("Project not found"));
-
-    return mapProject(project);
+    OwnerScope.Identity scope=OwnerScope.require(AccountAccess.currentEmail());
+    return mapProject(owned(scope,projectId));
 }
 
 
+
+  private Project owned(OwnerScope.Identity scope,String id){
+      return projectRepository.findOwnedById(scope.email(),id,ScopedPortfolioApplicationQueries.owners(scope))
+              .filter(p->id.equals(p.getId())&&scope.email().equals(p.getEmail())&&scope.canAccess(p.getOwnerAccountId())).orElseThrow(ProjectServiceImpl::missing);
+  }
+  private static ResponseStatusException missing(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"Project not found");}
 
   private ProjectResponse mapProject(
         Project project

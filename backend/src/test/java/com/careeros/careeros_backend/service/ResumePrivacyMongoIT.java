@@ -27,23 +27,27 @@ class ResumePrivacyMongoIT {
         try(var client=MongoClients.create(uri)){
             MongoTemplate db=new MongoTemplate(client,new ConnectionString(uri).getDatabase());
             assertTrue(db.getCollectionNames().isEmpty(),"Use a fresh disposable namespace only");
+            for(String collection:List.of("users","student_profiles","resumes","skill_gap_analysis"))
+                db.getCollection(collection).createIndex(new Document("email",1),new com.mongodb.client.model.IndexOptions().unique(true));
             var repositories=new MongoRepositoryFactory(db);
             var resumes=repositories.getRepository(ResumeRepository.class);
             var profiles=repositories.getRepository(StudentProfileRepository.class);
             var users=repositories.getRepository(UserRepository.class);
             var passwords=new BCryptPasswordEncoder(4);
             var lifecycle=new ResumePrivacyLifecycle(db);
-            var service=new ResumeService(resumes,lifecycle);
+            var service=new ResumeService(resumes,lifecycle,db);
             var privacy=new LocalPrivacyService(db,users,passwords,true);
             for(String account:List.of(A,B)){
                 users.insert(User.builder().email(account).fullName("Fictional").role("STUDENT").isActive(true).isEmailVerified(true).authVersion(0L).password(passwords.encode("synthetic-only-password")).build());
                 profiles.insert(StudentProfile.builder().email(account).fullName("Fictional").studentId("SAMPLE").phoneNumber("000000").hasResume(true).resumeAnalysisCompleted(true).build());
+                OwnerTestContext.bind(users.findByEmail(account).orElseThrow());
                 service.uploadResume(account,pdf());
                 for(String collection:ResumePrivacyLifecycle.RETIRED)db.getCollection(collection).insertOne(row(account));
                 for(String collection:List.of("projects","applications","local_roadmap_completions","interview_sessions"))db.getCollection(collection).insertOne(row(account));
                 db.getCollection("skill_gap_analysis").insertOne(row(account).append("resumeConsidered",account.equals(B)).append("rubricVersion",RoleSkillRubric.VERSION));
             }
-            var profileService=new StudentProfileService(profiles,resumes);
+            OwnerTestContext.bind(users.findByEmail(A).orElseThrow());
+            var profileService=new StudentProfileService(profiles,resumes,db);
             var corrected=profileService.updateProfile(A,com.careeros.careeros_backend.dto.StudentProfileRequest.builder().email(A).fullName("Corrected Fictional Name").phoneNumber(" ").studentId(" ").exploring(true).build());
             assertNull(corrected.getPhoneNumber());assertNull(corrected.getStudentId());assertTrue(corrected.getHasResume());
             assertNull(profiles.findByEmail(A).orElseThrow().getPhoneNumber());assertEquals("SAMPLE",profiles.findByEmail(B).orElseThrow().getStudentId());
@@ -71,11 +75,67 @@ class ResumePrivacyMongoIT {
             assertEquals(1,count(db,"ats_analysis",B));assertEquals(1,count(db,"skill_gap_analysis",B));
             assertFalse(profiles.findByEmail(A).orElseThrow().getHasResume());
             var export=privacy.export(A).toString();assertFalse(export.contains(B));assertFalse(export.contains("synthetic-only-password"));assertFalse(export.contains("pdfBytes"));
+            String oldOwner=users.findByEmail(A).orElseThrow().getId();
             assertTrue(privacy.erase(A,"synthetic-only-password","DELETE MY ACCOUNT"));
             assertTrue(users.findByEmail(A).isEmpty());assertTrue(users.findByEmail(B).isPresent());
             for(String collection:LocalPrivacyService.OWNED)assertEquals(0,count(db,collection,A));
             assertTrue(resumes.existsByEmailAndPdfBytesIsNotNull(B));
-        }
+            // New same-email account has a different immutable ID and cannot adopt
+            // intentionally seeded fictional orphan rows. No real migration or deletion.
+            User fresh=users.insert(User.builder().email(A).fullName("New fictional").role("STUDENT").isActive(true).isEmailVerified(true).authVersion(0L).ownershipSchema(1).build());
+            assertNotEquals(oldOwner,fresh.getId());OwnerTestContext.bind(fresh);
+            profiles.insert(StudentProfile.builder().email(A).ownerAccountId(oldOwner).fullName("Old private profile").build());
+            resumes.insert(Resume.builder().email(A).ownerAccountId(oldOwner).resumeText("Old private PDF").pdfBytes(pdf().getBytes()).build());
+            db.getCollection("ats_analysis").insertOne(row(A).append("ownerAccountId",oldOwner));
+            db.getCollection("resume_analysis").insertOne(row(A).append("privateLegacy","old unbound row"));
+            assertThrows(org.springframework.web.server.ResponseStatusException.class,()->profileService.getProfile(A));
+            assertThrows(com.careeros.careeros_backend.exception.ResumeNotFoundException.class,()->service.download(A));
+            assertThrows(org.springframework.web.server.ResponseStatusException.class,()->profileService.saveProfile(com.careeros.careeros_backend.dto.StudentProfileRequest.builder().email(A).fullName("New fictional").exploring(true).build()));
+            service.deleteResume(A);
+            assertEquals(oldOwner,profiles.findByEmail(A).orElseThrow().getOwnerAccountId());
+            assertEquals(oldOwner,resumes.findByEmail(A).orElseThrow().getOwnerAccountId());
+            assertEquals(1,count(db,"ats_analysis",A));assertEquals(1,count(db,"resume_analysis",A));
+            assertFalse(privacy.export(A).toString().contains("Old private"));
+            // Operator-created fictional orphan rows only: remove these blockers from the
+            // disposable test namespace so the new account can create its own records.
+            db.getCollection("student_profiles").deleteOne(new Document("email",A).append("ownerAccountId",oldOwner));
+            db.getCollection("resumes").deleteOne(new Document("email",A).append("ownerAccountId",oldOwner));
+            profileService.saveProfile(com.careeros.careeros_backend.dto.StudentProfileRequest.builder().email(A).fullName("New fictional").exploring(true).build());
+            service.uploadResume(A,pdf());
+            assertEquals(fresh.getId(),profiles.findByEmail(A).orElseThrow().getOwnerAccountId());
+            assertEquals(fresh.getId(),resumes.findByEmail(A).orElseThrow().getOwnerAccountId());
+            assertEquals(1,count(db,"ats_analysis",A));assertEquals(1,count(db,"resume_analysis",A));
+            assertTrue(privacy.export(A).toString().contains("New fictional"));
+            // Exercise actual Mongo mapping/query behavior on the other active reviewed stores, too.
+            var projects=repositories.getRepository(ProjectRepository.class);var apps=repositories.getRepository(ApplicationRepository.class);
+            var portfolio=new LocalPortfolioService(projects,db);var tracker=new ApplicationService(apps,db);
+            Project orphanProject=projects.insert(Project.builder().email(A).ownerAccountId(oldOwner).projectName("Old private project").portfolioStatus("PLANNED").build());
+            Application orphanApp=apps.insert(Application.builder().email(A).ownerAccountId(oldOwner).company("Old private company").role("Intern").listingId("fixture-listing").status("SAVED").build());
+            assertTrue(portfolio.list(A).isEmpty());assertTrue(tracker.getApplications(A).isEmpty());
+            assertThrows(org.springframework.web.server.ResponseStatusException.class,()->portfolio.delete(A,orphanProject.getId()));
+            var appRequest=new com.careeros.careeros_backend.dto.ApplicationRequest();appRequest.setEmail(A);appRequest.setCompany("Fictional new company");appRequest.setRole("Intern");appRequest.setListingId("fixture-listing");appRequest.setStatus("SAVED");
+            assertThrows(org.springframework.web.server.ResponseStatusException.class,()->tracker.editApplication(A,orphanApp.getId(),appRequest));
+            var pRequest=new LocalPortfolioService.Request("Fictional new project","Local fixture",List.of("Java"),"PLANNED",null,null);
+            var newProject=portfolio.create(A,pRequest);assertEquals(fresh.getId(),projects.findById(newProject.id()).orElseThrow().getOwnerAccountId());
+            assertEquals("Fictional new project",portfolio.get(A,newProject.id()).projectName());
+            assertEquals("Fictional new project",portfolio.update(A,newProject.id(),pRequest).projectName());
+            var newApp=tracker.addApplication(appRequest);assertEquals(fresh.getId(),apps.findById(newApp.getId()).orElseThrow().getOwnerAccountId());
+            appRequest.setStatus("APPLIED");assertEquals("APPLIED",tracker.editApplication(A,newApp.getId(),appRequest).getStatus());
+            assertTrue(projects.findById(orphanProject.getId()).isPresent());assertEquals("SAVED",apps.findById(orphanApp.getId()).orElseThrow().getStatus());
+            // Actual legacy null-owner query and conditional edit keep owner unbound.
+            OwnerTestContext.bind(users.findByEmail(B).orElseThrow());
+            Project legacy=projects.insert(Project.builder().email(B).projectName("Legacy project").portfolioStatus("PLANNED").build());
+            portfolio.update(B,legacy.getId(),pRequest);assertNull(projects.findById(legacy.getId()).orElseThrow().getOwnerAccountId());
+            OwnerTestContext.bind(fresh);
+            profileService.updateProfile(A,com.careeros.careeros_backend.dto.StudentProfileRequest.builder().email(A).fullName("New fictional").dreamRole("Backend Developer").exploring(false).skills(List.of("Java")).build());
+            var gapRepo=repositories.getRepository(SkillGapAnalysisRepository.class);var gap=new LocalSkillGapService(profiles,gapRepo,db);
+            var firstGap=gap.save(A);assertEquals("READY",firstGap.getAnalysisStatus());assertEquals(fresh.getId(),gapRepo.findByEmail(A).orElseThrow().getOwnerAccountId());
+            assertTrue(gap.save(A).getSaved()); // actual conditional non-upserting report replacement
+            var steps=repositories.getRepository(LocalRoadmapCompletionRepository.class);var roadmap=new LocalRoadmapService(gap,steps);
+            var plan=roadmap.get(A);var checked=roadmap.update(A,new LocalRoadmapService.ProgressRequest(plan.planToken(),plan.milestones().get(0).id(),true));
+            assertEquals(1,checked.completedCount());assertEquals(fresh.getId(),steps.findAll().stream().filter(r->A.equals(r.email())).findFirst().orElseThrow().ownerAccountId());
+            assertFalse(privacy.export(A).toString().contains("Old private"));
+        }finally{OwnerTestContext.clear();}
     }
     private static Document row(String account){return new Document("email",account).append("synthetic",true);}
     private static long count(MongoTemplate db,String collection,String account){return db.getCollection(collection).countDocuments(new Document("email",account));}

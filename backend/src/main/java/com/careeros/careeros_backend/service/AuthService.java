@@ -5,6 +5,7 @@ import com.careeros.careeros_backend.model.User;
 import com.careeros.careeros_backend.repository.UserRepository;
 import com.careeros.careeros_backend.security.AccountAccess;
 import com.careeros.careeros_backend.security.LocalAccountPolicy;
+import com.careeros.careeros_backend.security.OwnerScope;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -39,7 +40,7 @@ public class AuthService {
         if (userRepository.existsByEmail(email)) { actions.requestVerification(email);return signupResponse(); }
         User user = User.builder().fullName(fullName).email(email).password(hashed)
                 .role("STUDENT").experienceLevel("Beginner").skills(new ArrayList<>()).interests(new ArrayList<>())
-                .isActive(true).isEmailVerified(false).authVersion(0L).createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build();
+                .isActive(true).isEmailVerified(false).authVersion(0L).ownershipSchema(OwnerScope.CURRENT_SCHEMA).createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build();
         try { userRepository.save(user); } catch (DuplicateKeyException e) { /* same response for existing accounts */ }
         actions.requestVerification(email);return signupResponse();
     }
@@ -51,11 +52,12 @@ public class AuthService {
         String stored = user == null || user.getPassword() == null ? dummyHash : user.getPassword();
         boolean matches = false;
         try { matches = passwordEncoder.matches(password, stored); } catch (IllegalArgumentException ignored) { /* generic failure */ }
-        if (user == null || !matches || !Boolean.TRUE.equals(user.getIsActive())||!policy.permits(user)) throw invalidLogin();
+        if (!OwnerScope.supported(user) || !matches || user.getId()==null || user.getId().isBlank() || !Boolean.TRUE.equals(user.getIsActive())||!policy.permits(user)) throw invalidLogin();
         return new LoginResult(response(user, "Login successful"),AccountCredentialStore.version(user),user.getId());
     }
     public AuthResponse me(String email) {
-        User user = userRepository.findByEmail(email).filter(u -> Boolean.TRUE.equals(u.getIsActive())&&policy.permits(u)).orElseThrow(AuthService::invalidLogin);
+        OwnerScope.Identity owner=OwnerScope.require(email);
+        User user = userRepository.findById(owner.accountId()).filter(u -> owner.matches(u)&&policy.permits(u)).orElseThrow(AuthService::invalidLogin);
         return response(user, "Signed in");
     }
     static boolean validEmail(String email) { return email.length() <= 254 && email.matches("^[a-z0-9._+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,63}$"); }

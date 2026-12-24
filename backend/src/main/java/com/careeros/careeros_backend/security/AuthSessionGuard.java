@@ -24,10 +24,11 @@ public class AuthSessionGuard implements HandlerInterceptor,WebMvcConfigurer {
         Object version=session==null?null:session.getAttribute(VERSION_ATTRIBUTE);
         Object accountId=session==null?null:session.getAttribute(INCARNATION_ATTRIBUTE);
         Object issuedAt=session==null?null:session.getAttribute(ISSUED_AT_ATTRIBUTE);
-        if(!validIssuedAt(issuedAt,System.currentTimeMillis())||user==null||user.getId()==null||!user.getId().equals(accountId)||!Boolean.TRUE.equals(user.getIsActive())||!policy.permits(user)||!(version instanceof Long v)||v.longValue()!=AccountCredentialStore.version(user)){
+        if(!validIssuedAt(issuedAt,System.currentTimeMillis())||!OwnerScope.supported(user)||user.getId()==null||!user.getId().equals(accountId)||!Boolean.TRUE.equals(user.getIsActive())||!policy.permits(user)||!(version instanceof Long v)||v.longValue()!=AccountCredentialStore.version(user)){
             if(session!=null)session.invalidate();SecurityContextHolder.clearContext();
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Session expired. Sign in again.");
         }
+        OwnerScope.bind(req,user);
         return true;
     }
     static boolean validIssuedAt(Object value,long now){

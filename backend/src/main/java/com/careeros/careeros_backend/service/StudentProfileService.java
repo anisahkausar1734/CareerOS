@@ -5,6 +5,11 @@ import com.careeros.careeros_backend.dto.StudentProfileResponse;
 import com.careeros.careeros_backend.model.StudentProfile;
 import com.careeros.careeros_backend.repository.StudentProfileRepository;
 import lombok.RequiredArgsConstructor;
+import com.careeros.careeros_backend.security.OwnerScope;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -14,6 +19,7 @@ public class StudentProfileService {
     private final StudentProfileRepository
             studentProfileRepository;
     private final com.careeros.careeros_backend.repository.ResumeRepository resumeRepository;
+    private final MongoTemplate mongo;
 
    
     public StudentProfileResponse saveProfile(
@@ -21,19 +27,9 @@ public class StudentProfileService {
     ) {
         validateProfile(request);
 
-        StudentProfile profile =
-                studentProfileRepository
-                        .findByEmail(
-                                request.getEmail()
-                        )
-                        .orElse(
-                                StudentProfile
-                                        .builder()
-                                        .email(
-                                                request.getEmail()
-                                        )
-                                        .build()
-                        );
+        var owner=OwnerScope.require(request.getEmail());
+        StudentProfile profile=OwnedStudentRecords.profile(studentProfileRepository,owner.email())
+            .orElseGet(()->StudentProfile.builder().email(owner.email()).ownerAccountId(owner.accountId()).build());
 
         profile.setFullName(
                 request.getFullName()
@@ -70,7 +66,7 @@ public class StudentProfileService {
                 request.getSkills()
         );
 
-        profile.setHasResume(resumeRepository.existsByEmailAndPdfBytesIsNotNull(profile.getEmail()));
+        profile.setHasResume(OwnedStudentRecords.hasResume(resumeRepository,profile.getEmail()));
 
 
 
@@ -101,9 +97,7 @@ profile.setCareerReadiness(
                 "PROFILE_COMPLETED"
         );
 
-        StudentProfile savedProfile =
-                studentProfileRepository
-                        .save(profile);
+        StudentProfile savedProfile = persist(profile);
 
 
         return mapToResponse(
@@ -116,8 +110,7 @@ profile.setCareerReadiness(
     ) {
 
         StudentProfile profile =
-                studentProfileRepository
-                        .findByEmail(email)
+                OwnedStudentRecords.profile(studentProfileRepository,email)
                         .orElseThrow(
                                 () ->
                                         new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Profile not found")
@@ -137,8 +130,7 @@ public StudentProfileResponse updateProfile(
     validateProfile(request);
 
     StudentProfile profile =
-            studentProfileRepository
-                    .findByEmail(email)
+            OwnedStudentRecords.profile(studentProfileRepository,email)
                     .orElseThrow(
                             () -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Profile not found")
                     );
@@ -178,21 +170,40 @@ public StudentProfileResponse updateProfile(
             request.getSkills()
     );
 
-    profile.setHasResume(resumeRepository.existsByEmailAndPdfBytesIsNotNull(profile.getEmail()));
+    profile.setHasResume(OwnedStudentRecords.hasResume(resumeRepository,profile.getEmail()));
 
     profile.setCareerReadiness(
             calculateReadiness(profile)
     );
 
-    StudentProfile updatedProfile =
-            studentProfileRepository
-                    .save(profile);
+    StudentProfile updatedProfile = persist(profile);
 
     return mapToResponse(
             updatedProfile
     );
 }
 
+
+private StudentProfile persist(StudentProfile profile) {
+    // An unbound legacy row may be edited by its preexisting account; never
+    // silently claim it or replace another incarnation's row.
+    if(profile.getId()==null) {
+        if(!OwnerScope.require(profile.getEmail()).accountId().equals(profile.getOwnerAccountId()))throw OwnedStudentRecords.conflict();
+        try{return studentProfileRepository.insert(profile);}
+        catch(DuplicateKeyException blocked){throw OwnedStudentRecords.conflict();}
+    }
+    Update change=new Update().set("fullName",profile.getFullName()).set("phoneNumber",profile.getPhoneNumber())
+        .set("studentId",profile.getStudentId()).set("collegeName",profile.getCollegeName())
+        .set("degree",profile.getDegree()).set("branch",profile.getBranch()).set("currentYear",profile.getCurrentYear())
+        .set("graduationYear",profile.getGraduationYear()).set("dreamRole",profile.getDreamRole())
+        .set("exploring",profile.getExploring()).set("interests",profile.getInterests()).set("weeklyHours",profile.getWeeklyHours())
+        .set("skills",profile.getSkills()).set("hasResume",profile.getHasResume()).set("careerReadiness",profile.getCareerReadiness())
+        .set("currentStage",profile.getCurrentStage());
+    var saved=mongo.findAndModify(OwnedStudentRecords.exactRow(profile.getEmail(),profile.getId(),profile.getOwnerAccountId()),
+        change,FindAndModifyOptions.options().returnNew(true),StudentProfile.class);
+    if(saved==null)throw OwnedStudentRecords.conflict();
+    return saved;
+}
 
 public Integer calculateReadiness(
         StudentProfile profile
@@ -331,7 +342,7 @@ public Integer calculateReadiness(
                         profile.getCurrentStage()
                 )
 .hasResume(
-        resumeRepository.existsByEmailAndPdfBytesIsNotNull(profile.getEmail())
+        OwnedStudentRecords.hasResume(resumeRepository,profile.getEmail())
 )
 
                 .skillGapCompleted(

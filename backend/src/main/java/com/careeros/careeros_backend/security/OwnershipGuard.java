@@ -11,8 +11,18 @@ public class OwnershipGuard {
     private final ProjectRepository projects;
     private final InterviewSessionRepository interviews;
     private final ResumeRefinementRepository refinements;
-    public void application(String id) { AccountAccess.requireOwnedRecord(applications.findById(id).map(a -> a.getEmail()).orElse(null)); }
-    public void project(String id) { AccountAccess.requireOwnedRecord(projects.findById(id).map(p -> p.getEmail()).orElse(null)); }
+    public void application(String id) {
+        OwnerScope.Identity scope=OwnerScope.require(AccountAccess.currentEmail());
+        if(applications.findOwnedById(scope.email(),id,ScopedPortfolioApplicationQueries.owners(scope))
+                .filter(a->id.equals(a.getId())&&scope.email().equals(a.getEmail())&&scope.canAccess(a.getOwnerAccountId())).isEmpty())
+            AccountAccess.requireOwnedRecord(null);
+    }
+    public void project(String id) {
+        OwnerScope.Identity scope=OwnerScope.require(AccountAccess.currentEmail());
+        if(projects.findOwnedById(scope.email(),id,ScopedPortfolioApplicationQueries.owners(scope))
+                .filter(p->id.equals(p.getId())&&scope.email().equals(p.getEmail())&&scope.canAccess(p.getOwnerAccountId())).isEmpty())
+            AccountAccess.requireOwnedRecord(null);
+    }
     public void interview(String id) { AccountAccess.requireOwnedRecord(interviews.findById(id).map(i -> i.getEmail()).orElse(null)); }
     public void refinement(String id) { AccountAccess.requireOwnedRecord(refinements.findById(id).map(r -> r.getEmail()).orElse(null)); }
 }

@@ -17,14 +17,14 @@ public class LocalOpportunityService {
     public record Context(boolean configured,String provider,String suggestedRole,List<String> roles,List<String> cities,
                           int declaredSkillCount,boolean hasProfile,boolean recognizedRole,int dailyAttemptCap,int providerMonthlyCap) {}
     public Context context(String email) {
-        StudentProfile p=profiles.findByEmail(email).orElse(null);
+        StudentProfile p=OwnedStudentRecords.profile(profiles,email).orElse(null);
         return new Context(provider.isConfigured(),"JSearch (OpenWeb Ninja)",
             OpportunityCatalog.suggestedRole(p==null?null:p.getDreamRole()),OpportunityCatalog.ROLES,OpportunityCatalog.CITIES,
             p==null||p.getSkills()==null?0:p.getSkills().size(),p!=null,OpportunityCatalog.recognizedRole(p==null?null:p.getDreamRole()).isPresent(),5,200);
     }
     public JobRecommendationResponse search(String email,JobSearchRequest input,boolean internship) {
         // No identity or declared skills travel through input or provider.
-        StudentProfile p=profiles.findByEmail(email).orElse(null);
+        StudentProfile p=OwnedStudentRecords.profile(profiles,email).orElse(null);
         var result=provider.searchDetailed(input,internship);
         List<JobListing> jobs=rank(result.jobs(),p);
         return JobRecommendationResponse.builder().targetRole(input.getRole()).jobs(jobs)

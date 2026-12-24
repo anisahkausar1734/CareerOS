@@ -23,6 +23,9 @@ public class SkillGapAnalysis {
     @Indexed(unique = true)
 private String email;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String ownerAccountId;
+
     private String targetRole;
 
     private List<String> currentSkills;

@@ -11,6 +11,10 @@ import com.careeros.careeros_backend.skillgap.RoleSkillRubric.Requirement;
 import com.careeros.careeros_backend.skillgap.RoleSkillRubric.Role;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import com.careeros.careeros_backend.security.OwnerScope;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -25,12 +29,14 @@ import java.util.stream.Stream;
 public class LocalSkillGapService {
     private final StudentProfileRepository profiles;
     private final SkillGapAnalysisRepository reports;
+    private final MongoTemplate mongo;
 
     public SkillGapResponse get(String email) { return analyze(email, false); }
     public SkillGapResponse save(String email) { return analyze(email, true); }
 
     private SkillGapResponse analyze(String email, boolean persist) {
-        StudentProfile profile = profiles.findByEmail(email).orElse(null);
+        OwnerScope.Identity identity=OwnerScope.require(email);
+        StudentProfile profile = OwnedStudentRecords.profile(profiles,email).orElse(null);
         if (profile == null) return unavailable("PROFILE_REQUIRED", "Complete your student profile before comparing skills.", "", List.of());
         String enteredRole = profile.getDreamRole() == null ? "" : profile.getDreamRole().strip();
         Map<String,String> entered=RoleSkillRubric.normalizeDeclared(profile.getSkills());
@@ -73,20 +79,37 @@ public class LocalSkillGapService {
                 .recommendedCertifications(List.of("Certificates are optional. If selecting one, verify its current syllabus, assessment, cost and relevance directly with the provider; prioritize a demonstrated project."))
                 .saved(false).build();
         // GET compares the current profile only; never trusts a legacy AI-generated cached score.
-        Optional<SkillGapAnalysis> existing=reports.findByEmail(email);
+        Optional<SkillGapAnalysis> existing=ownedReport(identity);
         if(persist){
-            SkillGapAnalysis row=toRow(email,response);existing.ifPresent(old->row.setId(old.getId()));
-            try { reports.save(row); }
-            catch(DuplicateKeyException race){
-                // Concurrent save for the same account: update only that account's unique record.
-                Optional<SkillGapAnalysis> concurrent=reports.findByEmail(email);
-                if(concurrent.isEmpty()) throw race;
-                row.setId(concurrent.get().getId());reports.save(row);
+            SkillGapAnalysis row=toRow(identity.email(),response);
+            if(existing.isPresent()) updateExisting(row,existing.get());
+            else {
+                row.setOwnerAccountId(identity.accountId());
+                try { reports.insert(row); }
+                catch(DuplicateKeyException race){
+                    SkillGapAnalysis concurrent=ownedReport(identity).orElseThrow(()->new ResponseStatusException(HttpStatus.CONFLICT,"A prior report cannot be safely updated."));
+                    updateExisting(row,concurrent);
+                }
             }
             response.setSaved(true);
             // Do not overwrite profile progress or readiness fields from this report; coverage is not readiness.
         } else response.setSaved(existing.filter(old->RoleSkillRubric.VERSION.equals(old.getRubricVersion())&&fingerprint.equals(old.getProfileHash())).isPresent());
         return response;
+    }
+    private Optional<SkillGapAnalysis> ownedReport(OwnerScope.Identity identity){
+        Optional<SkillGapAnalysis> current=reports.findByEmailAndOwnerAccountId(identity.email(),identity.accountId())
+            .filter(row->identity.email().equals(row.getEmail())&&identity.accountId().equals(row.getOwnerAccountId()));
+        if(current.isPresent()||!identity.legacyUnboundAllowed())return current;
+        return reports.findByEmailAndOwnerAccountId(identity.email(),null)
+            .filter(row->identity.email().equals(row.getEmail())&&row.getOwnerAccountId()==null);
+    }
+    private void updateExisting(SkillGapAnalysis row,SkillGapAnalysis authorized){
+        if(authorized.getId()==null)throw new ResponseStatusException(HttpStatus.CONFLICT,"The report cannot be safely updated.");
+        // Exact observed record and owner; no upsert or silent adoption. The server retains _id.
+        row.setId(null);
+        row.setOwnerAccountId(authorized.getOwnerAccountId());
+        if(mongo.findAndReplace(OwnedStudentRecords.exactRow(row.getEmail(),authorized.getId(),authorized.getOwnerAccountId()),row)==null)
+            throw OwnedStudentRecords.conflict();
     }
     private static String stage(int score){return score<25?"Starting coverage":score<50?"Foundational coverage":score<75?"Developing coverage":score<90?"Strong coverage":"Broad coverage";}
     private static SkillGapResponse unavailable(String code,String message,String role,List<String> current){

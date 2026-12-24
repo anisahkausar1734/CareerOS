@@ -58,6 +58,9 @@ public class User {
     private Boolean isActive;
     private Boolean isEmailVerified;
     private Long authVersion;
+    // null marks preexisting accounts only; never accepted from an API payload.
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Integer ownershipSchema;
     private Boolean deletionPending;
 
     // Timestamps

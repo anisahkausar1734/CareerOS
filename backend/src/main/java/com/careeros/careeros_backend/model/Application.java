@@ -19,6 +19,10 @@ public class Application {
 
     private String email;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @lombok.ToString.Exclude
+    private String ownerAccountId;
+
     private String company;
 
     private String role;

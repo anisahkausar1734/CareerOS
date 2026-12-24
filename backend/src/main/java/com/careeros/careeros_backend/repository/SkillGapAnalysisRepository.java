@@ -8,6 +8,8 @@ import java.util.Optional;
 public interface SkillGapAnalysisRepository
         extends MongoRepository<SkillGapAnalysis, String> {
 
+    Optional<SkillGapAnalysis> findByEmailAndOwnerAccountId(String email,String ownerAccountId);
+
     Optional<SkillGapAnalysis> findByEmail(
             String email
     );

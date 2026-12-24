@@ -6,6 +6,12 @@ import com.careeros.careeros_backend.model.Resume;
 import com.careeros.careeros_backend.repository.ResumeRepository;
 
 import lombok.RequiredArgsConstructor;
+import com.careeros.careeros_backend.security.OwnerScope;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.http.HttpStatus;
@@ -22,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 public class ResumeService {
     private final ResumeRepository resumeRepository;
     private final ResumePrivacyLifecycle privacy;
+    private final MongoTemplate mongo;
     // Bounded per-process stripes serialize explicit upload/delete for the same account.
     // This is not a distributed erasure/mutation fence; real-student release stays closed.
     private static final Object[] LOCKS = new Object[64];
@@ -45,13 +52,23 @@ public class ResumeService {
                 if (resumeText.length() > 100000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Resume has too much extracted text");
             }
         } catch (IOException | IllegalArgumentException ex) { throw invalidPdf(); }
-        synchronized(lock(email)) {
+        var owner=OwnerScope.require(email);
+        synchronized(lock(owner.accountId())) {
             privacy.clearRetiredArtifacts(email);
-            Resume resume = resumeRepository.findByEmail(email).orElseGet(() -> Resume.builder().email(email).build());
+            Resume resume = OwnedStudentRecords.resume(resumeRepository,email).orElseGet(() -> Resume.builder().email(owner.email()).ownerAccountId(owner.accountId()).build());
             // Never publish a Cloudinary URL or retain the original (potentially identifying) upload filename.
             resume.setResumeFileName("resume.pdf"); resume.setResumeUrl(null); resume.setPdfBytes(bytes);
             resume.setResumeText(resumeText); resume.setUploadedAt(LocalDateTime.now());
-            Resume saved = resumeRepository.save(resume);
+            Resume saved;
+            if(resume.getId()==null){
+                try{saved=resumeRepository.insert(resume);}catch(DuplicateKeyException blocked){throw OwnedStudentRecords.conflict();}
+            }else{
+                Update change=new Update().set("resumeFileName","resume.pdf").set("resumeUrl",null).set("pdfBytes",bytes)
+                    .set("resumeText",resumeText).set("uploadedAt",resume.getUploadedAt());
+                saved=mongo.findAndModify(OwnedStudentRecords.exactRow(email,resume.getId(),resume.getOwnerAccountId()),change,
+                    FindAndModifyOptions.options().returnNew(true),Resume.class);
+                if(saved==null)throw OwnedStudentRecords.conflict();
+            }
             privacy.syncProfileFlags(email,true);
             return map(saved);
         }
@@ -62,13 +79,15 @@ public class ResumeService {
      * when no current PDF remains. A failed cleanup is not reported as successful;
      * the same request can be retried. */
     public void deleteResume(String email) {
-        synchronized(lock(email)) {
+        var owner=OwnerScope.require(email);
+        synchronized(lock(owner.accountId())) {
             privacy.clearRetiredArtifacts(email);
-            resumeRepository.deleteAllByEmail(email);
+            if(!mongo.remove(Query.query(OwnedStudentRecords.criteria(owner)),Resume.class).wasAcknowledged())
+                throw new IllegalStateException("Private deletion could not be confirmed");
             privacy.syncProfileFlags(email,false);
         }
     }
-    private Resume find(String email) { return resumeRepository.findByEmail(email).orElseThrow(ResumeService::missing); }
+    private Resume find(String email) { return OwnedStudentRecords.resume(resumeRepository,email).orElseThrow(ResumeService::missing); }
     private static ResumeNotFoundException missing() { return new ResumeNotFoundException("Resume not found; please re-upload privately"); }
     private static ResponseStatusException invalidPdf() { return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Upload a readable, unencrypted PDF of up to 10 pages"); }
     private ResumeResponse map(Resume r) {

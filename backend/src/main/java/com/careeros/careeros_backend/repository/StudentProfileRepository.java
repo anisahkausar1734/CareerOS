@@ -11,4 +11,5 @@ public interface StudentProfileRepository
     Optional<StudentProfile> findByEmail(
             String email
     );
+    Optional<StudentProfile> findByEmailAndOwnerAccountId(String email,String ownerAccountId);
 }

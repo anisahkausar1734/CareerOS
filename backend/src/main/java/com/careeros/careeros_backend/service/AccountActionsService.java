@@ -30,7 +30,7 @@ public class AccountActionsService {
         if(!AuthService.validEmail(email)||!policy.permitsMailValidationAddress(email))return;
         try{
             User user=users.findByEmail(email).orElse(null);
-            if(user==null||!Boolean.TRUE.equals(user.getIsActive())||!mail.availableFor(email))return;
+            if(!OwnerScope.supported(user)||!Boolean.TRUE.equals(user.getIsActive())||!mail.availableFor(email))return;
             boolean verified=Boolean.TRUE.equals(user.getIsEmailVerified());
             if((VERIFY.equals(purpose)&&verified)||(RESET.equals(purpose)&&!verified))return;
             byte[] bytes=new byte[32];random.nextBytes(bytes);
@@ -52,16 +52,17 @@ public class AccountActionsService {
         if(!policy.permitsMailValidationAddress(consumed.email()))throw invalid();
         User user=users.findByEmail(consumed.email()).orElseThrow(AccountActionsService::invalid);
         boolean verified=Boolean.TRUE.equals(user.getIsEmailVerified());
-        if(user.getId()==null||!user.getId().equals(consumed.accountId())||!Boolean.TRUE.equals(user.getIsActive())||AccountCredentialStore.version(user)!=consumed.authVersion()||
+        if(!OwnerScope.supported(user)||user.getId()==null||!user.getId().equals(consumed.accountId())||!Boolean.TRUE.equals(user.getIsActive())||AccountCredentialStore.version(user)!=consumed.authVersion()||
            (VERIFY.equals(purpose)&&verified)||(RESET.equals(purpose)&&!verified))throw invalid();
         if(!credentials.replace(user.getId(),consumed.authVersion(),encoder.encode(newPassword),VERIFY.equals(purpose)))throw invalid();
     }
     public void change(String email,String current,String next){
+        OwnerScope.Identity owner=OwnerScope.require(email);
         validatePassword(next);
-        User user=users.findByEmail(email).orElseThrow(AccountActionsService::invalid);
-        if(!Boolean.TRUE.equals(user.getIsActive())||!policy.permits(user)||current==null||current.getBytes(StandardCharsets.UTF_8).length>72||!matches(current,user.getPassword()))
+        User user=users.findById(owner.accountId()).orElseThrow(AccountActionsService::invalid);
+        if(!owner.matches(user)||!policy.permits(user)||current==null||current.getBytes(StandardCharsets.UTF_8).length>72||!matches(current,user.getPassword()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password change was not completed.");
-        if(!credentials.replace(user.getId(),AccountCredentialStore.version(user),encoder.encode(next),false))
+        if(!credentials.replace(owner.accountId(),owner.authVersion(),encoder.encode(next),false))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Account changed. Sign in and retry.");
     }
     private boolean matches(String raw,String hash){if(hash==null)return false;try{return encoder.matches(raw,hash);}catch(IllegalArgumentException ignored){return false;}}
