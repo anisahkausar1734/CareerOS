@@ -196,7 +196,7 @@ private StudentProfile persist(StudentProfile profile) {
         .set("studentId",profile.getStudentId()).set("collegeName",profile.getCollegeName())
         .set("degree",profile.getDegree()).set("branch",profile.getBranch()).set("currentYear",profile.getCurrentYear())
         .set("graduationYear",profile.getGraduationYear()).set("dreamRole",profile.getDreamRole())
-        .set("exploring",profile.getExploring()).set("interests",profile.getInterests()).set("weeklyHours",profile.getWeeklyHours())
+        .set("exploring",profile.getExploring()).set("nextGoal",profile.getNextGoal()).set("interests",profile.getInterests()).set("weeklyHours",profile.getWeeklyHours())
         .set("skills",profile.getSkills()).set("hasResume",profile.getHasResume()).set("careerReadiness",profile.getCareerReadiness())
         .set("currentStage",profile.getCurrentStage());
     var saved=mongo.findAndModify(OwnedStudentRecords.exactRow(profile.getEmail(),profile.getId(),profile.getOwnerAccountId()),
@@ -255,7 +255,15 @@ public Integer calculateReadiness(
         };
     }
 
+    private static final java.util.Set<String> NEXT_GOALS = java.util.Set.of(
+        "EXPLORE_CAREERS", "LEARN_SKILLS", "BUILD_PROJECTS", "FIND_INTERNSHIP",
+        "PREPARE_PLACEMENTS", "HIGHER_STUDIES", "NOT_SURE");
+    private static String readNextGoal(String value) {
+        return value != null && NEXT_GOALS.contains(value) ? value : null;
+    }
     private static void applyGoal(StudentProfile profile, StudentProfileRequest request) {
+        // Omitted/null from older clients retains preference. Explicit empty clears it.
+        if (request.getNextGoal() != null) profile.setNextGoal(readNextGoal(request.getNextGoal()));
         String role = request.getDreamRole() == null ? "" : request.getDreamRole().trim();
         boolean exploring = Boolean.TRUE.equals(request.getExploring()) || role.isBlank();
         profile.setExploring(exploring);
@@ -267,6 +275,8 @@ public Integer calculateReadiness(
     }
 
     private static void validateProfile(StudentProfileRequest request) {
+        if (request.getNextGoal() != null && !request.getNextGoal().isEmpty() && !NEXT_GOALS.contains(request.getNextGoal()))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Choose a supported next goal or leave it blank");
         for (String value : new String[] {request.getFullName(), request.getPhoneNumber(), request.getCollegeName(), request.getDegree(), request.getBranch(), request.getCurrentYear(), request.getDreamRole()}) {
             if (value != null && value.length() > 150) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "A profile field is too long");
         }
@@ -330,6 +340,7 @@ public Integer calculateReadiness(
                         profile.getDreamRole()
                 )
                 .exploring(Boolean.TRUE.equals(profile.getExploring()) || profile.getDreamRole() == null || profile.getDreamRole().isBlank())
+                .nextGoal(readNextGoal(profile.getNextGoal()))
                 .interests(profile.getInterests() == null ? java.util.List.of() : profile.getInterests())
                 .weeklyHours(profile.getWeeklyHours())
                 .skills(

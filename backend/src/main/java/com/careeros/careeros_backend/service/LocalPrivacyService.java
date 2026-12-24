@@ -28,7 +28,7 @@ public class LocalPrivacyService {
     // Deliberate per-collection field allowlist; never serialize raw legacy objects, credentials, PDF bytes, tokens or provider payloads.
     static final Map<String,List<String>> FIELDS=Map.ofEntries(
         Map.entry("users",List.of("email","fullName","college","branch","graduationYear","targetRole","skills","interests","githubUrl","linkedinUrl","portfolioUrl","currentYear","targetDomain","dreamCompany","isEmailVerified","createdAt","updatedAt")),
-        Map.entry("student_profiles",List.of("email","fullName","phoneNumber","collegeName","studentId","degree","branch","currentYear","graduationYear","dreamRole","skills","interests","weeklyHours","exploring")),
+        Map.entry("student_profiles",List.of("email","fullName","phoneNumber","collegeName","studentId","degree","branch","currentYear","graduationYear","dreamRole","skills","interests","weeklyHours","exploring","nextGoal")),
         Map.entry("resumes",List.of("uploadedAt","resumeText")),
         Map.entry("resume_analysis",List.of("resumeScore","atsScore","executiveSummary","overallVerdict","topStrengths","resumeGaps","keyInsights","analyzedAt")),
         Map.entry("resume_refinements",List.of("companyName","jobDescription","customPrompt","summary","refinedResume","createdAt")),

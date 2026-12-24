@@ -11,14 +11,14 @@ test("journey presentation uses actual current-role milestones and counts and fl
  assert.equal(stages[2].status,"1 / 2 checked");
  assert.equal(stages[4].status,"1 tracked opportunity");
  assert.equal(stages[5].status,"1 completed project");
- assert.deepEqual(stages.filter(s=>s.suggested).map(s=>s.title),["Prepare & Optimize"]);
+ assert.deepEqual(stages.filter(s=>s.suggested).map(s=>s.title),["Plan Your Path"]);
  assert.ok(stages.every(s=>!s.status.includes("%")&&s.path.startsWith("/")));
 });
 test("exploring, missing records, and real empty records are distinct",()=>{
  const p={...profile,exploring:true,dreamRole:null};
  const plan=yearAwarePlan(p,{});
  const stages=dashboardJourney(p,plan,{});
- assert.equal(stages[0].status,"Still exploring");
+ assert.equal(stages[0].status,"Finding my direction");
  assert.equal(stages[1].status,"Choose a role when ready");
  assert.equal(stages[2].status,"Not loaded");
  assert.equal(stages[4].status,"Not loaded");

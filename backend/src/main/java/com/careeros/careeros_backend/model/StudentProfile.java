@@ -48,6 +48,9 @@ public class StudentProfile {
 
     private Boolean exploring;
 
+    // Optional bounded next achievement, independent of selected role.
+    private String nextGoal;
+
     private List<String> interests;
 
     private Integer weeklyHours;

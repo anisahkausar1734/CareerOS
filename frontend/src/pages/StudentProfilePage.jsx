@@ -253,7 +253,7 @@ py-2
                 text-[#5B46E5]
             "
         >
-            {profile?.dreamRole || "Still exploring"}
+            {profile?.dreamRole || "Finding my direction"}
         </p>
 
         {/* Email */}
@@ -914,7 +914,7 @@ border-[#F1F2F7]
                         break-all
                     "
             >
-                {profile.dreamRole || "Still exploring"}
+                {profile.dreamRole || "Finding my direction"}
             </span>
 
         </div>

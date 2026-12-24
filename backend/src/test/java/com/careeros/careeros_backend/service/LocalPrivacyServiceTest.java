@@ -35,6 +35,15 @@ class LocalPrivacyServiceTest {
         assertFalse(output.containsKey("account_tokens"));
         verify(db,times(LocalPrivacyService.FIELDS.size())).stream(argThat(q->q.getQueryObject().toJson().contains(A)),eq(Document.class),anyString());
     }
+    @Test void exportIncludesOnlyOwnBoundedProfileGoal(){
+        when(db.stream(any(Query.class),eq(Document.class),anyString())).thenAnswer(i->{
+            if("users".equals(i.getArgument(2)))return Stream.of(accountRow());
+            if(!"student_profiles".equals(i.getArgument(2)))return Stream.empty();
+            return Stream.of(new Document("email",A).append("nextGoal","HIGHER_STUDIES").append("conversation","SECRET"));
+        });
+        var result=svc.export(A).toString();
+        assertTrue(result.contains("HIGHER_STUDIES"));assertFalse(result.contains("SECRET"));
+    }
     @Test void exportRetainsOwnSavedListingReferenceButNoRawProviderRecord(){
         when(db.stream(any(Query.class),eq(Document.class),anyString())).thenAnswer(i->{
             if("users".equals(i.getArgument(2)))return Stream.of(accountRow());

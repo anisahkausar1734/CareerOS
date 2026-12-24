@@ -21,7 +21,7 @@ function RefinementWorkspace(){
  const [confirmed,setConfirmed]=useState(false),nextId=useRef(1);
  useEffect(()=>{const req=new AbortController();axios.get(API_ORIGIN+resumeReviewEndpoint,{signal:req.signal}).then(({data})=>{if(!req.signal.aborted){setReview(data);setLoading(false)}}).catch(e=>{if(!req.signal.aborted){setError(e.response?.status===401?"Please sign in again.":"Could not load your current private document evidence. You can still draft locally.");setLoading(false)}});return()=>req.abort()},[refresh]);
  const view=atsPresentation(review),comparison=refinementComparison(review,jd,draft),changes=baseline===null?null:textChanges(baseline,draft),placeholders=remainingPlaceholders(draft);
- const targetRole=role.trim()||review?.targetRole||"Still exploring";
+ const targetRole=role.trim()||review?.targetRole||"Finding my direction";
  const snapshots=[...(baseline===null?[]:[{id:0,text:baseline,label:"Before — supplied by you"}]),...versions,{id:-1,text:draft,label:"Current editable draft"}];
  const a=snapshots.find(v=>v.id===compareA),b=snapshots.find(v=>v.id===compareB),versionChanges=a&&b?textChanges(a.text,b.text):null;
  function edit(value){setDraft(value);setConfirmed(false);setNotice("")}

@@ -14,7 +14,7 @@ test("actual zero and partial progress are distinct from unavailable",()=>{
 });
 test("unsupported/no roadmap milestones, invalid evidence, partial failure and profile missing are honest",()=>{
  const s=state({profile:{fullName:"Fictional",exploring:true},skill:{analysisStatus:"UNSUPPORTED_ROLE"},roadmap:{status:"READY",milestones:[]},projects:"malformed",applications:[]});
- const p=progressPresentation(s);assert.equal(p.role,"Still exploring");assert.equal(p.total,0);assert.equal(p.execution,null);assert.equal(p.recorded,null);assert.equal(p.tracked,0);assert.deepEqual(p.unavailable,["projects"]);assert.equal(p.milestones.find(x=>x.key==="skill").done,false);
+ const p=progressPresentation(s);assert.equal(p.role,"Finding my direction");assert.equal(p.total,0);assert.equal(p.execution,null);assert.equal(p.recorded,null);assert.equal(p.tracked,0);assert.deepEqual(p.unavailable,["projects"]);assert.equal(p.milestones.find(x=>x.key==="skill").done,false);
  const missing=progressPresentation({profile:{available:false,missing:true}});assert.equal(missing.role,"Not set");assert.equal(missing.milestones[0].path,"/profile-setup");assert.deepEqual(missing.unavailable,[]);
  const failed=progressPresentation({profile:{available:false},roadmap:progressEvidence("roadmap",{status:"READY",milestones:[{completed:true}]})});assert.equal(failed.execution,100);assert.deepEqual(failed.unavailable,["profile"]);
 });

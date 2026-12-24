@@ -28,6 +28,6 @@ export function progressPresentation(state){
   projects?stage("projects","Project Portfolio","/projects",recorded===0?"No projects recorded":projectDone+" / "+recorded+" marked complete","Private self-reported project records.",projectDone>0):unknown("projects","Project Portfolio","/projects"),
   applications?stage("applications","Opportunity Tracking","/application-tracker",tracked===0?"No opportunities tracked":tracked+" tracked",applied+" currently marked APPLIED by you; CareerOS does not verify submissions.",tracked>0):unknown("applications","Opportunity Tracking","/application-tracker")
  ];
- return {role:profile?(profile.exploring||!profile.dreamRole?"Still exploring":profile.dreamRole):state?.profile?.missing?"Not set":"Not loaded",year:profile?.currentYear||"Not specified",total,checked,execution,steps,detected,checkTotal:checks?.length??null,recorded,projectDone,tracked,applied,matched:readySkill?count(skill.matchedSkills):null,milestones,
+ return {role:profile?(profile.exploring||!profile.dreamRole?"Finding my direction":profile.dreamRole):state?.profile?.missing?"Not set":"Not loaded",year:profile?.currentYear||"Not specified",total,checked,execution,steps,detected,checkTotal:checks?.length??null,recorded,projectDone,tracked,applied,matched:readySkill?count(skill.matchedSkills):null,milestones,
  unavailable:["profile",...Object.keys(evidenceEndpoints)].filter(key=>state?.[key]&&!known(state,key)&&!state[key].missing)};
 }

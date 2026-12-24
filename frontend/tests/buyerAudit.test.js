@@ -19,10 +19,9 @@ test("all year and role states get actual usable hosted actions, never blocked s
   assert.equal(journey.find(x=>x.suggested).path,plan.actions[0].path);
   assert.equal(journey[4].path,"/application-tracker");
  }
- assert.equal(yearAwarePlan({...sample,currentYear:"4th Year"},data,{hosted:true}).actions[0].id,"roadmap");
- const local=yearAwarePlan({...sample,currentYear:"4th Year"},data);
- assert.equal(local.actions.find(a=>a.id==="resume").path,"/resume-refinement");
- assert.equal(local.actions.find(a=>a.id==="opportunity").path,"/jobs");
+ assert.equal(yearAwarePlan({...sample,currentYear:"4th Year"},data,{hosted:true}).actions[0].id,"gap");
+ assert.equal(yearAwarePlan({...sample,currentYear:"4th Year"},data,{priority:"resume"}).actions[0].path,"/resume-refinement");
+ assert.equal(yearAwarePlan({...sample,currentYear:"4th Year"},data,{priority:"opportunity"}).actions[0].path,"/jobs");
 });
 test("hosted controls explain pilot restriction before selecting/pasting private data and offer local alternatives",()=>{
  assert.match(source("pages/ResumeCenterPage.jsx"),/IS_HOSTED_BUILD\?<p role="note"/);

@@ -12,9 +12,22 @@ const directions=[
  ["Cybersecurity Engineer","Protect systems by evaluating and reducing risks.","Networking, Linux, access control","Draw a threat model for your own toy app and propose access-control checks."],
  ["Mobile Engineer","Build applications for mobile devices.","Programming, mobile UI, testing","Sketch an offline-friendly study checklist and its error states."]
 ];
+const careerPaths=Object.freeze({
+ "Backend Engineer":"API development, database-backed services, platform development",
+ "Frontend Engineer":"Web interfaces, accessibility engineering, UI development",
+ "Full-stack Engineer":"End-to-end web applications, product engineering",
+ "Software Engineer":"Application development, systems and service development",
+ "AI/ML Engineer":"Applied machine learning, model evaluation, ML systems",
+ "Data Scientist":"Statistical modeling, experimentation, applied data science",
+ "Data Analyst":"Reporting, business intelligence, data exploration",
+ "Data Engineer":"Data pipelines, warehouse and platform engineering",
+ "DevOps Engineer":"Build automation, infrastructure reliability, platform operations",
+ "Cybersecurity Engineer":"Application security, security operations, risk assessment",
+ "Mobile Engineer":"Mobile application engineering, offline/mobile UX"
+});
 export function explorationDirections(supportedRoles){
  const supported=Array.isArray(supportedRoles)?new Set(supportedRoles):null;
- return directions.filter(([title])=>!supported||supported.has(title)).map(([title,description,foundations,task])=>({title,description,foundations,task}));
+ return directions.filter(([title])=>!supported||supported.has(title)).map(([title,description,foundations,task])=>({title,description,foundations,task,careerPaths:careerPaths[title]}));
 }
 export function explorationPair(available,first,second){
  const left=available.find(d=>d.title===first)||available[0];

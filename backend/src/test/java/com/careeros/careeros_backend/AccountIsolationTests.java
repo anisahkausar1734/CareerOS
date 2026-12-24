@@ -163,15 +163,24 @@ class AccountIsolationTests {
         Session a=registerAndLogin(A), b=registerAndLogin(B);
         var body=mapper.createObjectNode().put("fullName","Fictional explorer").put("currentYear","first year").put("exploring",true).put("dreamRole","Unwanted role").put("weeklyHours",0);
         body.putArray("interests").add(" Robotics ").add("Robotics");
-        mvc.perform(post("/api/student-profile").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.currentYear").value("1st Year")).andExpect(jsonPath("$.exploring").value(true)).andExpect(jsonPath("$.dreamRole").doesNotExist()).andExpect(jsonPath("$.weeklyHours").value(0)).andExpect(jsonPath("$.interests.length()").value(1));
+        body.put("nextGoal","EXPLORE_CAREERS");
+        mvc.perform(post("/api/student-profile").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.currentYear").value("1st Year")).andExpect(jsonPath("$.exploring").value(true)).andExpect(jsonPath("$.dreamRole").doesNotExist()).andExpect(jsonPath("$.weeklyHours").value(0)).andExpect(jsonPath("$.interests.length()").value(1)).andExpect(jsonPath("$.nextGoal").value("EXPLORE_CAREERS"));
         mvc.perform(get("/api/student-profile/"+A).session(b.cookie())).andExpect(status().isForbidden());
+        body.put("nextGoal","unbounded private free text");
+        mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isBadRequest());
+        body.remove("nextGoal"); // older client omits; preference stays.
         body.put("weeklyHours",41);
         mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isBadRequest());
         body.put("weeklyHours",3).put("currentYear","final year").put("exploring",false).put("dreamRole","Backend Developer");
         mvc.perform(put("/api/student-profile/"+A).session(b.cookie()).header("X-CSRF-TOKEN",b.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isForbidden());
-        mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.currentYear").value("4th Year")).andExpect(jsonPath("$.exploring").value(false)).andExpect(jsonPath("$.dreamRole").value("Backend Developer")).andExpect(jsonPath("$.weeklyHours").value(3));
+        mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.currentYear").value("4th Year")).andExpect(jsonPath("$.exploring").value(false)).andExpect(jsonPath("$.dreamRole").value("Backend Developer")).andExpect(jsonPath("$.weeklyHours").value(3)).andExpect(jsonPath("$.nextGoal").value("EXPLORE_CAREERS"));
         mvc.perform(post("/api/student-profile").session(b.cookie()).header("X-CSRF-TOKEN",b.csrf()).contentType("application/json").content(profile(B,"SYNTH-002"))).andExpect(status().isOk()).andExpect(jsonPath("$.currentYear").value("Unknown")).andExpect(jsonPath("$.exploring").value(true)).andExpect(jsonPath("$.weeklyHours").doesNotExist());
         assertEquals(3,profileMap.get(A).getWeeklyHours());
+        body.put("nextGoal","FIND_INTERNSHIP");
+        mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.nextGoal").value("FIND_INTERNSHIP"));
+        body.put("nextGoal","");
+        mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.nextGoal").doesNotExist());
+        assertNull(profileMap.get(B).getNextGoal());
     }
     @Test void strictSameEmailReRegistrationCannotReadOrDeleteOldIncarnation() throws Exception {
         Session old=registerAndLogin(A);String oldId=userMap.get(A).getId();

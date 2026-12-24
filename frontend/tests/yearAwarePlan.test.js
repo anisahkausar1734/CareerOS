@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import {yearAwarePlan} from "../src/utils/yearAwarePlan.js";
 const profile={dreamRole:"Backend Developer",exploring:false,skills:["Java"],weeklyHours:4,hasResume:false};
 const evidence={roadmap:{status:"READY",completedCount:0,milestones:[{}]},projects:[],applications:[]};
-test("all four years get 3 distinct actionable routes, with differing priorities",()=>{
+test("all four years get the same initial learning sequence with different year context",()=>{
  const plans=["1st Year","2nd Year","3rd Year","4th Year"].map(currentYear=>yearAwarePlan({...profile,currentYear},evidence));
  plans.forEach(p=>{assert.equal(p.actions.length,3);assert.equal(new Set(p.actions.map(a=>a.id)).size,3);assert.ok(p.actions.every(a=>a.path.startsWith("/")))});
- assert.equal(plans[0].actions[0].id,"roadmap");assert.equal(plans[2].actions[0].id,"project");assert.equal(plans[3].actions[0].id,"resume");assert.notDeepEqual(plans[0].actions.map(a=>a.id),plans[1].actions.map(a=>a.id));
+ plans.forEach(p=>assert.deepEqual(p.actions.map(a=>a.id),["gap","roadmap","learn"]));assert.notEqual(plans[0].timing.reason,plans[3].timing.reason);
 });
 test("exploration uses interests and not fake role plans",()=>{
  const p=yearAwarePlan({...profile,currentYear:"3rd Year",exploring:true,interests:["robotics"]},evidence);
- assert.equal(p.goal,"Still exploring");assert.equal(p.actions[0].id,"compare");assert.match(p.actions[0].reason,/robotics/);assert.ok(!p.actions.some(a=>["gap","roadmap"].includes(a.id)));
+ assert.equal(p.goal,"Finding my direction");assert.equal(p.actions[0].id,"compare");assert.match(p.actions[0].reason,/robotics/);assert.ok(!p.actions.some(a=>["gap","roadmap"].includes(a.id)));
 });
 test("unknown year, missing profile and unsupported role remain honest",()=>{
  assert.equal(yearAwarePlan(null),null);
@@ -23,8 +23,9 @@ test("availability caps suggestions and zero pauses, no compulsory tasks",()=>{
  assert.ok(yearAwarePlan({...profile,weeklyHours:0},evidence).actions.every(a=>a.minutes===0));
 });
 test("current evidence changes roadmap priority without assuming mastery",()=>{
- const p=yearAwarePlan({...profile,currentYear:"2nd Year"},evidence);
+ const current={...evidence,skillGap:{analysisStatus:"READY",saved:true,targetRole:"Backend Engineer"}};
+ const p=yearAwarePlan({...profile,currentYear:"2nd Year"},current);
  assert.equal(p.actions[0].id,"roadmap");
- const done=yearAwarePlan({...profile,currentYear:"2nd Year"}, {...evidence,roadmap:{status:"READY",completedCount:1,milestones:[{}]}});
- assert.equal(done.actions[0].id,"project");
+ const done=yearAwarePlan({...profile,currentYear:"2nd Year"}, {...current,roadmap:{status:"READY",completedCount:1,milestones:[{}]}});
+ assert.equal(done.actions[0].id,"learn");
 });
