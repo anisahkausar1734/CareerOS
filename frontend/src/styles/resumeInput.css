@@ -1,0 +1,15 @@
+.resume-input-step-title{display:flex;gap:.85rem;align-items:flex-start}
+.resume-input-step-title h2{display:flex;gap:.45rem;align-items:center;font-size:1.02rem;margin:0 0 .25rem}
+.resume-input-step-title h2 svg{flex:none;color:var(--career-brand-ink)}
+.resume-input-number{flex:none;display:grid;place-items:center;width:2rem;height:2rem;border-radius:.65rem;background:var(--career-lavender);color:var(--career-brand-ink);font-weight:750}
+.resume-input-options{display:flex;flex-wrap:wrap;gap:.6rem}
+.resume-input-options button[aria-pressed="true"],.resume-input-purpose[aria-pressed="true"]{border-color:var(--career-brand);background:var(--resume-review-soft);box-shadow:inset 0 0 0 1px var(--career-brand)}
+.resume-input-purpose-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.7rem}
+.resume-input-purpose{display:grid;justify-items:start;text-align:left;align-content:start;gap:.35rem;min-height:5rem}
+.resume-input-purpose small{font-weight:400;color:var(--career-muted)}
+.resume-input-facts,.resume-input-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.65rem;margin:0}
+.resume-input-facts>span,.resume-input-summary>div{display:grid;gap:.22rem;padding:.7rem;background:var(--resume-review-soft);border-radius:.65rem;overflow-wrap:anywhere;font-size:.85rem;min-width:0}
+.resume-input-facts strong,.resume-input-summary dt{font-size:.75rem;font-weight:650;color:var(--career-muted)}
+.resume-input-summary dd{margin:0;color:var(--career-ink)}
+.resume-input-step-title>div{min-width:0}
+.resume-input-options button:focus-visible,.resume-input-purpose:focus-visible{outline:2px solid var(--career-brand-ink);outline-offset:2px}

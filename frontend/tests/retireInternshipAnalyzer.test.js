@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,existsSync} from "node:fs";
+import {searchFeatures,isFeaturePath,SEARCH_FEATURES} from "../src/utils/featureSearch.js";
+import {guidanceRequest,mapGuidanceLink} from "../src/utils/unifiedCopilot.js";
+import {INTERNSHIP_ANALYZE_PATH,opportunityMode} from "../src/utils/opportunityRoutes.js";
+const source=path=>readFileSync(new URL("../src/"+path,import.meta.url),"utf8");
+test("retired standalone Analyzer no longer advertised; existing links converge on one reviewed manual workspace",()=>{
+ assert.equal(existsSync(new URL("../src/pages/InternshipAnalyzerPage.jsx",import.meta.url)),false);
+ assert.doesNotMatch(source("components/Sidebar.jsx"),/Internship Analyzer|to="\/internship-analyzer"/);
+ assert.doesNotMatch(source("pages/DashboardPage.jsx"),/Internship analyzer|\/internship-analyzer/i);
+ assert.match(source("pages/DashboardPage.jsx"),/\/internships\?mode=analyze/);
+ assert.match(source("pages/SkillGapPage.jsx"),/\/internships\?mode=analyze/);
+ assert.equal(SEARCH_FEATURES.filter(x=>x.path.startsWith("/internships")).length,1);
+ assert.deepEqual(searchFeatures("internship analyzer").map(v=>v.path),[INTERNSHIP_ANALYZE_PATH]);
+ assert.equal(isFeaturePath(INTERNSHIP_ANALYZE_PATH),true);
+ assert.equal(isFeaturePath("/internships?mode=evil"),false);
+ assert.equal(guidanceRequest("How should I track internship applications?").extra.path,INTERNSHIP_ANALYZE_PATH);
+ assert.deepEqual(mapGuidanceLink({label:"Old",path:"/internship-analyzer"}),{label:"Analyze an opportunity",path:INTERNSHIP_ANALYZE_PATH});
+ assert.equal(mapGuidanceLink({label:"Old",path:"/company-readiness"}).path,INTERNSHIP_ANALYZE_PATH);
+ assert.equal(mapGuidanceLink({label:"New",path:"/internships?mode=evil"}),null);
+});
+test("legacy URLs replace and retain authentication; exact manual query only",()=>{
+ const routes=source("routes/AppRoutes.jsx");
+ assert.match(routes,/path="\/internship-analyzer"\s+element=\{<ProtectedRoute><Navigate to=\{INTERNSHIP_ANALYZE_PATH\} replace/);
+ assert.match(routes,/path="\/company-readiness"[\s\S]*?<ProtectedRoute>\s*<Navigate to=\{INTERNSHIP_ANALYZE_PATH\} replace/);
+ assert.equal(opportunityMode(new URLSearchParams("mode=analyze")),"manual");
+ assert.equal(opportunityMode(new URLSearchParams("mode=evil")),"explore");
+ assert.equal(opportunityMode(new URLSearchParams()),"explore");
+});

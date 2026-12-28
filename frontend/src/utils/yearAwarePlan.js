@@ -2,22 +2,36 @@ import {guidanceTiming} from "./guidanceTiming.js";
 import {nextGoal} from "./nextGoals.js";
 const stages={"1st Year":"Explore foundations","2nd Year":"Build core skills","3rd Year":"Build career evidence","4th Year":"Prepare for applications"};
 const action=(id,title,reason,path,minutes)=>({id,title,reason,path,minutes});
+// The profile flag may be stale after document deletion or upload. Only the
+// reviewed current primary-document response can establish presence or absence.
+export function resumePresence(review){
+ if(typeof review?.documentEvidence?.hasPdf==="boolean")return review.documentEvidence.hasPdf?"PRESENT":"ABSENT";
+ if(review?.status==="RESUME_REQUIRED")return review.uploadedAt?"UNKNOWN":"ABSENT";
+ if(review?.status==="READY"||review?.status==="TEXT_UNAVAILABLE")return "PRESENT";
+ return "UNKNOWN";
+}
 export function yearAwarePlan(profile,evidence={},options={}){
  if(!profile)return null;
  const year=Object.hasOwn(stages,profile.currentYear)?profile.currentYear:"Unknown";
  const exploring=profile.exploring===true||!profile.dreamRole?.trim();
  const hours=Number.isInteger(profile.weeklyHours)&&profile.weeklyHours>=0&&profile.weeklyHours<=40?profile.weeklyHours:null;
  const skillGap=evidence.skillGap,roadmap=evidence.roadmap,projects=evidence.projects,applications=evidence.applications,resume=evidence.resume;
+ const resumeState=resumePresence(resume);
  const hasSkills=Array.isArray(profile.skills)&&profile.skills.some(s=>typeof s==="string"&&s.trim());
  const late=year==="3rd Year"||year==="4th Year";
  const tasks=[];
  const interest=Array.isArray(profile.interests)?profile.interests.find(x=>typeof x==="string"&&x.trim()):null;
  const add=(...args)=>{if(!tasks.some(t=>t.id===args[0]||t.path===args[3]))tasks.push(action(...args))};
  const learn=()=>add("learn","Practice with Learning Resources","Use the learning order and roadmap to pick one topic, read the reviewed resources, try an exercise and explain it in your own words. Checked steps are not proof of mastery.","/resources",45);
- const compare=()=>add("compare","Explore career directions",interest?"Start with your interest in "+interest+": browse reviewed pathways, shortlist directions and try a small starter task.":"Browse the reviewed pathways in Career Roadmap, try a small task and note what you enjoy. Choose or compare roles only when ready.","/roadmap?view=explore",30);
+ const compare=()=>add("compare","Explore career directions",interest?"Start with your interest in "+interest+": browse reviewed pathways, shortlist directions and try a small starter task.":"Browse reviewed pathways in Career Explorer, try a small task and note what you enjoy. Choose or compare roles only when ready.","/career-explorer",30);
  const profileAction=()=>add("profile","Update your starting point","Record what you actually know, a target if you have one, and available study time.","/profile/edit",10);
  const project=()=>add("project",Array.isArray(projects)&&projects.length?"Strengthen one project":"Plan a small portfolio project",Array.isArray(projects)&&projects.length?"Choose a project and document one improvement with evidence.":"Pick one problem you care about; write a small scope and record it privately.","/projects",45);
- const cv=()=>add("resume",options.hosted?"Draft or refine a fictional résumé":profile.hasResume?"Review your résumé":"Create a first résumé draft",options.hosted?"Draft privately in the browser without uploading a PDF.":profile.hasResume?(resume?.status==="READY"?"Use the document checklist to improve one concrete bullet.":"Review the private document and check what the text extraction can assess."):"Record skills and projects honestly; uploading a PDF is optional.",options.hosted||!profile.hasResume?"/resume-refinement":"/resume-center",30);
+ const cv=()=>{
+   if(options.hosted){add("resume","Create a fictional Resume draft","Draft a fictional Resume in the browser without uploading a PDF.","/resume-center?view=builder",30);return;}
+   if(resumeState==="PRESENT"){add("resume","Review your Resume",resume?.status==="READY"?"Use the document checklist to improve one concrete bullet.":"Review the private document and check what the text extraction can assess.","/resume-center",30);return;}
+   if(resumeState==="ABSENT"){add("resume","Create a first Resume draft","Record skills and projects honestly; uploading a PDF is optional.","/resume-center?view=builder",30);return;}
+   add("resume","Open Resume Centre","Current document presence could not be confirmed. Open the Resume Centre to inspect your existing records or choose a draft.","/resume-center",30);
+ };
  const prep=()=>add("prep",roadmap?.status==="UNSUPPORTED_ROLE"?"Review available interview practice":"Practice one interview question",roadmap?.status==="UNSUPPORTED_ROLE"?"Your saved goal has no reviewed role checklist here. Browse supported practice topics or prepare general questions relevant to your own field.":"Try a role-specific question aloud before revealing the hint or answer checkpoints.","/interview-prep",30);
  const opportunity=()=>add("opportunity",Array.isArray(applications)&&applications.length?"Review your applications":options.hosted?"Practice opportunity tracking":"Explore relevant openings",Array.isArray(applications)&&applications.length?"Review your own tracker and choose a follow-up or next application.":options.hosted?"Record a fictional opportunity and practice managing its status. No live search or application is made.":"Look at requirements for one listing. Searching is manual and applying is your decision.",options.hosted||Array.isArray(applications)&&applications.length?"/application-tracker":year==="4th Year"?"/jobs":"/internships",30);
  const gap=()=>add("gap","Review your role skill gaps",skillGap?.analysisStatus==="SKILLS_REQUIRED"?"Start at Skill Gap to see what the role requires. Add only skills you have actually practiced when you are ready; missing declarations are not a score.":"Start with Skill Gap to see what's missing, which fundamentals come first and the learning order. Save the reviewed current report if you want the guide to remember it; saving is not a test of proficiency.","/skill-gap",20);
@@ -55,8 +69,8 @@ export function yearAwarePlan(profile,evidence={},options={}){
    if(late){project();if(year==="4th Year")prep();else cv();}
    else {project();profileAction();}
  }else{
-   if(year==="4th Year"){if(!profile.hasResume)cv();opportunity();prep();}
-   else if(year==="3rd Year"){project();if(!profile.hasResume)cv();opportunity();}
+   if(year==="4th Year"){if(resumeState!=="PRESENT"||options.hosted)cv();opportunity();prep();}
+   else if(year==="3rd Year"){project();if(resumeState!=="PRESENT"||options.hosted)cv();opportunity();}
    else {project();if(!hasSkills)profileAction();}
    cv();prep();profileAction();
  }

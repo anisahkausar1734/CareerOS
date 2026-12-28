@@ -1,7 +1,18 @@
-/* A single document scroll for active student routes; sidebar independently retains its offset. */
-.student-workspace{min-width:0;min-height:100vh;background:var(--career-canvas,#f7f8fc)}
-.student-workspace-column{margin-left:240px;min-width:0;max-width:100%;min-height:100vh}
-.student-workspace-content{min-width:0;max-width:100%;overflow:visible}
+/* Authenticated viewport shell: sidebar and page content are separate scroll owners. */
+.student-workspace{position:fixed;inset:0;display:flex;min-width:0;height:100vh;height:100dvh;overflow:hidden;background:var(--career-canvas,#f7f8fc)}
+.workspace-sidebar-shell{flex:0 0 240px;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;z-index:25}
+.workspace-sidebar-shell[hidden]{display:none!important}
+.student-workspace .career-sidebar{position:static;inset:auto;width:100%;height:auto;min-height:0;flex:1;display:block;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;white-space:normal;padding:16px;border-width:0 1px 0 0;scrollbar-gutter:stable}
+.student-workspace .career-sidebar>.career-sidebar-brand{display:flex;margin:0 0 20px;padding:0 8px 20px;border-bottom:1px solid var(--career-border,#eeebf5)}
+.student-workspace .career-sidebar>.career-nav-section{display:block;margin:24px 0 8px}
+.student-workspace .career-sidebar>.space-y-2{display:block;gap:0}
+.student-workspace .career-sidebar>.space-y-2>*+*{margin-top:8px}
+.student-workspace .career-sidebar .career-nav-link{white-space:normal;padding:8px 10px;font-size:13px}
+.student-workspace .career-sidebar .career-sidebar-support{display:block;margin-top:24px;padding:12px}
+.student-workspace .career-sidebar .career-sidebar-support>div{display:block;margin-bottom:12px}
+.student-workspace .career-sidebar .career-sidebar-support p{display:block}
+.student-workspace-column{min-width:0;min-height:0;flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.student-workspace-content{min-width:0;min-height:0;max-width:100%;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .student-workspace-content .career-workspace,
 .student-workspace-content .career-workspace-inset,
 .student-workspace-content .home-shell{margin-left:0!important;min-height:0;max-width:none;min-width:0;flex:1;overflow:visible;width:100%}
@@ -10,27 +21,37 @@
 .student-workspace-content .career-onboarding{min-height:0}
 .student-workspace-content .career-workspace-inset{padding:var(--career-gutter,24px)}
 .student-workspace-content #student-workspace-main:focus{outline:none}
-.career-shared-topbar{position:sticky;top:0;z-index:20;min-height:54px}
+.career-shared-topbar{position:relative;z-index:20;min-height:54px;flex:none}
 .career-shared-topbar .home-search-results[hidden]{display:none}
-.career-shared-topbar :is(a,button,input,summary):focus-visible{outline:2px solid #7367f0;outline-offset:3px}
-.student-workspace-content [id]{scroll-margin-top:76px}
+.career-shared-topbar :is(a,button,input,summary):focus-visible,.workspace-nav-button:focus-visible{outline:2px solid #7367f0;outline-offset:3px}
+.student-workspace-content [id]{scroll-margin-top:14px}
 .workspace-skip{position:absolute;left:10px;top:10px;z-index:40;transform:translateY(-180%);background:white;color:#5145cd;border:1px solid #7367f0;border-radius:6px;padding:8px}
 .workspace-skip:focus{transform:none;outline:2px solid #7367f0}
+.workspace-navigation-controls{display:flex;align-items:center;gap:6px;flex:none}
+.workspace-nav-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:36px;min-height:36px;padding:6px 9px;border:1px solid var(--career-border,#e6e2f1);border-radius:8px;color:var(--career-brand-ink,#6555c7);background:var(--career-surface,#fff);font-size:13px;white-space:nowrap}
+.workspace-nav-button:hover{background:var(--career-lavender,#f2eeff)}
+.workspace-sidebar-backdrop{display:none}
+.workspace-drawer-header{display:none}
 @media(max-width:1023px){
- .student-workspace-column{margin-left:0;min-height:0}
- .student-workspace .career-sidebar{overscroll-behavior-x:contain}
+ .student-workspace .workspace-sidebar-shell{position:absolute;inset:0 auto 0 0;width:min(300px,88vw);z-index:34;background:var(--career-surface,#fff);box-shadow:0 0 36px #0003}
+ .workspace-sidebar-backdrop{display:block;position:absolute;inset:0;border:0;background:#17132a88;z-index:33}
+ .workspace-drawer-header{display:flex;flex:none;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--career-border,#eeebf5)}
+ .student-workspace .career-sidebar{border-right:0}
 }
-@media(max-width:700px){.student-workspace-content [id]{scroll-margin-top:110px}}
-@media(prefers-reduced-motion:reduce){.career-shared-topbar *{scroll-behavior:auto;transition:none}}
-/* The shared mobile nav already displays the CareerOS brand. Avoid a second logo,
-   and keep search/account controls side by side at narrow widths. */
-.career-shared-topbar .home-brand-mobile{display:none}
 @media(max-width:700px){
- .career-shared-topbar{flex-wrap:nowrap;gap:8px}
- .career-shared-topbar .home-search{order:0;flex:1;max-width:100%;min-width:0}
- .career-shared-topbar .home-account{margin-left:auto;flex:none}
+ .career-shared-topbar{flex-wrap:wrap;gap:8px;padding:8px 12px}
+ .career-shared-topbar .workspace-navigation-controls{order:0}
+ .career-shared-topbar .home-account{order:1;margin-left:auto;flex:none}
+ .career-shared-topbar .home-search{order:2;flex:1 0 100%;max-width:none;min-width:0}
+ .student-workspace-content{scrollbar-gutter:auto}
 }
-/* The shell supplies the full-height canvas. Short content must not add a
-   second viewport's worth of blank height underneath the shared header. */
+@media(prefers-reduced-motion:reduce){.career-shared-topbar *{scroll-behavior:auto;transition:none}}
 .student-workspace-content #student-workspace-main > .min-h-screen{min-height:0}
 .student-workspace-content #student-workspace-main > .min-h-screen.flex.items-center.justify-center{min-height:160px}
+
+.student-workspace .career-sidebar>.career-sidebar-brand:has(.workspace-sidebar-collapse){position:sticky;top:-16px;z-index:5;background:var(--career-surface,#fff);padding-top:12px}
+.workspace-sidebar-collapse{margin-left:auto;min-width:30px;min-height:30px;padding:4px;flex:none}
+.workspace-back-button{padding:6px;min-width:36px}
+/* Back is an unboxed arrow at rest; retain a generous target and focus ring. */
+.workspace-back-button{border-color:transparent;background:transparent;min-width:36px;min-height:36px;padding:6px}
+.workspace-back-button:hover{background:var(--career-lavender,#f2eeff)}

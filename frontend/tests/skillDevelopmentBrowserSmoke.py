@@ -138,6 +138,6 @@ with sync_playwright() as p:
  assert not errors,errors
  assert not unexpected,unexpected
  assert all(not ("resume" in path or "github" in path) for _,path in seen),seen
- print("PASS profile outage, mobile dark selected and undecided, no résumé/repository/external requests")
+ print("PASS profile outage, mobile dark selected and undecided, no resume/repository/external requests")
  browser.close()
 server.shutdown()

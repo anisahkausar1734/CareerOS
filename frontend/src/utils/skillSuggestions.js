@@ -1,3 +1,4 @@
+import {containsControl} from "./journeyInputs.js";
 // Local suggestions only. Each selected tag is student-declared practice, not verified mastery.
 export const SKILL_LIMIT=80, SKILL_LENGTH=80;
 export const SKILL_CATALOG=Object.freeze([
@@ -5,11 +6,11 @@ export const SKILL_CATALOG=Object.freeze([
 ]);
 const clean=value=>typeof value==="string"?value.trim().replace(/\s+/g," "):"";
 const key=value=>clean(value).toLocaleLowerCase("en");
-export function normalizeSkills(values){
+export function normalizeSkills(values,limit=SKILL_LIMIT){
  const unique=new Map();
  for(const value of Array.isArray(values)?values:[]){
    const label=clean(value);
-   if(label&&label.length<=SKILL_LENGTH&&!unique.has(key(label))&&unique.size<SKILL_LIMIT)unique.set(key(label),label);
+   if(label&&label.length<=SKILL_LENGTH&&!unique.has(key(label))&&unique.size<Math.min(SKILL_LIMIT,limit))unique.set(key(label),label);
  }
  return [...unique.values()];
 }
@@ -21,11 +22,12 @@ export function suggestSkills(query,selected=[],limit=8){
  const rest=SKILL_CATALOG.filter(s=>!key(s).startsWith(q)&&key(s).split(/[\s/-]+/).some(w=>w.startsWith(q))&&!used.has(key(s)));
  return [...start,...rest].slice(0,Math.min(8,Math.max(0,limit)));
 }
-export function addSkill(values,value){
- const list=normalizeSkills(values),label=clean(value);
- if(!label)return {values:list,error:"Type a skill first."};
- if(label.length>SKILL_LENGTH)return {values:list,error:"Each skill can contain up to 80 characters."};
- if(list.some(x=>key(x)===key(label)))return {values:list,error:"That skill is already added."};
- if(list.length>=SKILL_LIMIT)return {values:list,error:"You can add up to 80 skills."};
+export function addSkill(values,value,limit=SKILL_LIMIT,noun="skill"){
+ const list=normalizeSkills(values,limit),label=clean(value);
+ if(typeof value!=="string"||containsControl(value))return {values:list,error:"Use a single-line "+noun+" without control characters."};
+ if(!label)return {values:list,error:"Type a "+noun+" first."};
+ if(label.length>SKILL_LENGTH)return {values:list,error:"Each "+noun+" can contain up to 80 characters."};
+ if(list.some(x=>key(x)===key(label)))return {values:list,error:"That "+noun+" is already added."};
+ if(list.length>=limit)return {values:list,error:"You can add up to "+limit+" "+(noun==="technology"?"technologies":"skills")+"."};
  return {values:[...list,label],error:""};
 }

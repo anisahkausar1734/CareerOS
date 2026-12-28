@@ -11,7 +11,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 
@@ -30,10 +29,10 @@ public class AuthService {
     public String testConnection() { return "Auth Service Working!"; }
     public AuthResponse signup(SignupRequest request) {
         String email = AccountAccess.normalize(request.getEmail());
-        String fullName = request.getFullName() == null || request.getFullName().isBlank() ? "Student" : request.getFullName().trim();
+        String fullName = AuthInputPolicy.signupName(request.getFullName());
         String password = request.getPassword();
         if(policy.mailValidationEnabled())fullName="Mail validation"; // do not persist a real display name in the inbox test
-        if (fullName.length() > 100 || !validEmail(email) || password == null || password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72)
+        if (!validEmail(email) || !AuthInputPolicy.validNewPassword(password))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid email and a password of at least 12 characters (maximum 72 UTF-8 bytes)");
         String hashed=passwordEncoder.encode(password);
         if(!policy.permitsMailValidationAddress(email))return signupResponse();
@@ -47,7 +46,7 @@ public class AuthService {
     public LoginResult login(LoginRequest request) {
         String email = AccountAccess.normalize(request.getEmail());
         String password = request.getPassword();
-        if (!validEmail(email) || password == null || password.getBytes(StandardCharsets.UTF_8).length > 72) throw invalidLogin();
+        if (!validEmail(email) || !AuthInputPolicy.validExistingPassword(password)) throw invalidLogin();
         User user = policy.permitsMailValidationAddress(email)?userRepository.findByEmail(email).orElse(null):null;
         String stored = user == null || user.getPassword() == null ? dummyHash : user.getPassword();
         boolean matches = false;
@@ -60,7 +59,7 @@ public class AuthService {
         User user = userRepository.findById(owner.accountId()).filter(u -> owner.matches(u)&&policy.permits(u)).orElseThrow(AuthService::invalidLogin);
         return response(user, "Signed in");
     }
-    static boolean validEmail(String email) { return email.length() <= 254 && email.matches("^[a-z0-9._+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,63}$"); }
+    static boolean validEmail(String email) { return AuthInputPolicy.validEmail(email); }
     private static AuthResponse signupResponse(){return AuthResponse.builder().success(true).role("STUDENT").message("If this account is eligible, a verification code can be delivered. Check your configured mailbox or request verification.").build();}
     private static ResponseStatusException invalidLogin() { return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials or email verification required"); }
     private AuthResponse response(User user, String message) { return AuthResponse.builder().success(true).message(message).email(user.getEmail()).fullName(user.getFullName()).role("STUDENT").emailVerified(Boolean.TRUE.equals(user.getIsEmailVerified())).localTestAccess(!Boolean.TRUE.equals(user.getIsEmailVerified())&&policy.isLocalTestAccount(user.getEmail())).mailValidation(policy.mailValidationEnabled()).build(); }

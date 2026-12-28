@@ -20,7 +20,8 @@ test("all year and role states get actual usable hosted actions, never blocked s
   assert.equal(journey[4].path,"/application-tracker");
  }
  assert.equal(yearAwarePlan({...sample,currentYear:"4th Year"},data,{hosted:true}).actions[0].id,"gap");
- assert.equal(yearAwarePlan({...sample,currentYear:"4th Year"},data,{priority:"resume"}).actions[0].path,"/resume-refinement");
+ assert.equal(yearAwarePlan({...sample,currentYear:"4th Year"},data,{priority:"resume"}).actions[0].path,"/resume-center");
+ assert.equal(yearAwarePlan({...sample,currentYear:"4th Year"},{...data,resume:{status:"RESUME_REQUIRED"}},{priority:"resume"}).actions[0].path,"/resume-center?view=builder");
  assert.equal(yearAwarePlan({...sample,currentYear:"4th Year"},data,{priority:"opportunity"}).actions[0].path,"/jobs");
 });
 test("hosted controls explain pilot restriction before selecting/pasting private data and offer local alternatives",()=>{
@@ -28,7 +29,7 @@ test("hosted controls explain pilot restriction before selecting/pasting private
  assert.match(source("pages/ResumeCenterPage.jsx"),/if\(IS_HOSTED_BUILD\|\|!file/);
  assert.match(source("pages/AccountSecurityPages.jsx"),/Export and account erasure are disabled/);
  assert.match(source("pages/ProjectIntelligence/ProjectIntelligencePage.jsx"),/Public repository review is disabled/);
- assert.match(source("components/jobs/OpportunityPage.jsx"),/Live search disabled in this pilot/);
+ assert.match(source("components/jobs/OpportunityPage.jsx"),/Live search is currently unavailable\./);
  assert.match(source("components/jobs/OpportunityPage.jsx"),/to="\/application-tracker"/);
  assert.match(source("pages/LoginPage.jsx"),/Closed pilot: use your approved synthetic account/);
 });
@@ -40,7 +41,7 @@ test("profile recovery and single source of document/progress evidence",()=>{
  assert.doesNotMatch(profile,/profile\.(skillGapCompleted|roadmapCompleted|resumeAnalysisCompleted|interviewCompleted|applicationsStarted)/);
  assert.doesNotMatch(profile,/<ResumeCard/);
  assert.match(source("components/profile/StudentPlanForm.jsx"),/if\(edit\)nav\("\/profile-setup"/);
- assert.match(source("routes/AppRoutes.jsx"),/<Navigate to="\/internship-analyzer" replace/);
+ assert.match(source("routes/AppRoutes.jsx"),/<Navigate to=\{INTERNSHIP_ANALYZE_PATH\} replace/);
 });
 test("late 401 from previous session cannot clear a new account; current 401 still signs out",async()=>{
  const old=globalThis.window;
@@ -60,13 +61,16 @@ test("late 401 from previous session cannot clear a new account; current 401 sti
  }finally{globalThis.window=old;setAccount(null)}
 });
 test("failed collections, stale search query and obsolete project response are handled explicitly",()=>{
- for(const page of ["ProjectsPage","ApplicationTrackerPage"]){
+ for(const page of ["ProjectIntelligence/ProjectIntelligencePage","ApplicationTrackerPage"]){
   const text=source("pages/"+page+".jsx");
   assert.match(text,/setLoadFailed\(true\)/);
   assert.match(text,/Records unavailable\. Refresh to retry/);
   assert.match(text,/refreshed\?/);
  }
- assert.match(source("components/jobs/OpportunityPage.jsx"),/setResult\(null\);setError\(""\);setFilters/);
- assert.match(source("pages/ProjectIntelligence/ProjectIntelligencePage.jsx"),/request.current\?\.abort\(\)/);
- assert.match(source("pages/InterviewQuestionsPage.jsx"),/!p.exploring.*practiceSet\(p.dreamRole/);
+ assert.match(source("components/jobs/OpportunityPage.jsx"),/searchRole:payload.role,searchLocation:payload.city/);
+ assert.match(source("components/jobs/OpportunityPage.jsx"),/result.searchRole.*result.searchLocation/);
+ assert.match(source("pages/ProjectIntelligence/ProjectIntelligencePage.jsx"),/getAccount\(\)===account/);
+ assert.match(source("pages/ProjectIntelligence/ProjectIntelligencePage.jsx"),/report\?\.projectId===project.id/);
+ assert.match(source("pages/InterviewQuestionsPage.jsx"),/profile\?\.dreamRole&&!profile\.exploring/);
+ assert.match(source("utils/interviewPreparation.js"),/if\(!set\)return unsupported/);
 });

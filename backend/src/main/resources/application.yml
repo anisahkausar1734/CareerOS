@@ -37,6 +37,13 @@ spring:
     mongodb:
       auto-index-creation: true
 careeros:
+  jsearch:
+    daily-cap: ${JSEARCH_DAILY_CAP:5}
+    cycle-cap: ${JSEARCH_CYCLE_CAP:180}
+    cycle-start: ${JSEARCH_BILLING_CYCLE_START:}
+    cycle-end: ${JSEARCH_BILLING_CYCLE_END:}
+    cycle-used: ${JSEARCH_BILLING_CYCLE_USED:}
+    review-provider-description: ${JSEARCH_REVIEW_PROVIDER_DESCRIPTION:false}
   allowed-origins: ${CAREEROS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173}
 cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME:}

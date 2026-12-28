@@ -43,6 +43,7 @@ class JSearchJobProviderTest {
         assertEquals("jsearch:one", list.get(0).getId());
         assertEquals("Sample Careers", list.get(0).getPublisher());
         assertFalse(list.get(0).getDescription().contains("do not retain"));
+        assertNull(list.get(0).getProviderDescription());assertNull(list.get(0).getProviderDescriptionTruncated());
         list.get(0).setCompany("mutated");
         request.setDreamCompany("Sample");
         assertEquals("Sample Company", provider.search(request, true).get(0).getCompany());
@@ -76,6 +77,32 @@ class JSearchJobProviderTest {
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, assertThrows(JSearchException.class,
             () -> provider.search(new JobSearchRequest(), false)).getStatus());
         server2.verify();
+    }
+    @Test void provider429BlocksFurtherMissesWithoutRetryAndUsesDurableBlock(){
+        var builder=RestClient.builder();var server=MockRestServiceServer.bindTo(builder).build();var budget=mock(JSearchBudget.class);
+        when(budget.blockAfterProvider429()).thenReturn(java.time.Instant.now().plus(java.time.Duration.ofDays(1)));
+        server.expect(requestTo(containsString("country=in"))).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+        var provider=new JSearchJobProvider(budget,builder.build(),"fixture-key",true);
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS,assertThrows(JSearchException.class,()->provider.search(new JobSearchRequest(),false)).getStatus());
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS,assertThrows(JSearchException.class,()->provider.search(new JobSearchRequest(),false)).getStatus());
+        verify(budget,times(1)).reserve();verify(budget,times(1)).blockAfterProvider429();server.verify();
+    }
+    @Test void providerDescriptionExplicitOptInIsBoundedPlainTransientAndCacheCopied(){
+        var budget=mock(JSearchBudget.class);var builder=RestClient.builder();var server=MockRestServiceServer.bindTo(builder).build();
+        String longDescription="<b>Python</b> "+"x".repeat(5100);
+        String payload=RESPONSE.replace("do not retain this",longDescription);
+        server.expect(requestTo(containsString("country=in"))).andRespond(withSuccess(payload,MediaType.APPLICATION_JSON));
+        var provider=new JSearchJobProvider(budget,builder.build(),"fixture-key",true,true);
+        var req=new JobSearchRequest();req.setRole("Java Intern");req.setCity("Hyderabad");req.setWorkMode("Remote");
+        var list=provider.search(req,true);assertEquals(1,list.size());var item=list.get(0);
+        assertTrue(item.getProviderDescription().contains("Python"));assertTrue(item.getProviderDescription().length()<=5000);
+        assertFalse(item.getProviderDescription().contains("<"));assertTrue(item.getProviderDescriptionTruncated());
+        assertFalse(item.getDescription().contains("Python"));
+        item.setProviderDescription("mutated");
+        var cached=provider.search(req,true).get(0);assertFalse(cached.getProviderDescription().contains("mutated"));
+        var ranked=LocalOpportunityService.rank(java.util.List.of(cached),null).get(0);
+        assertEquals(cached.getProviderDescription(),ranked.getProviderDescription());assertTrue(ranked.getProviderDescriptionTruncated());
+        verify(budget,times(1)).reserve();server.verify();
     }
     @Test void parttimeQueryAndMalformedPayload() {
         var request = new JobSearchRequest(); request.setRole("C++ Developer"); request.setEmploymentType("PARTTIME");
@@ -125,6 +152,13 @@ class JSearchJobProviderTest {
         assertFalse(message.contains("synthetic"));
     }
 
+    @Test void curatedEngineeringRoleUsesGenericInternshipQueryOnly(){
+        var request=new JobSearchRequest();request.setRole("Mechanical Engineer");request.setCity("Visakhapatnam");
+        var uri=JSearchJobProvider.uri(JSearchJobProvider.normalize(request,true)).toString();
+        assertTrue(uri.contains("mechanical%20engineer%20internship%20in%20visakhapatnam"));assertTrue(uri.contains("num_pages=1"));
+        request.setRole("Mechanical Engineer private candidate name");
+        assertThrows(JSearchException.class,()->JSearchJobProvider.normalize(request,true));
+    }
     @Test void exactIndiaAiInternshipRequestUsesDocumentedFiltersWithoutFieldProjection() {
         var builder=RestClient.builder();
         var server=MockRestServiceServer.bindTo(builder).build();

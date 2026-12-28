@@ -1,0 +1,23 @@
+.resume-analyzer-list,.resume-analyzer-source-grid{display:grid;gap:.7rem;min-width:0;margin:.65rem 0}
+.resume-analyzer-source-grid{grid-template-columns:repeat(2,minmax(0,1fr));list-style:none;padding:0}
+.resume-analyzer-source-grid li,.resume-analyzer-row,.resume-analyzer-evidence-box{min-width:0;border:1px solid var(--career-border);border-radius:.8rem;padding:.85rem;overflow-wrap:anywhere}
+.resume-analyzer-source-grid li{display:grid;gap:.35rem}
+.resume-analyzer-source-grid li span{font-size:.85rem}
+.resume-analyzer-row{display:grid;gap:.35rem}
+.resume-analyzer-row>div:first-child{display:flex;gap:.55rem;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.resume-analyzer-row p,.resume-analyzer-source{white-space:pre-wrap;overflow-wrap:anywhere}
+.resume-analyzer-source{font-size:.88rem;padding:.45rem .6rem;border-left:3px solid #7367f0}
+.resume-analyzer-status{display:inline-block;font-weight:650;font-size:.77rem;border-radius:.4rem;padding:.2rem .45rem;max-width:100%;border:1px solid currentColor}
+.resume-analyzer-status.is-fail{color:#9f1239;background:#fff1f2}
+.resume-analyzer-status.is-observed{color:#166534;background:#f0fdf4}
+.resume-analyzer-status.is-attention{color:#92400e;background:#fffbeb}
+.resume-analyzer-status.is-neutral{color:var(--career-ink);background:var(--career-surface)}
+.resume-analyzer-term-list{list-style:none;padding:0;display:grid;gap:.4rem}
+.resume-analyzer-term-list li{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .65rem;font-size:.82rem;border-top:1px solid var(--career-border);padding:.4rem 0}
+.resume-analyzer-term-list li span{border-left:1px solid var(--career-border);padding-left:.6rem}
+.resume-analyzer-evidence-box h3{display:flex;align-items:center;gap:.5rem;font-size:1rem;font-weight:700;margin-bottom:.55rem}
+.resume-analyzer-evidence-box{margin:.7rem 0}
+[data-theme="dark"] .resume-analyzer-status.is-fail{color:#fecdd3;background:#361e24}
+[data-theme="dark"] .resume-analyzer-status.is-observed{color:#bbf7d0;background:#23382b}
+[data-theme="dark"] .resume-analyzer-status.is-attention{color:#fde68a;background:#382d20}
+@media(max-width:580px){.resume-analyzer-source-grid{grid-template-columns:minmax(0,1fr)}.resume-analyzer-row,.resume-analyzer-evidence-box{padding:.65rem}.resume-analyzer-term-list li{display:grid;gap:.3rem}.resume-analyzer-term-list li span{border:0;padding-left:0}}

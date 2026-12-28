@@ -3,7 +3,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright, expect
 from pathlib import Path
 
-root=Path(__file__).resolve().parent.parent/"dist"
+root=Path(os.environ.get("CAREEROS_THEME_DIST",str(Path(__file__).resolve().parent.parent/"dist")))
 class SPA(SimpleHTTPRequestHandler):
  def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(root),**kwargs)
  def do_GET(self):
@@ -46,7 +46,9 @@ def respond(route):
  elif path=="/api/resume-analysis/me":
   data={"status":"RESUME_REQUIRED","message":"No PDF recorded.","checklist":[],"targetRole":"","roleMentions":[],"roleNotFound":[],"profileMentions":[],"profileNotFound":[]}
   if state["resumeReady"]:data.update(status="READY",version="synthetic-v1",targetRole="Backend Engineer",academicStage="3rd Year",uploadedAt="2026-12-23T00:00:00",reviewScore=60,roleCoverage=50,profileCoverage=100,checklist=[{"title":"Projects","found":True,"guidance":"Document projects."},{"title":"Education","found":False,"guidance":"Add education."}],roleMentions=["Java"],roleNotFound=["SQL"],profileMentions=["Java"],strengths=["Project signal"],gaps=["Education section"],summary="Synthetic document evidence",narrative="Reviewed synthetic text only.",nextMilestone="Practice SQL")
- elif path=="/api/resources/me":data={"status":"ROLE_REQUIRED","message":"Choose a role when ready.","targetRole":"","resources":[],"supportedRoles":roles}
+ elif path=="/api/resources/me":
+  data={"status":"READY" if state["ready"] else "ROLE_REQUIRED","message":"Synthetic reviewed resources","targetRole":"Backend Engineer" if state["ready"] else "","resources":[],"supportedRoles":roles,
+        "nextAction":"Practice SQL" if state["ready"] else None,"cards":[{"title":"Practice SQL","topic":"SQL","state":"NEXT","phase":1}] if state["ready"] else [{"title":"Practice Python","topic":"Python","state":"STARTER"},{"title":"Practice Git","topic":"Git","state":"STARTER"}]}
  elif path=="/api/opportunities/context":data={"configured":False,"suggestedRole":"Software Engineer","roles":roles,"cities":["India","Hyderabad"],"hasProfile":True,"recognizedRole":False,"declaredSkillCount":1,"dailyAttemptCap":5,"providerMonthlyCap":200}
  elif path.startswith("/api/portfolio/me"):
   key="projects"
@@ -68,17 +70,29 @@ def respond(route):
 def visit(page,path):
  page.goto(origin+path,wait_until="networkidle")
  page.wait_for_timeout(100)
- return page.locator("body").inner_text()
+ body=page.locator("body").inner_text()
+ assert "r\u00e9sum\u00e9" not in body.lower(),"Accented Resume spelling on "+path
+ return body
 def check(condition,label):
  assert condition,label
  reports.append("PASS "+label);print("PASS "+label,flush=True)
 with sync_playwright() as p:
- print("Launching Chromium",flush=True);browser=p.chromium.launch(executable_path=os.environ.get("CAREEROS_BROWSER_EXECUTABLE") or None,args=["--no-sandbox","--disable-dev-shm-usage","--single-process","--no-zygote"],headless=True,timeout=10000);print("Browser launched",flush=True)
+ print("Launching Chromium",flush=True);browser=p.chromium.launch(executable_path=os.environ.get("CAREEROS_BROWSER_EXECUTABLE") or None,args=["--no-sandbox","--disable-dev-shm-usage","--single-process","--no-zygote","--disable-gpu","--disable-software-rasterizer","--use-gl=disabled"],headless=True,timeout=10000);print("Browser launched",flush=True)
  context=browser.new_context(viewport={"width":1440,"height":900})
  context.route("**/*",respond)
  page=context.new_page()
  page.on("pageerror",lambda e:errors.append(str(e)))
  paths=["/dashboard","/profile","/profile/edit","/skill-gap","/roadmap","/resources","/projects","/project-intelligence","/resume-center","/ats","/resume-refinement","/jobs","/internships","/internship-analyzer","/application-tracker","/interview-prep","/progress","/copilot","/copilot?tab=guidance","/account-security","/company-readiness","/mentor"]
+ if "--light-theme-snapshot" in sys.argv:
+  import hashlib
+  snapshots={}
+  for path in paths:
+   visit(page,path)
+   values=page.evaluate("""()=>[...document.querySelectorAll('main,aside,header,.career-panel,.home-panel,.skill-development-card,.skill-development-subcard,button,a,input,select,textarea,h1,h2,h3')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(e=>{const s=getComputedStyle(e);return [e.tagName,s.color,s.backgroundColor,s.backgroundImage,s.borderTopColor,s.outlineColor,s.fontSize,s.borderRadius]})""")
+   snapshots[path]={"count":len(values),"sha256":hashlib.sha256(json.dumps(values).encode()).hexdigest()}
+  print("LIGHT_SNAPSHOT "+json.dumps(snapshots,sort_keys=True),flush=True)
+  check(not errors and not unexpected,"light snapshots without errors or external requests")
+  browser.close();sys.exit(0)
  if "--theme-only" in sys.argv:
   visit(page,"/dashboard")
   switch=page.get_by_role("button",name="Dark mode",exact=True)
@@ -92,6 +106,14 @@ with sync_playwright() as p:
   page.reload(wait_until="networkidle")
   expect(page.get_by_role("button",name="Dark mode",exact=True)).to_have_attribute("aria-pressed","true")
   check(True,"dark preference persists reload")
+  action=page.locator(".home-primary").first
+  base_color=action.evaluate("(e)=>getComputedStyle(e).backgroundColor")
+  action.hover();page.wait_for_timeout(220)
+  hover_color=action.evaluate("(e)=>getComputedStyle(e).backgroundColor")
+  check(base_color=="rgb(99, 83, 207)" and hover_color=="rgb(85, 68, 185)","dark lavender action and hover palette")
+  focus_toggle=page.get_by_role("button",name="Dark mode",exact=True)
+  focus_toggle.focus();page.keyboard.press("Tab");page.keyboard.press("Shift+Tab")
+  check(focus_toggle.evaluate("(e)=>getComputedStyle(e).outlineColor")=="rgb(194, 183, 255)" and focus_toggle.evaluate("(e)=>getComputedStyle(e).outlineStyle")!="none","dark keyboard focus outline remains visible")
   def inspect_theme():
    return page.evaluate(r"""()=>{
     const numbers=s=>(s.match(/[\d.]+/g)||[]).map(Number);
@@ -99,36 +121,45 @@ with sync_playwright() as p:
     const bg=e=>{let n=e;while(n){const st=getComputedStyle(n),cs=numbers(st.backgroundColor);if(cs.length>=3&&(cs.length===3||cs[3]>=.9))return cs;n=n.parentElement}return [17,19,30]};
     const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden";
     const h=[...document.querySelectorAll("h1")].filter(visible);
-    const headings=h.map(e=>{const fg=numbers(getComputedStyle(e).color),base=bg(e);return {ratio:(Math.max(lum(fg),lum(base))+.05)/(Math.min(lum(fg),lum(base))+.05),text:e.innerText}});
-    const surfaces=[...document.querySelectorAll(".career-panel,.home-panel,.home-topbar,.career-sidebar,.career-auth-card")].filter(visible).map(e=>lum(bg(e)));
-    return {heading:headings,brightSurfaces:surfaces.filter(v=>v>.25).length,body:lum(bg(document.body)),width:document.documentElement.scrollWidth,viewport:innerWidth}
+    const contrast=e=>{const fg=numbers(getComputedStyle(e).color),base=bg(e);return {ratio:(Math.max(lum(fg),lum(base))+.05)/(Math.min(lum(fg),lum(base))+.05),text:(e.innerText||e.getAttribute("aria-label")||e.getAttribute("placeholder")||"").trim().slice(0,80)}};
+    const headings=h.map(contrast);
+    const controls=[...document.querySelectorAll("button,a,input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea,.skill-development-tag,.home-stage,.home-welcome")].filter(e=>visible(e)&&!e.disabled&&getComputedStyle(e).opacity>=.9).map(contrast).filter(x=>x.text.length>0);
+    const weakControls=controls.filter(x=>x.ratio<4.5);
+    const surfaceColors=[...document.querySelectorAll(".career-panel,.home-panel,.home-topbar,.career-sidebar,.career-auth-card,.career-hero,.home-hero")].filter(visible).map(e=>bg(e));
+    const surfaces=surfaceColors.map(lum);
+    const tintedSurfaces=surfaceColors.filter(c=>Math.max(...c.slice(0,3))-Math.min(...c.slice(0,3))>2);
+    return {heading:headings,weakControls,controlCount:controls.length,brightSurfaces:surfaces.filter(v=>v>.25).length,tintedSurfaces:tintedSurfaces.length,body:lum(bg(document.body)),width:document.documentElement.scrollWidth,viewport:innerWidth}
    }""")
   for path in paths:
    visit(page,path);result=inspect_theme()
-   check(result["body"]<.10 and result["brightSurfaces"]==0 and all(h["ratio"]>=4.5 for h in result["heading"]),"dark desktop surface/heading contrast "+path+" "+str(result["heading"]))
+   check(result["body"]<.10 and result["brightSurfaces"]==0 and result["tintedSurfaces"]==0 and all(h["ratio"]>=4.5 for h in result["heading"]),"dark desktop surface/heading contrast "+path+" "+str(result["heading"]))
+   check(result["controlCount"]>0 and not result["weakControls"],"dark desktop readable controls "+path+" "+str(result["weakControls"]))
   state["profile"]=dict(profile,exploring=False,dreamRole="Backend Engineer")
   state["ready"]=True;state["resumeReady"]=True
-  for path in ["/skill-gap","/roadmap","/resume-center","/ats","/resume-refinement","/copilot?tab=insights"]:
+  for path in ["/dashboard","/profile/edit","/skill-gap","/roadmap","/resources","/resume-center","/ats","/resume-refinement","/copilot?tab=insights","/copilot?tab=guidance"]:
    visit(page,path);result=inspect_theme()
-   check(result["brightSurfaces"]==0 and all(h["ratio"]>=4.5 for h in result["heading"]),"dark populated evidence view "+path)
+   check(result["brightSurfaces"]==0 and result["tintedSurfaces"]==0 and all(h["ratio"]>=4.5 for h in result["heading"]),"dark populated evidence view "+path)
+   check(result["controlCount"]>0 and not result["weakControls"],"dark populated readable controls "+path+" "+str(result["weakControls"]))
+   if path=="/dashboard" and os.environ.get("CAREEROS_DARK_PREVIEW"):page.screenshot(path=os.environ["CAREEROS_DARK_PREVIEW"],full_page=False)
   state["profile"]=profile;state["ready"]=False;state["resumeReady"]=False
   page.set_viewport_size({"width":390,"height":844})
   for path in paths:
    visit(page,path);result=inspect_theme()
-   check(result["width"]<=result["viewport"]+2 and result["brightSurfaces"]==0,"dark mobile layout "+path)
+   check(result["width"]<=result["viewport"]+2 and result["brightSurfaces"]==0 and result["tintedSurfaces"]==0 and not result["weakControls"],"dark mobile layout/controls "+path+" "+str(result["weakControls"]))
   state["auth"]=False
   visit(page,"/");expect(page.get_by_role("button",name="Dark mode",exact=True)).to_have_attribute("aria-pressed","true")
   result=inspect_theme()
-  check(result["body"]<.10 and result["brightSurfaces"]==0,"dark sign-in matches device preference")
+  check(result["body"]<.10 and result["brightSurfaces"]==0 and result["tintedSurfaces"]==0 and not result["weakControls"],"dark sign-in matches device preference and readable controls "+str(result["weakControls"]))
   for path in ["/register","/verify-email","/reset-password"]:
    visit(page,path);result=inspect_theme()
-   check(result["body"]<.1 and all(h["ratio"]>=4.5 for h in result["heading"]),"dark closed-pilot auth route "+path)
+   check(result["body"]<.1 and all(h["ratio"]>=4.5 for h in result["heading"]) and not result["weakControls"],"dark closed-pilot auth route "+path+" "+str(result["weakControls"]))
   visit(page,"/")
   page.get_by_role("button",name="Dark mode",exact=True).click()
   expect(page.get_by_role("button",name="Dark mode",exact=True)).to_have_attribute("aria-pressed","false")
   check(page.evaluate("localStorage.getItem('careeros-theme')")=="light","return to light saved")
   page.reload(wait_until="networkidle");expect(page.get_by_role("button",name="Dark mode",exact=True)).to_have_attribute("aria-pressed","false")
   check(True,"light preference persists reload")
+  state["auth"]=True;visit(page,"/dashboard");check(page.locator(".home-shell").evaluate("(e)=>({bg:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color})")==light,"light palette unchanged after toggling back")
   check(not errors and not unexpected,"no uncaught errors or unhandled/external network")
   print("Theme checks complete. Mocked API calls:",len(network));browser.close();sys.exit(0)
  for path in paths:
@@ -225,7 +256,7 @@ with sync_playwright() as p:
  page.get_by_label("I reviewed the draft and confirm",exact=False).check()
  check(page.get_by_role("button",name="Download text draft").is_enabled(),"resume browser-only draft, version and confirmation")
  visit(page,"/resume-center")
- check(page.locator("input[type=file]").count()==0 and "uploads are disabled" in page.locator("body").inner_text().lower(),"hosted upload unavailable before file selection")
+ check(page.locator("input[type=file]").count()==0 and ("uploads are disabled" in page.locator("body").inner_text().lower() or "uploads are closed" in page.locator("body").inner_text().lower()),"hosted upload unavailable before file selection")
  visit(page,"/project-intelligence")
  check(page.get_by_role("button",name="Analyze Project").count()==0,"hosted repository fetch inaccessible")
  visit(page,"/account-security")

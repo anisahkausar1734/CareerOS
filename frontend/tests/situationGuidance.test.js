@@ -8,7 +8,8 @@ test("situation intent selects existing plan action and two supporting steps",()
  const r=guide("I have an interview coming up");
  assert.equal(r.kind,"recommendation");assert.equal(r.actions[0].path,"/interview-prep");assert.equal(r.actions.length,3);assert.equal(new Set(r.actions.map(x=>x.id)).size,3);
  assert.equal(guide("I'm looking for internships",{hosted:true}).actions[0].path,"/application-tracker");
- assert.equal(guide("I need a résumé",{hosted:true}).actions[0].path,"/resume-refinement");
+ assert.equal(guide("I need a resume",{hosted:true}).actions[0].path,"/resume-center?view=builder");
+ assert.equal(guide("I need a r\u00e9sum\u00e9",{hosted:true}).actions[0].path,"/resume-center?view=builder");
  assert.equal(guide("I want to build projects").actions[0].path,"/projects");
  assert.equal(guide("What is my roadmap?").actions[0].path,"/roadmap");
 });
@@ -21,9 +22,9 @@ test("no profile, exploration, unsupported roles, missing data and zero time rem
  assert.equal(guidanceForSituation(null,{},{},"Learn").actions[0].path,"/profile-setup");
  assert.equal(guidanceForSituation(null,{},{profileUnavailable:true},"Learn").actions[0].path,"/profile/edit");
  const p={...profile,currentYear:"1st Year",exploring:true,dreamRole:null};
- assert.equal(guide("What should I learn?",{},p).actions[0].path,"/roadmap?view=explore");
+ assert.equal(guide("What should I learn?",{},p).actions[0].path,"/career-explorer");
  const unsupported=guide("What skills should I learn?",{}, {...profile,dreamRole:"Civil Engineer"}, {roadmap:{status:"UNSUPPORTED_ROLE"}});
- assert.equal(unsupported.actions[0].path,"/roadmap?view=explore");assert.match(unsupported.notes.join(" "),/keep your goal/);
+ assert.equal(unsupported.actions[0].path,"/career-explorer");assert.match(unsupported.notes.join(" "),/keep your goal/);
  assert.equal(guide("I need a break").kind,"pause");
  assert.equal(guide("I want a project",{}, {...profile,weeklyHours:0}).kind,"pause");
  assert.match(guide("I want a project",{},profile,{}).notes.join(" "),/unavailable/);

@@ -1,3 +1,4 @@
+import {journeyTextError} from "./journeyInputs.js";
 export const REQUIREMENTS_LIMIT=5000;
 export const internshipAnalysisEndpoint="/api/internship-analysis/me";
 const list=x=>Array.isArray(x)?x:[];
@@ -5,7 +6,7 @@ const norm=s=>s.normalize("NFKC").trim().replace(/\s+/gu," ").toLowerCase();
 const valid=s=>typeof s==="string"&&s.length>=2&&s.length<=80&&!/[()/|]/.test(s)&&/\p{L}/u.test(s);
 function contains(text,term){const escaped=term.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");return new RegExp("(?<![\\p{L}\\p{N}_+#])"+escaped+"(?![\\p{L}\\p{N}_+#])","u").test(text);}
 export function compareRequirements(result,text){
- if(!result||typeof text!=="string"||!text.trim()||text.length>REQUIREMENTS_LIMIT)return null;
+ if(!result||journeyTextError(text,{label:"Requirements",max:REQUIREMENTS_LIMIT,required:true,multiline:true}))return null;
  const terms=new Map();
  function add(labels,field,status){
   for(const label of list(labels)){

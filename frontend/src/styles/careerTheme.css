@@ -164,7 +164,7 @@
 .career-auth-login .career-auth-card input {
   color: var(--career-ink); background: #fff; border: 1px solid #ddd9e9; border-radius: 8px; padding: 12px; font-size: 14px;
 }
-.career-auth-login .career-auth-card input::placeholder { color: #73788c; }
+.career-auth-login .career-auth-card input::placeholder { color: #626881; }
 .career-auth-login .career-auth-card button[type="submit"] { color: #fff; background: var(--career-brand-hover); border-radius: 8px; padding: 11px 14px; transform: none; }
 .career-auth-login .career-auth-card button[type="submit"]:hover { background: #5145cd; }
 @media(max-width:1023px) {

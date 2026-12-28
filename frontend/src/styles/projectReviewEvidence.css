@@ -1,0 +1,17 @@
+/* Evidence semantics: green for observed cues, blue for student-recorded context, coral for actionable missing
+   evidence, amber/neutral for unknown or conditional. Colors are not ratings. */
+.project-evidence-chip{display:inline-flex;align-items:center;gap:.25rem;max-width:100%;overflow-wrap:anywhere;border:1px solid var(--project-evidence-border);background:var(--project-evidence-bg);color:var(--project-evidence-ink);border-radius:.65rem;padding:.3rem .55rem;font-size:.75rem;font-weight:650;line-height:1.35}
+.project-evidence-chip--observed,.project-evidence-card--observed{--project-evidence-bg:#e9f6ee;--project-evidence-ink:#215e42;--project-evidence-border:#b4d9c3;--project-evidence-card:#f4faf6;--project-evidence-accent:#4c9873}
+.project-evidence-chip--needs,.project-evidence-card--needs{--project-evidence-bg:#fcebe8;--project-evidence-ink:#9e3434;--project-evidence-border:#e4b6ae;--project-evidence-card:#fff7f5;--project-evidence-accent:#cc746d}
+.project-evidence-chip--unknown,.project-evidence-card--unknown{--project-evidence-bg:#fbf1d9;--project-evidence-ink:#74510d;--project-evidence-border:#e6d0a0;--project-evidence-card:#fffaf0;--project-evidence-accent:#c09a52}
+.project-evidence-chip--conditional,.project-evidence-card--conditional{--project-evidence-bg:#eeeeF3;--project-evidence-ink:#484653;--project-evidence-border:#d5d3df;--project-evidence-card:#faf9fc;--project-evidence-accent:#a59eae}
+.project-evidence-card{background:var(--project-evidence-card);border:1px solid var(--project-evidence-border);border-left:3px solid var(--project-evidence-accent);border-radius:.85rem;padding:1rem}
+.project-evidence-mark{color:var(--project-evidence-ink);font-weight:700}
+.project-interview-checklist summary:focus-visible{outline:2px solid var(--career-brand);outline-offset:4px;border-radius:.3rem}
+html[data-career-theme="dark"] .project-evidence-chip--observed,html[data-career-theme="dark"] .project-evidence-card--observed{--project-evidence-bg:#19352c;--project-evidence-ink:#a5edc3;--project-evidence-border:#365b49;--project-evidence-card:#202b24;--project-evidence-accent:#72c69a}
+html[data-career-theme="dark"] .project-evidence-chip--needs,html[data-career-theme="dark"] .project-evidence-card--needs{--project-evidence-bg:#40272a;--project-evidence-ink:#ffc2bb;--project-evidence-border:#744446;--project-evidence-card:#302225;--project-evidence-accent:#da8c85}
+html[data-career-theme="dark"] .project-evidence-chip--unknown,html[data-career-theme="dark"] .project-evidence-card--unknown{--project-evidence-bg:#3b3020;--project-evidence-ink:#ffe0a4;--project-evidence-border:#685436;--project-evidence-card:#2b261f;--project-evidence-accent:#c6a66b}
+html[data-career-theme="dark"] .project-evidence-chip--conditional,html[data-career-theme="dark"] .project-evidence-card--conditional{--project-evidence-bg:#2e2e2e;--project-evidence-ink:#d5d5d5;--project-evidence-border:#555;--project-evidence-card:#242424;--project-evidence-accent:#888}
+
+.project-evidence-chip--recorded,.project-evidence-card--recorded{--project-evidence-bg:#edf1f9;--project-evidence-ink:#34476b;--project-evidence-border:#cbd4e3;--project-evidence-card:#f5f7fb;--project-evidence-accent:#8497b4}
+html[data-career-theme="dark"] .project-evidence-chip--recorded,html[data-career-theme="dark"] .project-evidence-card--recorded{--project-evidence-bg:#29313f;--project-evidence-ink:#c4d6f1;--project-evidence-border:#4c5970;--project-evidence-card:#252930;--project-evidence-accent:#8da4c8}

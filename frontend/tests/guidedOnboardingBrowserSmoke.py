@@ -50,6 +50,7 @@ def respond(route):
   elif role:data.update(analysisStatus="UNSUPPORTED_ROLE",targetRole=role)
  elif path=="/api/resources/me":data={"status":"READY","targetRole":(state["profile"] or {}).get("dreamRole"),"cards":[{"title":"Practice SQL","category":"foundation","state":"CHECKED","practice":"Try a synthetic exercise","documentation":[]}],"supportedRoles":roles,"message":"Synthetic resources"}
  elif path=="/api/portfolio/me":data=[]
+ elif path=="/api/copilot/plans" and req.method=="GET":data=[]
  elif path=="/api/applications/me":data=[]
  elif path=="/api/resume-analysis/me":data={"status":"RESUME_REQUIRED"}
  else:unexpected.append(path);status=501
@@ -93,7 +94,7 @@ with sync_playwright() as p:
  expect(inline).to_be_visible()
  assert page.locator(".skill-picker").evaluate("(e)=>e.nextElementSibling?.id==='profile-evidence-heading' || e.nextElementSibling?.querySelector('#profile-evidence-heading')!==null"),"evidence must sit below skills"
  resume=inline.get_by_role("button",name="Save profile & open Resume Center")
- portfolio=inline.get_by_role("button",name="Save profile & open Project Portfolio")
+ portfolio=inline.get_by_role("button",name="Save profile & open Project Intelligence")
  expect(resume).to_be_visible();expect(portfolio).to_be_visible()
  writes=lambda: [x for x in seen if x[0] in ("POST","PUT") and x[1].startswith("/api/student-profile")]
  before=len(writes())
@@ -101,7 +102,15 @@ with sync_playwright() as p:
  name.fill("");resume.click()
  expect(page).to_have_url(origin+"/profile-setup")
  assert len(writes())==before,"invalid setup must not submit or navigate"
+ name.fill("123")
+ resume.click()
+ expect(name).to_have_attribute("aria-invalid","true")
+ assert len(writes())==before
  name.fill("Fictional Student")
+ year.fill("20X9");resume.click()
+ expect(year).to_have_attribute("aria-invalid","true")
+ assert len(writes())==before
+ year.fill("2029")
  page.get_by_role("radio",name="I have a career goal in mind").check()
  portfolio.click()
  expect(page).to_have_url(origin+"/profile-setup")
@@ -112,7 +121,7 @@ with sync_playwright() as p:
  expect(page).to_have_url(origin+"/profile-setup");assert state["profile"] is None
  state["failSave"]=False;resume.click()
  expect(page).to_have_url(origin+"/resume-center")
- expect(page.get_by_text("PDF uploads are disabled in the closed synthetic pilot.",exact=False)).to_be_visible()
+ expect(page.get_by_text("PDF uploads are closed in this synthetic pilot.",exact=False)).to_be_visible()
  expect(page.locator('input[type="file"]')).to_have_count(0)
  assert state["profile"]["skills"]==["Python","AutoCAD"],state["profile"]["skills"]
  assert state["profile"]["nextGoal"]=="EXPLORE_CAREERS"
@@ -122,13 +131,24 @@ with sync_playwright() as p:
  visit(page,"/profile/edit")
  inline=page.get_by_role("region",name="Add evidence (optional)")
  expect(inline).to_be_visible()
- page.get_by_label("Hours you can spend each week (optional)").fill("4")
- state["failSave"]=True;inline.get_by_role("button",name="Save profile & open Project Portfolio").click()
+ hours=page.get_by_label("Hours you can spend each week (optional)")
+ hours.fill("2.5")
+ before=len(writes());inline.get_by_role("button",name="Save profile & open Project Intelligence").click()
+ expect(hours).to_have_attribute("aria-invalid","true");assert len(writes())==before
+ hours.fill("4")
+ page.get_by_text("Optional private details · not needed for your plan",exact=True).click()
+ phone=page.get_by_label("Phone number (optional; not used for sign-in)")
+ student=page.get_by_label("Self-reported student ID (optional; not verified)")
+ phone.fill("123");student.fill("...")
+ inline.get_by_role("button",name="Save profile & open Project Intelligence").click()
+ expect(phone).to_have_attribute("aria-invalid","true");expect(student).to_have_attribute("aria-invalid","true");assert len(writes())==before
+ phone.fill("+91 98765-43210");student.fill("AU/2028-01")
+ state["failSave"]=True;inline.get_by_role("button",name="Save profile & open Project Intelligence").click()
  expect(page.get_by_role("alert")).to_contain_text("Could not save your plan")
  expect(page).to_have_url(origin+"/profile/edit")
- state["failSave"]=False;inline.get_by_role("button",name="Save profile & open Project Portfolio").click()
+ state["failSave"]=False;inline.get_by_role("button",name="Save profile & open Project Intelligence").click()
  expect(page).to_have_url(origin+"/projects")
- expect(page.get_by_role("heading",name="Project Portfolio",exact=True)).to_be_visible()
+ expect(page.get_by_role("heading",name="Project Intelligence",exact=True)).to_be_visible()
  assert state["profile"]["weeklyHours"]==4 and state["profile"]["interests"]==["Robotics, AI","Electronics"]
  assert "interests" not in json.loads(writes()[-1][2])
  assert not any(x[0] in ("POST","PUT") and ("portfolio" in x[1] or "resumes/upload" in x[1]) for x in seen),"evidence navigation must not create/upload evidence"
@@ -137,7 +157,12 @@ with sync_playwright() as p:
  expect(page).to_have_url(origin+"/resume-center")
  visit(page,"/dashboard")
  expect(page.get_by_role("region",name="Optional onboarding evidence")).to_have_count(0)
- print("PASS edit inline destinations, failed PUT stays, preserves saved interests and no evidence write or duplicate post-save prompt")
+ print("PASS edit inline destinations, malformed hours/phone/ID block save, failed PUT stays, preserves saved interests and no evidence write")
+ if os.environ.get("CAREEROS_PROFILE_VALIDATION_ONLY")=="1":
+  assert state["profile"]["phoneNumber"]=="+91 98765-43210" and state["profile"]["studentId"]=="AU/2028-01"
+  assert not errors and not unexpected,(errors,unexpected)
+  print("PASS targeted setup and edit input-validation workflow; no unexpected outbound requests")
+  browser.close();raise SystemExit(0)
  panel=page.locator(".next-copilot")
  expect(panel.get_by_role("heading",name="Here’s your starting point")).to_be_visible()
  expect(panel.get_by_text("CSE",exact=True)).to_be_visible()
@@ -176,7 +201,7 @@ with sync_playwright() as p:
  print("PASS first-year confirmation, local-only uncertain situation, all 11 paths, shortlist, compare and explicit role selection")
  visit(page,"/dashboard")
  panel=page.locator(".next-copilot")
- panel.get_by_role("button",name="Skip to my saved plan").click()
+ panel.get_by_role("button",name="Show my next steps").click()
  expect(panel.get_by_role("heading",name="Review your role skill gaps")).to_be_visible()
  panel.get_by_role("link",name="Open Skill Gap",exact=True).click()
  expect(page).to_have_url(origin+"/skill-gap")
@@ -187,7 +212,7 @@ with sync_playwright() as p:
  expect(page).to_have_url(origin+"/roadmap")
  visit(page,"/dashboard")
  panel=page.locator(".next-copilot")
- panel.get_by_role("button",name="Skip to my saved plan").click()
+ panel.get_by_role("button",name="Show my next steps").click()
  expect(panel.get_by_role("heading",name="Work on the next roadmap milestone")).to_be_visible()
  panel.get_by_role("link",name="Open Roadmap",exact=True).click()
  expect(page).to_have_url(origin+"/roadmap")
@@ -197,25 +222,26 @@ with sync_playwright() as p:
  expect(page.get_by_text("Milestone checked and saved privately.",exact=True)).to_be_visible()
  page.get_by_role("navigation",name="Suggested learning sequence").get_by_role("link",name="3. Learning Resources").click()
  expect(page).to_have_url(origin+"/resources")
+ expect(page.get_by_role("heading",name="Learning Resources",exact=True)).to_be_visible()
  expect(page.get_by_role("heading",name="Practice SQL",exact=True)).to_be_visible()
  visit(page,"/dashboard")
- panel=page.locator(".next-copilot");panel.get_by_role("button",name="Skip to my saved plan").click()
+ panel=page.locator(".next-copilot");panel.get_by_role("button",name="Show my next steps").click()
  expect(panel.get_by_role("heading",name="Practice with Learning Resources")).to_be_visible()
  print("PASS current unsaved gap, saved gap, checked roadmap, actual page links and next-resource progression")
  panel.get_by_role("button",name="Back to question").click()
  panel.get_by_label("Describe your situation (optional)").fill("I have projects and want an internship")
  panel.get_by_role("button",name="Guide me").click()
  expect(panel.get_by_role("heading",name="Which priority matters most?")).to_be_visible()
- panel.get_by_role("button",name="I need a résumé",exact=True).click()
+ panel.get_by_role("button",name="I need a resume",exact=True).click()
  expect(panel.get_by_role("link",name="Open Resume Studio")).to_have_attribute("href","/resume-refinement")
  panel.get_by_role("link",name="Open Career Copilot").click()
  expect(page).to_have_url(origin+"/copilot?tab=guidance")
- cp=page.locator(".next-copilot")
- expect(cp.get_by_role("heading",name="Here’s your starting point")).to_be_visible()
- cp.get_by_role("button",name="That’s right, continue").click()
- cp.get_by_label("Describe your situation (optional)").fill("I have an interview coming up")
- cp.get_by_role("button",name="Guide me").click()
- expect(cp.get_by_role("link",name="Open Interview Prep")).to_have_attribute("href","/interview-prep")
+ cp=page.get_by_role("region",name="Guided mode workspace")
+ expect(cp.get_by_role("region",name="Your Career Context")).to_be_visible()
+ cp.get_by_role("button",name="Explore more priorities").click()
+ cp.get_by_role("button",name="Prepare for interviews",exact=False).click()
+ cp.get_by_role("button",name="Generate plan",exact=True).click()
+ expect(cp.get_by_role("region",name="Career action plan").locator('a[href="/interview-prep"]').first).to_be_visible()
  print("PASS selected role adapts plan, ambiguous input clarifies, full Copilot shares guidance")
  state["profile"]["interests"]=["Robotics, AI","Electronics"]
  visit(page,"/profile/edit")
@@ -228,6 +254,12 @@ with sync_playwright() as p:
  expect(page.get_by_text("Manage optional saved interests",exact=True)).to_be_visible()
  expect(page.get_by_label("Interests (optional, comma-separated)")).not_to_be_visible()
  page.get_by_role("radio",name="Prepare for placements",exact=True).check()
+ page.get_by_text("Optional private details · not needed for your plan",exact=True).click()
+ phone=page.get_by_label("Phone number (optional; not used for sign-in)")
+ phone.fill("123")
+ before=len(writes());page.get_by_role("button",name="Save changes").click()
+ expect(phone).to_have_attribute("aria-invalid","true");assert len(writes())==before
+ phone.fill("+91 98765-43210")
  page.get_by_role("button",name="Save changes").click()
  expect(page).to_have_url(origin+"/dashboard")
  assert state["profile"]["nextGoal"]=="PREPARE_PLACEMENTS"
@@ -255,13 +287,13 @@ with sync_playwright() as p:
  page.get_by_role("radio",name="Learn skills",exact=True).check()
  page.get_by_role("button",name="Save changes").click()
  expect(page).to_have_url(origin+"/dashboard")
- panel=page.locator(".next-copilot");panel.get_by_role("button",name="Skip to my saved plan").click()
+ panel=page.locator(".next-copilot");panel.get_by_role("button",name="Show my next steps").click()
  expect(panel.get_by_text("CareerOS does not currently have a reviewed role checklist",exact=False)).to_be_visible()
  visit(page,"/profile/edit")
  page.get_by_label("Hours you can spend each week (optional)").fill("0")
  page.get_by_role("button",name="Save changes").click()
  expect(page).to_have_url(origin+"/dashboard")
- panel=page.locator(".next-copilot");panel.get_by_role("button",name="Skip to my saved plan").click()
+ panel=page.locator(".next-copilot");panel.get_by_role("button",name="Show my next steps").click()
  expect(panel.get_by_role("heading",name="Adjust your availability when ready")).to_be_visible()
  assert state["profile"]["skills"]==["AutoCAD"]
  print("PASS higher studies, unsupported role, edited skills and zero-hours pause")
@@ -280,10 +312,10 @@ with sync_playwright() as p:
  expect(page).to_have_url(origin+"/dashboard")
  assert state["profile"]["skills"]==[] and state["profile"]["dreamRole"] is None and state["profile"]["nextGoal"]==""
  expect(page.get_by_role("region",name="Optional onboarding evidence")).to_have_count(0)
- print("PASS completely optional skills, résumé, project evidence and career goal")
+ print("PASS completely optional skills, resume, project evidence and career goal")
  state["profile"]=None
  visit(page,"/profile-setup")
- page.get_by_role("button",name="Save profile & open Project Portfolio").click()
+ page.get_by_role("button",name="Save profile & open Project Intelligence").click()
  expect(page).to_have_url(origin+"/projects")
  assert state["profile"]["skills"]==[]
  state["profile"]=None

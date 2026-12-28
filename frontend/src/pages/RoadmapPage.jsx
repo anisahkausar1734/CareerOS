@@ -1,7 +1,10 @@
+import {PageHeader} from "../components/PageLayout.jsx";
+import AiFeatureLink from "../components/copilot/AiFeatureLink.jsx";
 import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {Link,useSearchParams} from "react-router-dom";
 import LearningSequenceLinks from "../components/LearningSequenceLinks.jsx";
 import RoadmapExplorer from "../components/RoadmapExplorer.jsx";
+import RoadmapLearningHub from "../components/RoadmapLearningHub.jsx";
 import axios from "axios";
 import {Map,Target,CheckCircle2,BookOpen,FolderGit2,ArrowRight,RefreshCw,Clock3} from "lucide-react";
 import {getAccount,subscribeAccount} from "../services/session.js";
@@ -53,7 +56,7 @@ function PracticeItem({item,starter,busy,onUpdate,localChecked,onLocal}){
   <div className="flex flex-wrap gap-2 justify-between"><h3 className="font-bold">{item.title}</h3><span className={"skill-development-tag "+(checked?"recorded":"")}>{saved?"✓ Milestone saved":localChecked?"✓ Practice marked":effortLabel(item.minutes)+(starter?" starter idea":" practice estimate")}</span>{item.carried&&!checked&&<span className="skill-development-tag">Carried forward</span>}</div>
   <p className="text-sm">{final?(idea?idea.task:detail.activity):"Focus on these smaller practice actions. Use a tiny fictional example and continue the remaining work in a later session."}</p>
   {!starter||!final?<ul className="space-y-1 text-sm list-disc pl-5">{item.actions.map(action=><li key={action}>{action}</li>)}</ul>:<p className="text-sm"><strong>Start with:</strong> {item.actions[0]}. The whole milestone may need multiple sessions.</p>}
-  {idea&&<><div className="flex flex-wrap gap-2">{idea.skills.map(skill=><span key={skill} className="skill-development-tag">{skill}</span>)}</div>{idea.remainingLearning>0&&<p className={muted+" text-xs"}>Complete the preceding learning in practice first; {idea.remainingLearning} learning milestones are still unchecked.</p>}<Link className={secondary} to="/projects">Open Project Portfolio <ArrowRight size={14}/></Link></>}
+  {idea&&<><div className="flex flex-wrap gap-2">{idea.skills.map(skill=><span key={skill} className="skill-development-tag">{skill}</span>)}</div>{idea.remainingLearning>0&&<p className={muted+" text-xs"}>Complete the preceding learning in practice first; {idea.remainingLearning} learning milestones are still unchecked.</p>}<Link className={secondary} to="/projects">Open Project Intelligence <ArrowRight size={14}/></Link></>}
   {final?<><p className="text-sm"><strong>Done when:</strong> {idea?idea.criterion:detail.criterion}</p><label className="flex gap-2 items-start text-sm font-medium cursor-pointer"><input type="checkbox" disabled={busy} checked={saved} onChange={e=>onUpdate(step,e.target.checked)} className="accent-[#7367F0] w-5 h-5 shrink-0" aria-label={step.title+" completed"}/> {saved?"Milestone completed (saved, self-reported)":"Mark whole milestone complete only when done"}</label></>:<label className="flex gap-2 items-start text-sm font-medium cursor-pointer"><input type="checkbox" disabled={busy||saved} checked={checked} onChange={e=>onLocal(item,e.target.checked)} className="accent-[#7367F0] w-5 h-5 shrink-0" aria-label={item.title+" practice checked"}/> {saved?"Whole milestone already saved; no dated session history.":"Mark this practice step done (this page only; not a saved skill milestone)"}</label>}
   {checked&&<QuickQuiz item={item}/>}
   <Link className="skill-development-textlink" to={detail.resourcePath}>Study resources ↗</Link>
@@ -114,7 +117,7 @@ function SuggestedProjects({plan,profile,alreadyInWeek}){
      <p className="text-sm">{idea.task}</p><p className="text-sm"><strong>Done when:</strong> {idea.criterion}</p>
      {profile?.currentYear==="4th Year"&&<p className={muted+" text-sm"}>Keep the scope small enough to document useful evidence alongside application and interview preparation; do not assume an exact graduation deadline.</p>}
      {profile?.weeklyHours===0&&<p className={muted+" text-sm"}>You have set zero weekly hours; save this idea for when you have time.</p>}
-     <Link className={primary} to={idea.path}>Open Project Portfolio <ArrowRight size={16}/></Link>
+     <Link className={primary} to={idea.path}>Open Project Intelligence <ArrowRight size={16}/></Link>
    </article>)}
    <p className={muted+" text-xs"}>Project ideas do not assess your portfolio or repositories, declare skills, create records, or check the roadmap automatically. All work can be local with fictional data.</p>
  </section>
@@ -161,13 +164,11 @@ export default function RoadmapPage(){
  }
  const ready=plan?.status==="READY",exploreByDefault=["ROLE_REQUIRED","UNSUPPORTED_ROLE"].includes(plan?.status);
  const showExplore=!loading&&!error&&(search.get("view")==="explore"||exploreByDefault);
- return <main className="career-workspace skill-development min-h-screen bg-[#F5F3F8]"><div className="career-content skill-development-content space-y-5">
-  <header className="career-hero rounded-3xl p-7 md:p-9 bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] text-white">
-   <p className="text-xs font-bold uppercase tracking-widest">Your learning journey · Step 2</p><h1 className="text-3xl md:text-4xl font-bold mt-2 flex gap-3 items-center"><Map/> Career Roadmap</h1><p className="mt-3 max-w-2xl">Turn current skill gaps into manageable practice milestones, at your own pace.</p>
-  </header>
+ return <main className="career-workspace skill-development min-h-screen"><div className="career-content career-feature-content skill-development-content space-y-5">
+  <PageHeader icon={Map} title="Career Roadmap" description="Turn current skill gaps into manageable practice milestones, at your own pace." actions={<><button type="button" disabled={loading||busy} onClick={load} className="career-page-action career-page-action--secondary"><RefreshCw size={16}/> Refresh from profile</button><AiFeatureLink feature="ROADMAP" className="career-page-action career-page-action--secondary">AI guidance</AiFeatureLink></>}/>
   <div className="flex flex-wrap gap-2">
-   <button type="button" disabled={loading||busy} onClick={load} className={secondary}><RefreshCw size={16}/> Refresh from profile</button>
    {plan&&!exploreByDefault&&<button type="button" onClick={()=>setSearch(showExplore?{}:{view:"explore"})} className={secondary}>{showExplore?"Back to roadmap":"Explore career directions"}</button>}
+   <Link to="/career-explorer" className={secondary}>Discover or compare career paths</Link>
    <Link to="/skill-gap" className={secondary}><Target size={16}/> View Skill Gap Analysis</Link>
   </div>
   {loading&&<p role="status" className={card}>Loading your roadmap…</p>}
@@ -178,8 +179,9 @@ export default function RoadmapPage(){
   {ready&&!showExplore&&<>
    <Overview plan={plan} profile={profile} profileLoading={profileLoading}/>
    <LearningSequenceLinks current="roadmap"/>
+   <RoadmapLearningHub plan={plan} profile={profile} profileLoading={profileLoading}/>
    <WeeklyPractice key={plan.planToken+":"+String(profile?.weeklyHours)} plan={plan} profile={profile} profileLoading={profileLoading} busy={busy} onUpdate={update} requestedWeek={search.get("week")} onWeek={index=>setSearch({week:String(index+1)})}/>
-   <section className={card+" space-y-3"}><h2 className="text-xl font-bold flex gap-2 items-center"><BookOpen size={21}/> Use your learning in practice</h2><p className={muted+" text-sm"}>Optional next steps outside this plan. Use the independent learning, portfolio and preparation pages rather than repeating their work here.</p><div className="flex flex-wrap gap-2"><Link className={primary} to="/resources">Open Learning Resources <ArrowRight size={16}/></Link><Link className={secondary} to="/projects"><FolderGit2 size={16}/> Project Portfolio</Link><Link className={secondary} to="/interview-prep"><CheckCircle2 size={16}/> Interview Prep</Link>{["3rd Year","4th Year"].includes(profile?.currentYear)&&<Link className={secondary} to="/application-tracker">Application Tracker</Link>}</div></section>
+   <section className={card+" space-y-3"}><h2 className="text-xl font-bold flex gap-2 items-center"><BookOpen size={21}/> Use your learning in practice</h2><p className={muted+" text-sm"}>Optional next steps outside this plan. Use the independent learning, portfolio and preparation pages rather than repeating their work here.</p><div className="flex flex-wrap gap-2"><Link className={primary} to="/resources">Open Learning Resources <ArrowRight size={16}/></Link><Link className={secondary} to="/projects"><FolderGit2 size={16}/> Project Intelligence</Link><Link className={secondary} to="/interview-prep"><CheckCircle2 size={16}/> Interview Prep</Link>{["3rd Year","4th Year"].includes(profile?.currentYear)&&<Link className={secondary} to="/application-tracker">Application Tracker</Link>}</div></section>
   </>}
  </div></main>
 }

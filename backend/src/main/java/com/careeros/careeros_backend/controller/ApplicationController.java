@@ -26,7 +26,7 @@ public class ApplicationController {
     ) {
         request.setEmail(AccountAccess.ownOrReject(request.getEmail()));
 
-        return applicationService.addApplication(request);
+        return applicationService.visible(applicationService.addApplication(request));
     }
 
     @GetMapping("/{email}")
@@ -41,23 +41,25 @@ public class ApplicationController {
     @PutMapping("/{id}")
     public Application updateStatus(
             @PathVariable String id,
-            @RequestParam String status
+            @RequestParam String status,
+            @RequestParam(name="expectedRevision",required=false) Long expectedRevision
     ) {
         ownershipGuard.application(id);
 
-        return applicationService.updateStatus(
+        return applicationService.visible(applicationService.updateStatus(
                 id,
-                status
-        );
+                status,expectedRevision
+        ));
     }
 
     @DeleteMapping("/{id}")
     public void deleteApplication(
-            @PathVariable String id
+            @PathVariable String id,
+            @RequestParam(name="expectedRevision",required=false) Long expectedRevision
     ) {
         ownershipGuard.application(id);
 
-        applicationService.deleteApplication(id);
+        applicationService.deleteApplication(id,expectedRevision);
     }
     @GetMapping("/me")
     public org.springframework.http.ResponseEntity<List<Application>> listOwn(){
@@ -66,6 +68,6 @@ public class ApplicationController {
 
     @PutMapping("/{id}/details")
     public Application editOwn(@PathVariable String id,@RequestBody ApplicationRequest request){
-        return applicationService.editApplication(AccountAccess.currentEmail(),id,request);
+        return applicationService.visible(applicationService.editApplication(AccountAccess.currentEmail(),id,request));
     }
 }

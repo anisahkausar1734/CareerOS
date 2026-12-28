@@ -19,7 +19,7 @@ test("all years no target or no skills offer small exploration steps without sco
  for(const currentYear of ["1st Year","2nd Year","3rd Year","4th Year","Unknown"]){
   const base={currentYear,graduationYear:2026,weeklyHours:4};
   const empty=startingPoint({analysisStatus:"ROLE_REQUIRED",currentSkills:[],supportedRoles:roles},base,2026);
-  assert.equal(empty.actions.length,3);assert.match(empty.activity,/tiny/);assert.equal(empty.actions[0].path,"/roadmap?view=explore");assert.equal(empty.directions.length,11);
+  assert.equal(empty.actions.length,3);assert.match(empty.activity,/tiny/);assert.equal(empty.actions[0].path,"/career-explorer");assert.equal(empty.directions.length,11);
   const known=startingPoint({analysisStatus:"ROLE_REQUIRED",currentSkills:["Python"],supportedRoles:roles},base);
   assert.equal(known.title,"Discover your skill directions");assert.ok(known.directions.some(d=>d.connections.length));
   assert.equal(known.timing.reason.length>0,true);

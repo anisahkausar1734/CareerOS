@@ -16,12 +16,13 @@ test("blank optional private fields serialize as explicit null, while entered va
  assert.match(form,/not verified/);
 });
 
-test("current PDF replace, delete, and legacy-only cleanup explain active database scope",()=>{
+test("owned PDF save, delete and legacy-only cleanup explain active database scope",()=>{
  const page=src("pages/ResumeCenterPage.jsx");
- assert.match(page,/if\(!window\.confirm\("This upload may replace/);
+ assert.match(page,/Save it privately in my portfolio when I review it/);
+ assert.match(page,/form.append\("initialOnly","true"\)/);
  assert.match(page,/if\(!window.confirm\(hasResume\?/);
  assert.match(page,/!IS_HOSTED_BUILD&&!hasResume&&data\?\.status==="RESUME_REQUIRED"/);
- assert.match(page,/Clear old résumé-related records/);
+ assert.match(page,/Clear old resume-related records/);
  assert.match(page,/PDF and its extracted text are stored in the configured CareerOS database/);
  assert.match(page,/Previously downloaded files, older backups, and prior third-party copies cannot be erased/);
  assert.match(page,/manually entered interview history are not erased/);
@@ -33,9 +34,9 @@ test("privacy records link only in allowed modes and honest export scope",()=>{
  assert.match(account,/!mailValidation&&<>/);
  assert.match(account,/Student-record export and erasure routes are closed/);
  assert.match(account,/Export and account erasure are disabled/);
- assert.match(account,/extracted résumé text where present/);
+ assert.match(account,/extracted resume text where present/);
  assert.match(account,/original PDF bytes, shared caches and raw legacy provider payloads are excluded/);
- assert.match(account,/Browser-only résumé drafts and locally downloaded files are not in the database export/);
+ assert.match(account,/Browser-only resume drafts and locally downloaded files are not in the database export/);
  assert.match(account,/separate disposable, loopback-only single-instance synthetic privacy-validation database/);
  assert.match(account,/No public student privacy request process or published retention schedule/);
  assert.match(account,/to="\/profile\/edit"/);
@@ -43,8 +44,10 @@ test("privacy records link only in allowed modes and honest export scope",()=>{
 
 test("browser-only drafts, provider query, public repository, and outgoing links are disclosed",()=>{
  assert.match(src("pages/ResumeRefinementPage.jsx"),/browser memory and are not submitted to the server or any AI provider/);
- assert.match(src("components/jobs/OpportunityPage.jsx"),/chosen catalog role, location and selected work-mode, employment and experience filters to JSearch/);
- assert.match(src("components/jobs/OpportunityPage.jsx"),/Preferred company filtering stays within CareerOS/);
+ assert.match(src("components/jobs/OpportunityPage.jsx"),/Only necessary search parameters are sent to the external opportunity provider/);
+ assert.match(src("components/jobs/OpportunityPage.jsx"),/Filters only the currently retrieved listings, not every vacancy from that company\. No search request is made/);
  assert.match(src("pages/ProjectIntelligence/ProjectIntelligencePage.jsx"),/public repository owner\/name you deliberately submit is sent to GitHub/);
- assert.match(src("pages/LearningResourcesPage.jsx"),/generic search term, your IP address, browser information and any cookies or sign-in/);
+ assert.match(src("pages/LearningResourcesPage.jsx"),/No personal profile, private roadmap or search text you enter is attached/);
+ assert.match(src("pages/LearningResourcesPage.jsx"),/only a generic, reviewed topic phrase/);
+ assert.match(src("pages/LearningResourcesPage.jsx"),/your IP address, browser information and any cookies or sign-in/);
 });

@@ -46,11 +46,12 @@ test("session snapshots are immutable and bounded",()=>{
 });
 test("workspace only reads own reviewed evidence and never writes private draft or calls legacy endpoint",()=>{
  const source=readFileSync(new URL("../src/pages/ResumeRefinementPage.jsx",import.meta.url),"utf8");
- assert.match(source,/axios\.get\(API_ORIGIN\+resumeReviewEndpoint/);
- assert.doesNotMatch(source,/axios\.(post|put|delete|patch)|localStorage|sessionStorage|\/api\/resume-refinement|\/api\/resume-pdf/);
+ assert.match(source,/axios\.get\(API_ORIGIN\+path/);
+ assert.match(source,/post\(EDITABLE_ENDPOINT,form\)/);assert.match(source,/post\(EDITABLE_SAVED_ENDPOINT,null/);
+ assert.doesNotMatch(source,/axios\.(put|delete|patch)|localStorage|sessionStorage|\/api\/resume-refinement|\/api\/resume-pdf/);
  assert.match(source,/key=\{account\.email\}/);
  assert.match(source,/URL\.revokeObjectURL/);
- assert.match(source,/confirmed\?draftDownload\(draft\):null/);
+ assert.match(source,/approval!==draft/);
  const routes=readFileSync(new URL("../src/routes/AppRoutes.jsx",import.meta.url),"utf8");
  assert.match(routes,/path="\/resume-refinement"\s+element=\{<ProtectedRoute><ResumeRefinementPage/);
 });

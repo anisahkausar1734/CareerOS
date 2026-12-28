@@ -51,21 +51,37 @@ def report(text):print("PASS",text,flush=True)
 try:
     for _ in range(100):
         try:
-            with urllib.request.urlopen(origin,timeout=.5) as response:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(origin,timeout=.5) as response:
                 if response.status==200:break
         except OSError:time.sleep(.2)
     else:raise RuntimeError("Local Vite test server not ready")
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path=os.environ.get("CAREEROS_BROWSER_EXECUTABLE") or None,
-            args=["--no-sandbox","--disable-dev-shm-usage","--single-process","--no-zygote"],headless=True)
+            args=["--no-sandbox","--disable-dev-shm-usage","--single-process","--no-zygote","--disable-gpu","--disable-software-rasterizer","--use-gl=disabled"],headless=True)
         context=browser.new_context(viewport={"width":1200,"height":900});context.route("**/*",respond)
         page=context.new_page();page.on("pageerror",lambda exc:errors.append(str(exc)))
         page.goto(origin+"/",wait_until="networkidle")
         page.get_by_role("link",name="Register",exact=True).click()
+        page.get_by_label("Personal email").fill("a..b@example.test")
+        page.get_by_label("Password (at least 12 characters)").fill(PASSWORD)
+        before=len([p for m,p in calls if p=="/api/auth/signup"])
+        page.get_by_role("button",name="Create account",exact=True).click()
+        expect(page.get_by_label("Personal email")).to_have_attribute("aria-invalid","true")
+        assert len([p for m,p in calls if p=="/api/auth/signup"])==before
         page.get_by_label("Personal email").fill(EMAIL)
+        page.get_by_label("Password (at least 12 characters)").fill("é"*37)
+        page.get_by_role("button",name="Create account",exact=True).click()
+        expect(page.get_by_label("Password (at least 12 characters)")).to_have_attribute("aria-invalid","true")
+        assert len([p for m,p in calls if p=="/api/auth/signup"])==before
         page.get_by_label("Password (at least 12 characters)").fill(PASSWORD)
         page.get_by_role("button",name="Create account",exact=True).click()
         page.wait_for_url("**/verify-email")
+        page.get_by_label("One-time code").fill("INVALID")
+        page.get_by_label("New password (at least 12 characters)").fill(PASSWORD)
+        page.get_by_label("Confirm password").fill(PASSWORD)
+        page.get_by_role("button",name="Verify and set password").click()
+        expect(page.get_by_label("One-time code")).to_have_attribute("aria-invalid","true")
+        assert not state["verified"]
         page.get_by_label("One-time code").fill(VERIFY)
         page.get_by_label("New password (at least 12 characters)").fill(PASSWORD)
         page.get_by_label("Confirm password").fill(PASSWORD)

@@ -1,0 +1,2630 @@
+{
+  "version": "interview-practice-v1",
+  "questions": [
+    {
+      "id": "be-b1",
+      "category": "TECHNICAL",
+      "topic": "HTTP",
+      "level": "Beginner",
+      "role": "Backend Developer",
+      "prompt": "Explain the difference between GET, POST, PUT and DELETE in a REST API. Give one example of each.",
+      "kind": "WRITTEN",
+      "hint": "Think about what changes on the server.",
+      "checkpoints": [
+        "GET retrieves a representation; POST submits processing/creation; PUT replaces or creates at a target URI; DELETE removes an association/resource.",
+        "GET is safe; PUT and DELETE are idempotent in intended effect; POST usually is not."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "be-b2",
+      "category": "TECHNICAL",
+      "topic": "Databases",
+      "level": "Beginner",
+      "role": "Backend Developer",
+      "prompt": "When would you choose a relational database instead of a document database?",
+      "kind": "WRITTEN",
+      "hint": "Consider constraints and access patterns.",
+      "checkpoints": [
+        "Relational tables are useful for joins, constraints and transactions; document models suit aggregate-shaped data and flexible schemas.",
+        "Choose based on queries, consistency, indexing and operations, not a universal speed claim."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "be-b3",
+      "category": "TECHNICAL",
+      "topic": "API validation",
+      "level": "Beginner",
+      "role": "Backend Developer",
+      "prompt": "A signup API receives an invalid email and missing password. How should it respond?",
+      "kind": "WRITTEN",
+      "hint": "Separate client input errors from internal failures.",
+      "checkpoints": [
+        "Validate input on the server and return a clear 4xx response without creating the account.",
+        "Do not expose stack traces, log passwords or trust client validation alone."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "be-b4",
+      "category": "TECHNICAL",
+      "topic": "Authentication",
+      "level": "Beginner",
+      "role": "Backend Developer",
+      "prompt": "What is the difference between authentication and authorization?",
+      "kind": "WRITTEN",
+      "hint": "Identity versus permission.",
+      "checkpoints": [
+        "Authentication verifies identity; authorization checks permitted actions on each resource.",
+        "A signed-in user still cannot access another user's private record unless authorized."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "be-i1",
+      "category": "TECHNICAL",
+      "topic": "Transactions",
+      "level": "Intermediate",
+      "role": "Backend Developer",
+      "prompt": "Two clients buy the last item at the same time. How would you avoid selling it twice?",
+      "kind": "WRITTEN",
+      "hint": "Think atomic update or locking.",
+      "checkpoints": [
+        "Use an atomic conditional decrement where stock > 0, or a transaction with suitable locking/isolation.",
+        "Handle concurrency failures and retries; never rely solely on a prior read or frontend check."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "be-i2",
+      "category": "TECHNICAL",
+      "topic": "Pagination",
+      "level": "Intermediate",
+      "role": "Backend Developer",
+      "prompt": "Design pagination for an API that returns many frequently updated records.",
+      "kind": "WRITTEN",
+      "hint": "Consider stable ordering and cursor keys.",
+      "checkpoints": [
+        "Limit page size and sort by a stable unique key or timestamp plus unique ID.",
+        "Offset pagination can skip/duplicate entries when data changes; cursor pagination can be more stable with consistent ordering."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "be-i3",
+      "category": "TECHNICAL",
+      "topic": "Caching",
+      "level": "Intermediate",
+      "role": "Backend Developer",
+      "prompt": "How would you add a cache to a frequently requested product-details endpoint?",
+      "kind": "WRITTEN",
+      "hint": "Think key, expiry and invalidation.",
+      "checkpoints": [
+        "Cache by the correct public resource key, set expiry and invalidate/update when underlying data changes.",
+        "Distinguish stale data, cache misses, and private data; do not share user-specific responses indiscriminately."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "be-i4",
+      "category": "TECHNICAL",
+      "topic": "Testing",
+      "level": "Intermediate",
+      "role": "Backend Developer",
+      "prompt": "What tests would you write for an authenticated endpoint returning student-owned records?",
+      "kind": "WRITTEN",
+      "hint": "Test two accounts rather than one happy path.",
+      "checkpoints": [
+        "Exercise guest denial, own-record success, other-account denial, invalid IDs, and invalid payloads.",
+        "Test the actual server authorization path; client hiding is not an access control."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "be-a1",
+      "category": "TECHNICAL",
+      "topic": "Idempotency",
+      "level": "Advanced",
+      "role": "Backend Developer",
+      "prompt": "An order request times out after it may have succeeded. How do you design safe retries?",
+      "kind": "WRITTEN",
+      "hint": "Think operation key and durable result.",
+      "checkpoints": [
+        "Use a client operation ID or idempotency key tied to identity and request semantics; enforce uniqueness durably.",
+        "Return recorded outcome for retries and handle conflicting reuse; a timeout does not prove failure."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "be-a2",
+      "category": "TECHNICAL",
+      "topic": "Distributed systems",
+      "level": "Advanced",
+      "role": "Backend Developer",
+      "prompt": "Design a service that consumes events at least once. How handle duplicate processing and failures?",
+      "kind": "WRITTEN",
+      "hint": "Assume delivery can repeat.",
+      "checkpoints": [
+        "Use durable deduplication or naturally idempotent writes keyed by event identity.",
+        "Acknowledge only after durable processing; use bounded retries/dead-letter handling and monitoring."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "be-a3",
+      "category": "TECHNICAL",
+      "topic": "Performance",
+      "level": "Advanced",
+      "role": "Backend Developer",
+      "prompt": "A database-backed endpoint becomes slow at high traffic. How would you investigate before changing architecture?",
+      "kind": "WRITTEN",
+      "hint": "Measure, then isolate the bottleneck.",
+      "checkpoints": [
+        "Inspect latency percentiles, traces/query plans, connection pool, resource saturation and slow queries.",
+        "Reproduce under controlled load, change one thing, and compare metrics; avoid guessing indexes or cache benefits."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "be-a4",
+      "category": "TECHNICAL",
+      "topic": "Consistency",
+      "level": "Advanced",
+      "role": "Backend Developer",
+      "prompt": "A service updates a database and publishes an event. What can go wrong, and how could an outbox help?",
+      "kind": "WRITTEN",
+      "hint": "Consider a crash between the two writes.",
+      "checkpoints": [
+        "Write the business change and outbox row in one transaction; relay committed events asynchronously.",
+        "Delivery can repeat, so consumers must be idempotent; monitor stuck outbox records and failure recovery."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "fe-b1",
+      "category": "TECHNICAL",
+      "topic": "HTML",
+      "level": "Beginner",
+      "role": "Frontend Developer",
+      "prompt": "What is semantic HTML and why does it matter?",
+      "kind": "WRITTEN",
+      "hint": "Think meaning, not appearance.",
+      "checkpoints": [
+        "Use appropriate elements such as nav, main, headings and buttons according to their purpose.",
+        "Semantics help accessibility, keyboard interaction and document structure."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "fe-b2",
+      "category": "TECHNICAL",
+      "topic": "JavaScript",
+      "level": "Beginner",
+      "role": "Frontend Developer",
+      "prompt": "How do let, const and var differ?",
+      "kind": "WRITTEN",
+      "hint": "Consider scope and reassignment.",
+      "checkpoints": [
+        "let and const are block-scoped; var is function-scoped or global depending on context.",
+        "const prevents rebinding, not mutation of the referenced object; declarations differ in hoisting/initialization."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "fe-b3",
+      "category": "TECHNICAL",
+      "topic": "React",
+      "level": "Beginner",
+      "role": "Frontend Developer",
+      "prompt": "Explain props versus state in a React component.",
+      "kind": "WRITTEN",
+      "hint": "Think inputs and internal values.",
+      "checkpoints": [
+        "Props are passed from a parent and should be treated read-only; state represents component-managed data.",
+        "State updates schedule rendering; avoid direct mutation and derive values where possible."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "fe-b4",
+      "category": "TECHNICAL",
+      "topic": "CSS",
+      "level": "Beginner",
+      "role": "Frontend Developer",
+      "prompt": "How would you build a responsive card layout for narrow and wide screens?",
+      "kind": "WRITTEN",
+      "hint": "Use flexible layouts rather than fixed pixels.",
+      "checkpoints": [
+        "Use grid or flexbox with wrapping/adaptive columns and responsive spacing.",
+        "Check text overflow, viewport sizes and keyboard accessibility."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "fe-i1",
+      "category": "TECHNICAL",
+      "topic": "State effects",
+      "level": "Intermediate",
+      "role": "Frontend Developer",
+      "prompt": "A React search input triggers an API request on each keystroke. What problems can happen and how fix them?",
+      "kind": "WRITTEN",
+      "hint": "Look at frequency and request order.",
+      "checkpoints": [
+        "Debounce deliberate searches or use submit, and cancel/ignore stale requests.",
+        "Handle pending, error, empty and success states without showing out-of-order results."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "fe-i2",
+      "category": "TECHNICAL",
+      "topic": "Accessibility",
+      "level": "Intermediate",
+      "role": "Frontend Developer",
+      "prompt": "How would you make a modal accessible for keyboard users?",
+      "kind": "WRITTEN",
+      "hint": "Consider focus, Escape and labeling.",
+      "checkpoints": [
+        "Provide an accessible dialog name/role, focus management, Escape close and focus restoration.",
+        "Prevent interaction with background appropriately; test keyboard and screen-reader behavior."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "fe-i3",
+      "category": "TECHNICAL",
+      "topic": "Performance",
+      "level": "Intermediate",
+      "role": "Frontend Developer",
+      "prompt": "A React list of thousands of rows scrolls poorly. What would you measure and optimize?",
+      "kind": "WRITTEN",
+      "hint": "Separate rendering from network cost.",
+      "checkpoints": [
+        "Measure with browser profiling and React tools; paginate or virtualize where appropriate.",
+        "Avoid unnecessary renders/work, use stable keys, and verify accessibility and actual speed improvement."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "fe-i4",
+      "category": "TECHNICAL",
+      "topic": "Form security",
+      "level": "Intermediate",
+      "role": "Frontend Developer",
+      "prompt": "Why is hiding an admin button in the frontend not sufficient security?",
+      "kind": "WRITTEN",
+      "hint": "The browser is controlled by its user.",
+      "checkpoints": [
+        "Every protected API action needs server-side authentication and authorization.",
+        "Validate input on the server and avoid exposing secrets to browser JavaScript."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "fe-a1",
+      "category": "TECHNICAL",
+      "topic": "Rendering",
+      "level": "Advanced",
+      "role": "Frontend Developer",
+      "prompt": "Explain trade-offs between client rendering, server rendering and hydration.",
+      "kind": "WRITTEN",
+      "hint": "Compare initial content, interaction and complexity.",
+      "checkpoints": [
+        "Server-rendered HTML can improve initial content; hydration attaches client behavior; client rendering defers more work to browser.",
+        "Consider consistency, data loading, accessibility, caching, failure states and cost; measure rather than assume."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "fe-a2",
+      "category": "TECHNICAL",
+      "topic": "Concurrency",
+      "level": "Advanced",
+      "role": "Frontend Developer",
+      "prompt": "A user rapidly changes filters while one request fails and another succeeds. Design a robust state model.",
+      "kind": "WRITTEN",
+      "hint": "Track which request owns the current view.",
+      "checkpoints": [
+        "Use request identity/abort and ignore stale responses; distinguish current pending, success and failure.",
+        "Prevent stale errors overriding current data; test fast transitions and navigation."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "fe-a3",
+      "category": "TECHNICAL",
+      "topic": "Performance",
+      "level": "Advanced",
+      "role": "Frontend Developer",
+      "prompt": "Describe a process for improving slow interaction on a large dashboard.",
+      "kind": "WRITTEN",
+      "hint": "Start with evidence about long tasks.",
+      "checkpoints": [
+        "Measure real interaction latency and trace long main-thread tasks; inspect JS, rendering and network dependencies.",
+        "Split expensive work, reduce unnecessary updates, and verify metrics on representative devices."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "fe-a4",
+      "category": "TECHNICAL",
+      "topic": "Architecture",
+      "level": "Advanced",
+      "role": "Frontend Developer",
+      "prompt": "How would you split a large frontend into maintainable modules without duplicating state?",
+      "kind": "WRITTEN",
+      "hint": "Think feature boundaries and canonical state.",
+      "checkpoints": [
+        "Define feature-level responsibilities, shared primitives and explicit data contracts.",
+        "Keep one source of truth for state; avoid globalizing every value; test interfaces and failure modes."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "se-b1",
+      "category": "TECHNICAL",
+      "topic": "Data structures",
+      "level": "Beginner",
+      "role": "Software Engineer",
+      "prompt": "When would you choose an array/list over a hash map?",
+      "kind": "WRITTEN",
+      "hint": "Think order, keys and lookups.",
+      "checkpoints": [
+        "Arrays/lists are useful for ordered traversal/indexing; maps associate keys with values.",
+        "Hash map lookup is typically expected constant time, not guaranteed in every implementation/collision pattern."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "se-b2",
+      "category": "TECHNICAL",
+      "topic": "Complexity",
+      "level": "Beginner",
+      "role": "Software Engineer",
+      "prompt": "What is the time complexity of binary search and what assumption does it need?",
+      "kind": "WRITTEN",
+      "hint": "How much of the search space disappears each step?",
+      "checkpoints": [
+        "On sorted random-access data binary search halves the range each step, giving O(log n) comparisons.",
+        "Correctly handle boundaries and absent targets; sorting first has its own cost."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "se-b3",
+      "category": "TECHNICAL",
+      "topic": "OOP",
+      "level": "Beginner",
+      "role": "Software Engineer",
+      "prompt": "Explain encapsulation with a simple class design.",
+      "kind": "WRITTEN",
+      "hint": "Separate internal state from public operations.",
+      "checkpoints": [
+        "Expose controlled operations and enforce invariants instead of arbitrary state mutation.",
+        "Use access control to reduce coupling; encapsulation is not simply adding getters everywhere."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "se-b4",
+      "category": "TECHNICAL",
+      "topic": "Git",
+      "level": "Beginner",
+      "role": "Software Engineer",
+      "prompt": "How do you safely make and integrate a feature change using Git?",
+      "kind": "WRITTEN",
+      "hint": "Think branch, review and testing.",
+      "checkpoints": [
+        "Create a feature branch, make small commits, test, review diff and integrate into target branch.",
+        "Resolve conflicts carefully and maintain history; do not force-push shared branches casually."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "se-i1",
+      "category": "TECHNICAL",
+      "topic": "Algorithms",
+      "level": "Intermediate",
+      "role": "Software Engineer",
+      "prompt": "Given an array, how would you find two values that sum to a target?",
+      "kind": "WRITTEN",
+      "hint": "Track complements.",
+      "checkpoints": [
+        "Scan once, store previously seen values in a hash map/set and look up target minus current.",
+        "Expected O(n) time and O(n) space; handle duplicates and ensure distinct indices."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "se-i2",
+      "category": "TECHNICAL",
+      "topic": "Data structures",
+      "level": "Intermediate",
+      "role": "Software Engineer",
+      "prompt": "When do you use breadth-first search versus depth-first search?",
+      "kind": "WRITTEN",
+      "hint": "Consider path length and traversal memory.",
+      "checkpoints": [
+        "BFS explores level by level and finds shortest unweighted paths; DFS explores branches deeply.",
+        "Use visited state for cycles; runtime O(V+E) with adjacency lists; memory depends on frontier/stack."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "se-i3",
+      "category": "TECHNICAL",
+      "topic": "Testing",
+      "level": "Intermediate",
+      "role": "Software Engineer",
+      "prompt": "How would you test a function that parses a date string?",
+      "kind": "WRITTEN",
+      "hint": "Include boundaries and invalid input.",
+      "checkpoints": [
+        "Test expected formats, invalid dates, separators, leap years and ambiguous input.",
+        "Define timezone/local-date semantics and avoid relying on machine locale unless part of contract."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "se-i4",
+      "category": "TECHNICAL",
+      "topic": "Concurrency",
+      "level": "Intermediate",
+      "role": "Software Engineer",
+      "prompt": "What is a race condition? Give a practical mitigation.",
+      "kind": "WRITTEN",
+      "hint": "Think interleaving reads/writes.",
+      "checkpoints": [
+        "Outcome depends on timing of concurrent operations, e.g. read-modify-write counter lost updates.",
+        "Use synchronization, atomic operations, isolation or immutable data; test concurrent cases."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "se-a1",
+      "category": "TECHNICAL",
+      "topic": "Architecture",
+      "level": "Advanced",
+      "role": "Software Engineer",
+      "prompt": "Design a scalable job scheduler and describe failure handling.",
+      "kind": "WRITTEN",
+      "hint": "Separate submission, scheduling and execution.",
+      "checkpoints": [
+        "Use durable queue/job state, worker capacity controls, leases/timeouts, and monitoring.",
+        "Handle duplicate execution via idempotency, retries, cancellation and failure recovery."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "se-a2",
+      "category": "TECHNICAL",
+      "topic": "Algorithms",
+      "level": "Advanced",
+      "role": "Software Engineer",
+      "prompt": "How can a topological sort detect dependency cycles?",
+      "kind": "WRITTEN",
+      "hint": "Think indegrees or recursion colors.",
+      "checkpoints": [
+        "Kahn's algorithm repeatedly removes zero-indegree nodes; if fewer than V processed, graph has a cycle.",
+        "DFS with visiting/visited colors detects back edges; both O(V+E) with suitable representation."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "se-a3",
+      "category": "TECHNICAL",
+      "topic": "Reliability",
+      "level": "Advanced",
+      "role": "Software Engineer",
+      "prompt": "How would you roll out a change with a risky database schema migration?",
+      "kind": "WRITTEN",
+      "hint": "Compatibility before removal.",
+      "checkpoints": [
+        "Use additive/backward-compatible changes, controlled backfill, validate, switch reads/writes, then clean up.",
+        "Plan monitoring, backups/rollback and concurrent-version compatibility; avoid irreversible destructive steps early."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "se-a4",
+      "category": "TECHNICAL",
+      "topic": "Concurrency",
+      "level": "Advanced",
+      "role": "Software Engineer",
+      "prompt": "Explain a deadlock and how you could prevent it in code using multiple locks.",
+      "kind": "WRITTEN",
+      "hint": "Look for circular wait.",
+      "checkpoints": [
+        "Threads hold resources while waiting for others; a cycle can prevent progress.",
+        "Use consistent lock ordering, smaller critical sections or bounded timeouts with recovery; test contention."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ml-b1",
+      "category": "TECHNICAL",
+      "topic": "ML basics",
+      "level": "Beginner",
+      "role": "AI/ML Engineer",
+      "prompt": "Explain supervised and unsupervised learning with examples.",
+      "kind": "WRITTEN",
+      "hint": "Think labels.",
+      "checkpoints": [
+        "Supervised learning fits input-output examples such as labeled classification; unsupervised finds structure without target labels.",
+        "Evaluation and objectives differ; clustering does not inherently predict known labels."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ml-b2",
+      "category": "TECHNICAL",
+      "topic": "Evaluation",
+      "level": "Beginner",
+      "role": "AI/ML Engineer",
+      "prompt": "What is overfitting, and how can you detect it?",
+      "kind": "WRITTEN",
+      "hint": "Compare train with unseen data.",
+      "checkpoints": [
+        "A model captures training-specific patterns/noise and generalizes poorly.",
+        "Use validation/test separation and compare metrics; consider simpler models, regularization or more representative data."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ml-b3",
+      "category": "TECHNICAL",
+      "topic": "Classification",
+      "level": "Beginner",
+      "role": "AI/ML Engineer",
+      "prompt": "Explain precision and recall in a binary classifier.",
+      "kind": "WRITTEN",
+      "hint": "Think false positives and false negatives.",
+      "checkpoints": [
+        "Precision = TP/(TP+FP); recall = TP/(TP+FN), with care when denominators vanish.",
+        "Choose metrics/threshold according to the actual error costs."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ml-b4",
+      "category": "TECHNICAL",
+      "topic": "Data preprocessing",
+      "level": "Beginner",
+      "role": "AI/ML Engineer",
+      "prompt": "Why should you split training and test data before fitting a scaler or imputer?",
+      "kind": "WRITTEN",
+      "hint": "Avoid leaking test information.",
+      "checkpoints": [
+        "Fit preprocessing only on training data (and within each validation fold), then transform validation/test using fitted parameters.",
+        "Dependent observations or time series may require group/time splits rather than random splits."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ml-i1",
+      "category": "TECHNICAL",
+      "topic": "Imbalance",
+      "level": "Intermediate",
+      "role": "AI/ML Engineer",
+      "prompt": "A fraud classifier gets 99% accuracy on a 1% positive dataset. Is it good?",
+      "kind": "WRITTEN",
+      "hint": "Consider the always-negative baseline.",
+      "checkpoints": [
+        "Accuracy alone can be misleading; compare baseline, precision/recall, PR curve and error costs.",
+        "Choose thresholds on validation data and evaluate on held-out representative data."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ml-i2",
+      "category": "TECHNICAL",
+      "topic": "Model selection",
+      "level": "Intermediate",
+      "role": "AI/ML Engineer",
+      "prompt": "How would you compare a logistic regression model and a random forest fairly?",
+      "kind": "WRITTEN",
+      "hint": "Keep evaluation splits and metrics consistent.",
+      "checkpoints": [
+        "Use the same train/validation splits and suitable preprocessing in pipelines; tune only on validation or cross-validation.",
+        "Compare held-out performance, inference cost, interpretability and uncertainty."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ml-i3",
+      "category": "TECHNICAL",
+      "topic": "Feature engineering",
+      "level": "Intermediate",
+      "role": "AI/ML Engineer",
+      "prompt": "A dataset contains a field recorded after the outcome you want to predict. What is the risk?",
+      "kind": "WRITTEN",
+      "hint": "Ask whether the field is available at prediction time.",
+      "checkpoints": [
+        "It may leak target/future information and artificially inflate evaluation metrics.",
+        "Use only features available at intended prediction time, audit data lineage and split appropriately."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ml-i4",
+      "category": "TECHNICAL",
+      "topic": "Deployment",
+      "level": "Intermediate",
+      "role": "AI/ML Engineer",
+      "prompt": "What should you log or monitor after deploying a model?",
+      "kind": "WRITTEN",
+      "hint": "Think both system behavior and data.",
+      "checkpoints": [
+        "Monitor latency/errors, feature distribution/drift, missing data, and performance when legitimate labels become available.",
+        "Avoid logging sensitive raw inputs; document thresholds, retraining criteria and rollback."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ml-a1",
+      "category": "TECHNICAL",
+      "topic": "Experiment design",
+      "level": "Advanced",
+      "role": "AI/ML Engineer",
+      "prompt": "A model improved on random validation but failed in production. How investigate?",
+      "kind": "WRITTEN",
+      "hint": "Check temporal, feature and label differences.",
+      "checkpoints": [
+        "Audit train-serving feature parity, leakage, sampling, temporal/group splits and drift.",
+        "Compare stratified error slices and baseline; reproduce with time-aware held-out data and monitor real outcomes."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ml-a2",
+      "category": "TECHNICAL",
+      "topic": "Calibration",
+      "level": "Advanced",
+      "role": "AI/ML Engineer",
+      "prompt": "A classifier outputs 0.9 probabilities but only 60% of those cases are positive. What does this indicate?",
+      "kind": "WRITTEN",
+      "hint": "Discrimination and calibration differ.",
+      "checkpoints": [
+        "Predicted probabilities may be overconfident; assess reliability diagram and Brier/log loss.",
+        "Fit calibration on separate validation data, then evaluate on test; avoid assuming accuracy means calibration."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ml-a3",
+      "category": "TECHNICAL",
+      "topic": "Deployment reliability",
+      "level": "Advanced",
+      "role": "AI/ML Engineer",
+      "prompt": "How would you evaluate a new model before replacing an existing production model?",
+      "kind": "WRITTEN",
+      "hint": "Think offline and controlled online evaluation.",
+      "checkpoints": [
+        "Validate reproducible offline metrics and relevant slices; check latency, resource use and failure cases.",
+        "Use shadow/canary or appropriately designed experiments, monitor predefined guardrails and allow rollback."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ml-a4",
+      "category": "TECHNICAL",
+      "topic": "Reproducibility",
+      "level": "Advanced",
+      "role": "AI/ML Engineer",
+      "prompt": "How would you make a model training pipeline reproducible and auditable?",
+      "kind": "WRITTEN",
+      "hint": "Version inputs and environment.",
+      "checkpoints": [
+        "Record dataset provenance/splits, preprocessing, code/config, dependencies, random seeds and metric definitions.",
+        "Retain appropriate artifacts and document nondeterminism, limitations, access controls and evaluation."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "da-b1",
+      "category": "TECHNICAL",
+      "topic": "SQL",
+      "level": "Beginner",
+      "role": "Data Analyst",
+      "prompt": "How do INNER JOIN and LEFT JOIN differ?",
+      "kind": "WRITTEN",
+      "hint": "Which unmatched records survive?",
+      "checkpoints": [
+        "INNER JOIN returns matching pairs; LEFT JOIN preserves left rows with null right fields when unmatched.",
+        "Multiple matching right rows may multiply output; validate expected grain."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "da-b2",
+      "category": "TECHNICAL",
+      "topic": "Metrics",
+      "level": "Beginner",
+      "role": "Data Analyst",
+      "prompt": "What is the difference between mean and median? When prefer median?",
+      "kind": "WRITTEN",
+      "hint": "Think skew and outliers.",
+      "checkpoints": [
+        "Mean sums values divided by count; median is middle ordered value (average middle pair for ordinary even-sized numeric data).",
+        "Median is less sensitive to extreme values; choose based on question and distribution."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "da-b3",
+      "category": "TECHNICAL",
+      "topic": "Data cleaning",
+      "level": "Beginner",
+      "role": "Data Analyst",
+      "prompt": "What steps would you take with missing values and duplicated rows?",
+      "kind": "WRITTEN",
+      "hint": "First understand why and what counts as duplicate.",
+      "checkpoints": [
+        "Profile missing patterns, define the record grain and verify true duplicates before removing.",
+        "Choose documented handling based on the analysis; do not blindly replace missing values with zero."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "da-b4",
+      "category": "TECHNICAL",
+      "topic": "Visualization",
+      "level": "Beginner",
+      "role": "Data Analyst",
+      "prompt": "When would a line chart be a better choice than a bar chart?",
+      "kind": "WRITTEN",
+      "hint": "Think ordered time versus categories.",
+      "checkpoints": [
+        "Line charts show change over ordered/time values; bars compare discrete categories.",
+        "Use readable labels and suitable scales; avoid inventing trends from sparse data."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "da-i1",
+      "category": "TECHNICAL",
+      "topic": "SQL aggregation",
+      "level": "Intermediate",
+      "role": "Data Analyst",
+      "prompt": "How would you calculate monthly distinct active users from an event table?",
+      "kind": "WRITTEN",
+      "hint": "Group by a month and count unique users.",
+      "checkpoints": [
+        "Define active event, timezone and date bounds, derive month, COUNT(DISTINCT user_id).",
+        "Check null IDs, duplicate events, late data and consistency with metric definitions."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "da-i2",
+      "category": "TECHNICAL",
+      "topic": "Funnels",
+      "level": "Intermediate",
+      "role": "Data Analyst",
+      "prompt": "A signup conversion rate dropped. How would you investigate?",
+      "kind": "WRITTEN",
+      "hint": "Separate denominator, numerator and segment changes.",
+      "checkpoints": [
+        "Confirm event instrumentation and consistent cohort/window; calculate each funnel step and compare periods.",
+        "Drill by platform/source/region with adequate sample, rule out data issues and avoid assuming causal explanation."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "da-i3",
+      "category": "TECHNICAL",
+      "topic": "Dashboards",
+      "level": "Intermediate",
+      "role": "Data Analyst",
+      "prompt": "How do you prevent a dashboard from misleading users when filters change?",
+      "kind": "WRITTEN",
+      "hint": "Specify metric definitions and data grain.",
+      "checkpoints": [
+        "Display denominators, period, filters and refresh time; ensure joins/aggregations preserve grain.",
+        "Test totals under filters and null/zero situations; use meaningful scales and labels."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "da-i4",
+      "category": "TECHNICAL",
+      "topic": "Statistics",
+      "level": "Intermediate",
+      "role": "Data Analyst",
+      "prompt": "What does correlation tell you, and what does it not tell you?",
+      "kind": "WRITTEN",
+      "hint": "Association is not causation.",
+      "checkpoints": [
+        "Correlation describes statistical association (Pearson linear association); values may be affected by outliers/confounding.",
+        "It does not establish causation; investigate context, nonlinear patterns and experimental evidence."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "da-a1",
+      "category": "TECHNICAL",
+      "topic": "Experiments",
+      "level": "Advanced",
+      "role": "Data Analyst",
+      "prompt": "Design analysis of an A/B test for a checkout change.",
+      "kind": "WRITTEN",
+      "hint": "Define metric and unit of randomization before analysis.",
+      "checkpoints": [
+        "Specify primary metric, guardrails, hypothesis, randomization unit, sample-size/power and analysis window.",
+        "Check assignment/instrumentation and uncertainty; avoid peeking or unsupported causal claims."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "da-a2",
+      "category": "TECHNICAL",
+      "topic": "SQL window functions",
+      "level": "Advanced",
+      "role": "Data Analyst",
+      "prompt": "Find each customer's latest order without losing its other order fields. What are tie considerations?",
+      "kind": "WRITTEN",
+      "hint": "Use ranking within customer.",
+      "checkpoints": [
+        "ROW_NUMBER() OVER(PARTITION BY customer_id ORDER BY order_time DESC, order_id DESC), then filter row number 1.",
+        "Use deterministic tie-breaker; if all ties required, use appropriate rank/logic and document grain."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "da-a3",
+      "category": "TECHNICAL",
+      "topic": "Metrics engineering",
+      "level": "Advanced",
+      "role": "Data Analyst",
+      "prompt": "Two reports disagree on revenue. Describe a reconciliation plan.",
+      "kind": "WRITTEN",
+      "hint": "Compare definitions and source boundaries.",
+      "checkpoints": [
+        "Align gross/net, refunds, currency, timezone, order status and inclusion window.",
+        "Reconcile by grain/keys, examine late events and duplicates, document agreed source and validate samples."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "da-a4",
+      "category": "TECHNICAL",
+      "topic": "Bias",
+      "level": "Advanced",
+      "role": "Data Analyst",
+      "prompt": "A customer satisfaction survey has a low response rate. How would you report responsibly?",
+      "kind": "WRITTEN",
+      "hint": "Who is missing?",
+      "checkpoints": [
+        "Describe response rate and sampling frame; compare observable respondent characteristics with target population.",
+        "Consider nonresponse bias and uncertainty; avoid claiming representativeness solely from respondent mean."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ds-b1",
+      "category": "TECHNICAL",
+      "topic": "Statistics",
+      "level": "Beginner",
+      "role": "Data Scientist",
+      "prompt": "Explain a confidence interval and one common misinterpretation.",
+      "kind": "WRITTEN",
+      "hint": "Think repeated sampling.",
+      "checkpoints": [
+        "A frequentist 95% interval procedure covers the fixed true parameter in 95% of repeated samples under assumptions.",
+        "It is not a guarantee about an individual future observation or a 95% posterior probability for a fixed value."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ds-b2",
+      "category": "TECHNICAL",
+      "topic": "Modeling",
+      "level": "Beginner",
+      "role": "Data Scientist",
+      "prompt": "Explain regression versus classification and give a metric for each.",
+      "kind": "WRITTEN",
+      "hint": "Continuous outcome versus class.",
+      "checkpoints": [
+        "Regression predicts numeric values, with MAE/RMSE examples; classification predicts class or class probabilities.",
+        "Choose metrics based on error costs, imbalance and assumptions."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ds-b3",
+      "category": "TECHNICAL",
+      "topic": "Data exploration",
+      "level": "Beginner",
+      "role": "Data Scientist",
+      "prompt": "How would you start exploring an unfamiliar dataset?",
+      "kind": "WRITTEN",
+      "hint": "Understand data generation before modeling.",
+      "checkpoints": [
+        "Inspect schema, distributions, missingness, duplicates, record grain, labels and anomalies.",
+        "Document hypotheses and potential leakage; preserve held-out evaluation."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ds-b4",
+      "category": "TECHNICAL",
+      "topic": "Baselines",
+      "level": "Beginner",
+      "role": "Data Scientist",
+      "prompt": "Why compare a model with a simple baseline?",
+      "kind": "WRITTEN",
+      "hint": "A complex model is not automatically useful.",
+      "checkpoints": [
+        "Baseline provides an interpretable reference and highlights whether learning adds value.",
+        "Use consistent splits and metrics; complexity needs justified improvement."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ds-i1",
+      "category": "TECHNICAL",
+      "topic": "Hypothesis tests",
+      "level": "Intermediate",
+      "role": "Data Scientist",
+      "prompt": "What is a p-value, and what does it not mean?",
+      "kind": "WRITTEN",
+      "hint": "Condition on the null and model assumptions.",
+      "checkpoints": [
+        "Probability under the null hypothesis/model of a test statistic at least as extreme as observed.",
+        "It is not the probability the null is true or a measure of practical effect size."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ds-i2",
+      "category": "TECHNICAL",
+      "topic": "Validation",
+      "level": "Intermediate",
+      "role": "Data Scientist",
+      "prompt": "How would you validate a model predicting next week's demand?",
+      "kind": "WRITTEN",
+      "hint": "Respect temporal ordering.",
+      "checkpoints": [
+        "Train on past data, validate on later windows, optionally rolling-origin evaluation; avoid future leakage.",
+        "Compare naive seasonal baselines, relevant error metrics and uncertainty across time windows."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ds-i3",
+      "category": "TECHNICAL",
+      "topic": "Feature selection",
+      "level": "Intermediate",
+      "role": "Data Scientist",
+      "prompt": "Why can feature selection performed before cross-validation bias results?",
+      "kind": "WRITTEN",
+      "hint": "The validation data informs feature selection.",
+      "checkpoints": [
+        "Selecting with all data can leak validation labels/information and inflate performance.",
+        "Put selection and preprocessing inside each fold; evaluate final tuned model on untouched data."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ds-i4",
+      "category": "TECHNICAL",
+      "topic": "Measurement",
+      "level": "Intermediate",
+      "role": "Data Scientist",
+      "prompt": "A model works better for one customer segment than another. How evaluate the difference?",
+      "kind": "WRITTEN",
+      "hint": "Report segment-level errors and sample sizes.",
+      "checkpoints": [
+        "Inspect data quality, representation, labels, metrics and uncertainty for each segment.",
+        "Investigate causes and tradeoffs; do not make conclusions from tiny samples or aggregate score alone."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ds-a1",
+      "category": "TECHNICAL",
+      "topic": "Causal inference",
+      "level": "Advanced",
+      "role": "Data Scientist",
+      "prompt": "An observational analysis finds users who use a feature spend more. Can we infer the feature causes spending?",
+      "kind": "WRITTEN",
+      "hint": "Consider selection and confounding.",
+      "checkpoints": [
+        "Association may reflect self-selection, prior behavior or other confounders; not enough for causal claim.",
+        "Define causal estimand, use randomized experiment or defensible identification assumptions, test sensitivity."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ds-a2",
+      "category": "TECHNICAL",
+      "topic": "Uncertainty",
+      "level": "Advanced",
+      "role": "Data Scientist",
+      "prompt": "How would you quantify uncertainty for a metric on clustered customer records?",
+      "kind": "WRITTEN",
+      "hint": "Rows within customer may depend.",
+      "checkpoints": [
+        "Use appropriate independent sampling unit (cluster bootstrap or cluster-robust inference under assumptions).",
+        "Report interval construction and limitations; ordinary row bootstrap can understate uncertainty."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ds-a3",
+      "category": "TECHNICAL",
+      "topic": "Multiple testing",
+      "level": "Advanced",
+      "role": "Data Scientist",
+      "prompt": "You inspect 100 metrics and find several with p < 0.05. What concern arises?",
+      "kind": "WRITTEN",
+      "hint": "Chance false positives under many tests.",
+      "checkpoints": [
+        "Multiple comparisons increase false positives; distinguish exploratory and confirmatory analysis.",
+        "Predefine hypotheses, adjust appropriately (e.g. family-wise/FDR), report effect sizes and validate."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "ds-a4",
+      "category": "TECHNICAL",
+      "topic": "Drift",
+      "level": "Advanced",
+      "role": "Data Scientist",
+      "prompt": "How distinguish covariate shift from changes in outcome relationships after launch?",
+      "kind": "WRITTEN",
+      "hint": "Compare input distribution and conditional label relationship.",
+      "checkpoints": [
+        "Covariate shift changes P(X); concept drift changes P(Y|X); real changes may coexist.",
+        "Inspect distribution shifts, reliable labels, segment performance and pipeline changes; reassess or retrain only with evidence."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "apt-pct-1",
+      "category": "APTITUDE",
+      "topic": "Percentages",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "A ₹800 item has a 15% discount. What is the discounted price?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "15% of 800 is 120; 800 − 120 = ₹680."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "₹620"
+        },
+        {
+          "id": "2",
+          "label": "₹680"
+        },
+        {
+          "id": "3",
+          "label": "₹700"
+        },
+        {
+          "id": "4",
+          "label": "₹720"
+        }
+      ],
+      "correctOption": "2"
+    },
+    {
+      "id": "apt-ratio-1",
+      "category": "APTITUDE",
+      "topic": "Ratios",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "A class has 18 girls and 12 boys. What fraction of the class are girls?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "The total is 30; 18/30 simplifies to 3/5."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "2/5"
+        },
+        {
+          "id": "2",
+          "label": "3/5"
+        },
+        {
+          "id": "3",
+          "label": "3/2"
+        },
+        {
+          "id": "4",
+          "label": "5/3"
+        }
+      ],
+      "correctOption": "2"
+    },
+    {
+      "id": "apt-avg-1",
+      "category": "APTITUDE",
+      "topic": "Averages",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "The mean of 6, 8, 10 and x is 9. What is x?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "Total = 4 × 9 = 36; known sum = 24; x = 12."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "10"
+        },
+        {
+          "id": "2",
+          "label": "11"
+        },
+        {
+          "id": "3",
+          "label": "12"
+        },
+        {
+          "id": "4",
+          "label": "14"
+        }
+      ],
+      "correctOption": "3"
+    },
+    {
+      "id": "apt-time-1",
+      "category": "APTITUDE",
+      "topic": "Work rates",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "A completes a task in 6 hours and B in 3 hours. At constant independent rates, how long together?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "Combined rate is 1/6 + 1/3 = 1/2 task per hour, so 2 hours."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "1 hour"
+        },
+        {
+          "id": "2",
+          "label": "1.5 hours"
+        },
+        {
+          "id": "3",
+          "label": "2 hours"
+        },
+        {
+          "id": "4",
+          "label": "4.5 hours"
+        }
+      ],
+      "correctOption": "3"
+    },
+    {
+      "id": "apt-prob-1",
+      "category": "APTITUDE",
+      "topic": "Probability",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "Two fair six-sided dice are rolled. What is the probability that the sum equals 7?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "There are six ordered pairs totaling 7 among 36 equally likely outcomes: 6/36 = 1/6."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "1/12"
+        },
+        {
+          "id": "2",
+          "label": "1/6"
+        },
+        {
+          "id": "3",
+          "label": "1/5"
+        },
+        {
+          "id": "4",
+          "label": "7/36"
+        }
+      ],
+      "correctOption": "2"
+    },
+    {
+      "id": "apt-logic-1",
+      "category": "APTITUDE",
+      "topic": "Deduction",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "All metal samples in a box are labeled. Some labeled items are blue. Which conclusion follows?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "The blue labeled items need not be metal samples, so no color claim about metal follows."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "All metal samples are blue"
+        },
+        {
+          "id": "2",
+          "label": "Some metal samples are blue"
+        },
+        {
+          "id": "3",
+          "label": "No metal samples are blue"
+        },
+        {
+          "id": "4",
+          "label": "None of these color claims must follow"
+        }
+      ],
+      "correctOption": "4"
+    },
+    {
+      "id": "apt-seq-1",
+      "category": "APTITUDE",
+      "topic": "Patterns",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "For the stated rule add consecutive odd numbers starting with 3, what follows 2, 5, 10, 17?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "The differences are 3,5,7; the next difference is 9, giving 26."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "24"
+        },
+        {
+          "id": "2",
+          "label": "25"
+        },
+        {
+          "id": "3",
+          "label": "26"
+        },
+        {
+          "id": "4",
+          "label": "27"
+        }
+      ],
+      "correctOption": "3"
+    },
+    {
+      "id": "apt-rate-1",
+      "category": "APTITUDE",
+      "topic": "Speed and distance",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "A cyclist travels 20 km at 10 km/h and returns 20 km at 20 km/h. Average speed for the entire trip?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "Total distance 40 km; total time 2+1=3 h; average speed 40/3 km/h."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "13⅓ km/h"
+        },
+        {
+          "id": "2",
+          "label": "15 km/h"
+        },
+        {
+          "id": "3",
+          "label": "16 km/h"
+        },
+        {
+          "id": "4",
+          "label": "30 km/h"
+        }
+      ],
+      "correctOption": "1"
+    },
+    {
+      "id": "apt-bayes-1",
+      "category": "APTITUDE",
+      "topic": "Conditional probability",
+      "level": "Advanced",
+      "role": null,
+      "prompt": "Box A contains 3 red and 1 blue ball; box B contains 1 red and 3 blue balls. Choose a box uniformly, then a ball uniformly. Given red, probability the box was A?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "The two joint red probabilities are 3/8 and 1/8; conditional probability is (3/8)/(4/8)=3/4."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "1/4"
+        },
+        {
+          "id": "2",
+          "label": "1/2"
+        },
+        {
+          "id": "3",
+          "label": "2/3"
+        },
+        {
+          "id": "4",
+          "label": "3/4"
+        }
+      ],
+      "correctOption": "4"
+    },
+    {
+      "id": "apt-comb-1",
+      "category": "APTITUDE",
+      "topic": "Combinations",
+      "level": "Advanced",
+      "role": null,
+      "prompt": "From six distinct topics, how many unordered groups of three can be selected?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "6 choose 3 = 6!/(3!3!) = 20."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "18"
+        },
+        {
+          "id": "2",
+          "label": "20"
+        },
+        {
+          "id": "3",
+          "label": "36"
+        },
+        {
+          "id": "4",
+          "label": "120"
+        }
+      ],
+      "correctOption": "2"
+    },
+    {
+      "id": "apt-mixture-1",
+      "category": "APTITUDE",
+      "topic": "Weighted proportions",
+      "level": "Advanced",
+      "role": null,
+      "prompt": "Mix 200 mL of 20% solution with 300 mL of 40% solution; assume volumes add. What concentration results?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "Solute equivalent is 40+120 = 160 mL out of 500 mL, or 32%."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "28%"
+        },
+        {
+          "id": "2",
+          "label": "30%"
+        },
+        {
+          "id": "3",
+          "label": "32%"
+        },
+        {
+          "id": "4",
+          "label": "36%"
+        }
+      ],
+      "correctOption": "3"
+    },
+    {
+      "id": "apt-expect-1",
+      "category": "APTITUDE",
+      "topic": "Expected value",
+      "level": "Advanced",
+      "role": null,
+      "prompt": "A fair game pays ₹90 with probability 1/3, otherwise ₹0. If entry costs ₹35, what is expected net gain?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "Expected payout is 90/3=30; after the cost the net expectation is −₹5."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "−₹5"
+        },
+        {
+          "id": "2",
+          "label": "₹5"
+        },
+        {
+          "id": "3",
+          "label": "₹30"
+        },
+        {
+          "id": "4",
+          "label": "₹55"
+        }
+      ],
+      "correctOption": "1"
+    },
+    {
+      "id": "hr-intro-1",
+      "category": "HR",
+      "topic": "Self introduction",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Introduce yourself in about one minute for the opportunity you are considering.",
+      "kind": "WRITTEN",
+      "hint": "Choose only real context and one relevant example.",
+      "checkpoints": [
+        "State current education and direction briefly.",
+        "Give one truthful experience or learning example and what you contributed.",
+        "Connect your interest to the opportunity without inventing an achievement."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "hr-star-1",
+      "category": "HR",
+      "topic": "STAR: challenge",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Describe a real challenge you encountered in coursework, a project or another activity.",
+      "kind": "WRITTEN",
+      "hint": "Situation, task, action, result.",
+      "checkpoints": [
+        "Explain context and your responsibility, distinguishing team work from your own.",
+        "Describe your actual action and outcome; if there is no measured result, describe what changed or was learned."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "hr-feedback-1",
+      "category": "HR",
+      "topic": "Learning from feedback",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Describe a time you received constructive feedback. What did you do afterward?",
+      "kind": "WRITTEN",
+      "hint": "Use a genuine example, including what you changed.",
+      "checkpoints": [
+        "Explain the feedback fairly without sharing private details.",
+        "Describe your response, next action and the observed outcome or lesson."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "hr-conflict-1",
+      "category": "HR",
+      "topic": "Team disagreement",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "Describe a disagreement in a team and how you handled it, or explain how you would handle a hypothetical one if you have none.",
+      "kind": "WRITTEN",
+      "hint": "Listen, clarify constraints, then choose a principled action.",
+      "checkpoints": [
+        "Distinguish hypothetical answer from experience.",
+        "Explain the competing priorities, respectful discussion and how a decision could be tested."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "hr-priority-1",
+      "category": "HR",
+      "topic": "Prioritization",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "If a course deadline and an internship deliverable conflict, how would you plan your response?",
+      "kind": "WRITTEN",
+      "hint": "Consider commitments and communication without overpromising.",
+      "checkpoints": [
+        "Clarify urgency, scope and dependencies.",
+        "Propose a realistic schedule and transparent communication; do not promise impossible simultaneous delivery."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "research-question-1",
+      "category": "RESEARCH",
+      "topic": "Research question",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Turn an interesting topic into a specific, testable research question.",
+      "kind": "WRITTEN",
+      "hint": "Specify variables, scope and what evidence could challenge your idea.",
+      "checkpoints": [
+        "Define the question and measurable outcome.",
+        "Describe a feasible comparison, source or experiment, and possible limitations."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "research-method-1",
+      "category": "RESEARCH",
+      "topic": "Method and evidence",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Explain how you would compare two methods fairly in a small study.",
+      "kind": "WRITTEN",
+      "hint": "Hold relevant conditions constant where possible.",
+      "checkpoints": [
+        "Describe comparable data or experimental settings and metrics.",
+        "Record assumptions, uncertainty and alternative explanations."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "research-paper-1",
+      "category": "RESEARCH",
+      "topic": "Reading a paper",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "How would you decide if a paper supports a claim relevant to your proposed work?",
+      "kind": "WRITTEN",
+      "hint": "Read methods and results, not just abstract.",
+      "checkpoints": [
+        "Identify question, population/data, design and actual findings.",
+        "Evaluate limitations and distinguish association from causation; avoid overclaiming generalization."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "research-repro-1",
+      "category": "RESEARCH",
+      "topic": "Reproducibility",
+      "level": "Advanced",
+      "role": null,
+      "prompt": "What would you document so another student could reproduce a computation or experiment?",
+      "kind": "WRITTEN",
+      "hint": "Think inputs, procedures and environment.",
+      "checkpoints": [
+        "Record versioned code or methods, data provenance and parameters where appropriate.",
+        "Document ethical access limits, randomness, uncertainty and the exact evaluation procedure."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-ee-1",
+      "category": "CORE_ENGINEERING",
+      "topic": "Circuit fundamentals",
+      "level": "Beginner",
+      "role": "Electrical",
+      "prompt": "A 12 V ideal supply is connected to 4 Ω and 8 Ω resistors in series. Find circuit current and voltage across each.",
+      "kind": "WRITTEN",
+      "hint": "Use Ohm’s law and conservation of voltage.",
+      "checkpoints": [
+        "Total R = 12 Ω and I = 1 A.",
+        "Drops are 4 V and 8 V; the sum equals 12 V."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-ee-2",
+      "category": "CORE_ENGINEERING",
+      "topic": "Electrical power",
+      "level": "Intermediate",
+      "role": "Electrical",
+      "prompt": "Compare power dissipated by 10 Ω resistors connected separately to ideal 5 V and 10 V sources.",
+      "kind": "WRITTEN",
+      "hint": "Use P=V²/R.",
+      "checkpoints": [
+        "At 5 V, 2.5 W; at 10 V, 10 W.",
+        "Doubling voltage quadruples power for constant resistance. Real ratings and safety constraints matter."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-ece-1",
+      "category": "CORE_ENGINEERING",
+      "topic": "Digital logic",
+      "level": "Beginner",
+      "role": "Electronics",
+      "prompt": "Explain the difference between combinational and sequential logic. Give an example of each.",
+      "kind": "WRITTEN",
+      "hint": "Does output depend on stored state?",
+      "checkpoints": [
+        "Combinational output depends on present inputs (e.g., adder).",
+        "Sequential output depends on present inputs and stored state (e.g., register)."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-me-1",
+      "category": "CORE_ENGINEERING",
+      "topic": "Mechanics",
+      "level": "Beginner",
+      "role": "Mechanical",
+      "prompt": "A 2 kg object has a net force of 6 N horizontally. Under Newtonian assumptions, what is acceleration?",
+      "kind": "WRITTEN",
+      "hint": "Apply Newton’s second law to net force.",
+      "checkpoints": [
+        "a = F/m = 3 m/s² in the force direction.",
+        "Use net force, not an arbitrary applied force when other forces act."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-me-2",
+      "category": "CORE_ENGINEERING",
+      "topic": "Thermodynamics",
+      "level": "Intermediate",
+      "role": "Mechanical",
+      "prompt": "What is the difference between heat and work in the first law for a closed system?",
+      "kind": "WRITTEN",
+      "hint": "Both are energy transfer, not stored properties.",
+      "checkpoints": [
+        "Heat crosses due to temperature difference; work transfers via other mechanisms.",
+        "With work by system positive, ΔU = Q − W for a closed stationary system with negligible kinetic/potential changes."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-ce-1",
+      "category": "CORE_ENGINEERING",
+      "topic": "Statics",
+      "level": "Beginner",
+      "role": "Civil",
+      "prompt": "A simply supported 6 m beam carries a centered vertical 12 kN point load. Find vertical reactions under ideal supports.",
+      "kind": "WRITTEN",
+      "hint": "Use force and moment equilibrium.",
+      "checkpoints": [
+        "Symmetry and equilibrium give 6 kN upward at each support.",
+        "State assumptions: beam self-weight neglected and static load."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-ce-2",
+      "category": "CORE_ENGINEERING",
+      "topic": "Materials",
+      "level": "Intermediate",
+      "role": "Civil",
+      "prompt": "Distinguish engineering stress and engineering strain in a uniaxial tensile test.",
+      "kind": "WRITTEN",
+      "hint": "Use original area and original gauge length.",
+      "checkpoints": [
+        "Engineering stress = force/original cross-sectional area.",
+        "Engineering strain = extension/original gauge length; linear elasticity applies only where justified."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-chem-1",
+      "category": "CORE_ENGINEERING",
+      "topic": "Mass balance",
+      "level": "Beginner",
+      "role": "Chemical",
+      "prompt": "A steady non-reacting tank receives 10 kg/min and discharges one stream. What discharge gives constant mass?",
+      "kind": "WRITTEN",
+      "hint": "Accumulation equals inflow minus outflow.",
+      "checkpoints": [
+        "At steady state with no other streams, discharge is 10 kg/min.",
+        "For changing inventory, accumulation must be included."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-ece-2",
+      "category": "CORE_ENGINEERING",
+      "topic": "Sampling",
+      "level": "Intermediate",
+      "role": "Electronics",
+      "prompt": "Why must practical sampling choose an appropriate rate and anti-alias filtering?",
+      "kind": "WRITTEN",
+      "hint": "Think bandlimited signal and frequency overlap.",
+      "checkpoints": [
+        "Ideal Nyquist condition requires sampling above twice highest frequency of a strictly bandlimited signal.",
+        "Anti-alias filtering limits input bandwidth; practical transition bands require margin."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "project-explain-1",
+      "category": "PROJECT",
+      "topic": "Project overview",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Explain the purpose of your selected project and your actual contribution.",
+      "kind": "WRITTEN",
+      "hint": "Distinguish personal work from team work.",
+      "checkpoints": [
+        "Describe the actual problem, scope and intended user.",
+        "Explain what you personally implemented and what remains unverified."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "project-test-1",
+      "category": "PROJECT",
+      "topic": "Testing and debugging",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Describe one genuine test or debugging decision from your selected project.",
+      "kind": "WRITTEN",
+      "hint": "Use a concrete observation, not a hypothetical success claim.",
+      "checkpoints": [
+        "State the symptom, reproduction and your hypothesis.",
+        "Explain the change and how you checked whether it helped; acknowledge untested cases."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "project-tradeoff-1",
+      "category": "PROJECT",
+      "topic": "Trade-offs",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "Explain one technical decision and an alternative you considered in your selected project.",
+      "kind": "WRITTEN",
+      "hint": "Tie the trade-off to real constraints.",
+      "checkpoints": [
+        "Describe the decision and alternative.",
+        "Explain cost, reliability or maintainability trade-offs; do not claim measured benefits absent evidence."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "resume-evidence-1",
+      "category": "RESUME",
+      "topic": "Document evidence",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Choose a claim from the resume you selected and explain the concrete evidence supporting it.",
+      "kind": "WRITTEN",
+      "hint": "Only describe facts you can defend.",
+      "checkpoints": [
+        "State the claim in your own words.",
+        "Give a real action, artifact or outcome and explain its limits."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "resume-skill-1",
+      "category": "RESUME",
+      "topic": "Skill depth",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Choose a skill appearing in the selected resume. Explain one real example of using it and a limitation you encountered.",
+      "kind": "WRITTEN",
+      "hint": "A listed term is not proof of mastery.",
+      "checkpoints": [
+        "Explain where you used or practiced the skill.",
+        "Describe an actual challenge or honestly distinguish coursework from hands-on use."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "resume-gap-1",
+      "category": "RESUME",
+      "topic": "Clarification",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "Which statement in this resume could an interviewer reasonably ask you to clarify?",
+      "kind": "WRITTEN",
+      "hint": "Separate what is written from what actually happened.",
+      "checkpoints": [
+        "Identify the wording and why it may be ambiguous.",
+        "Prepare a truthful clarification, including any work you did not personally do."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "opp-criteria-1",
+      "category": "OPPORTUNITY",
+      "topic": "Requirements",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Choose one explicitly supplied opportunity requirement and explain the evidence you actually have for it.",
+      "kind": "WRITTEN",
+      "hint": "Keep mandatory and optional wording distinct.",
+      "checkpoints": [
+        "Quote or paraphrase the actual criterion.",
+        "Explain relevant documented evidence or acknowledge what is missing or unconfirmed."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "opp-fit-1",
+      "category": "OPPORTUNITY",
+      "topic": "Motivation",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Explain why the opportunity you selected interests you and one area you want to develop.",
+      "kind": "WRITTEN",
+      "hint": "Use actual opportunity details rather than guessing company policy.",
+      "checkpoints": [
+        "Connect genuine interests or work to a supplied responsibility.",
+        "State a realistic learning goal and avoid claiming employer expectations not documented."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "opp-clarify-1",
+      "category": "OPPORTUNITY",
+      "topic": "Questions for interviewer",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "Prepare two thoughtful questions about the documented opportunity.",
+      "kind": "WRITTEN",
+      "hint": "Ask to clarify actual work, selection or learning conditions.",
+      "checkpoints": [
+        "Identify a genuine unknown in the supplied description.",
+        "Ask a neutral question; do not assume a round, compensation or eligibility rule."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "apt-verbal-2",
+      "category": "APTITUDE",
+      "topic": "Verbal ability",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Choose the sentence with correct subject–verb agreement.",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "The singular subject is “list”; the intervening phrase “of tasks” does not change agreement."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "The list of tasks are ready."
+        },
+        {
+          "id": "2",
+          "label": "The list of tasks is ready."
+        },
+        {
+          "id": "3",
+          "label": "The list of tasks were ready."
+        },
+        {
+          "id": "4",
+          "label": "The list of tasks have ready."
+        }
+      ],
+      "correctOption": "2"
+    },
+    {
+      "id": "apt-verbal-3",
+      "category": "APTITUDE",
+      "topic": "Verbal inference",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "A note says: “The workshop is limited to enrolled participants. Registration does not guarantee a seat.” What follows?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "The note explicitly distinguishes registration from confirmed seating; no seat is guaranteed by registration alone."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "Every registered person has a seat."
+        },
+        {
+          "id": "2",
+          "label": "A non-enrolled person has a guaranteed seat."
+        },
+        {
+          "id": "3",
+          "label": "Registration alone is insufficient to establish a seat."
+        },
+        {
+          "id": "4",
+          "label": "No enrolled participant may attend."
+        }
+      ],
+      "correctOption": "3"
+    },
+    {
+      "id": "apt-table-2",
+      "category": "APTITUDE",
+      "topic": "Data interpretation",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "A fictional club records 12 participants Monday, 18 Tuesday and 15 Wednesday. What is the mean daily count?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "The three observations sum to 45; divide by three days to obtain 15."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "12"
+        },
+        {
+          "id": "2",
+          "label": "14"
+        },
+        {
+          "id": "3",
+          "label": "15"
+        },
+        {
+          "id": "4",
+          "label": "16"
+        }
+      ],
+      "correctOption": "3"
+    },
+    {
+      "id": "apt-table-3",
+      "category": "APTITUDE",
+      "topic": "Data interpretation",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "Team A completed 18 of 24 fictional tasks. Team B completed 20 of 30. Which completed a greater proportion?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "A completed 18/24 = 75%; B completed 20/30 ≈ 66.7%. A has the larger proportion, not the larger count."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "Team A"
+        },
+        {
+          "id": "2",
+          "label": "Team B"
+        },
+        {
+          "id": "3",
+          "label": "Both equal"
+        },
+        {
+          "id": "4",
+          "label": "Cannot compare ratios"
+        }
+      ],
+      "correctOption": "1"
+    },
+    {
+      "id": "apt-table-4",
+      "category": "APTITUDE",
+      "topic": "Data interpretation",
+      "level": "Advanced",
+      "role": null,
+      "prompt": "In a fictional dataset, 10 of 20 cases in group A have a label and 30 of 100 in group B have it. What is the combined proportion?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "Combined numerator is 40 and denominator 120; 40/120 = 1/3. Do not average group percentages without weighting."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "40%"
+        },
+        {
+          "id": "2",
+          "label": "33⅓%"
+        },
+        {
+          "id": "3",
+          "label": "30%"
+        },
+        {
+          "id": "4",
+          "label": "50%"
+        }
+      ],
+      "correctOption": "2"
+    },
+    {
+      "id": "apt-order-2",
+      "category": "APTITUDE",
+      "topic": "Analytical reasoning",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Three fictional tasks obey: X finishes before Y, and Z finishes after Y. Which order satisfies both?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "X precedes Y and Y precedes Z; the only satisfying listed order is X, Y, Z."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "Z, X, Y"
+        },
+        {
+          "id": "2",
+          "label": "Y, X, Z"
+        },
+        {
+          "id": "3",
+          "label": "X, Y, Z"
+        },
+        {
+          "id": "4",
+          "label": "Y, Z, X"
+        }
+      ],
+      "correctOption": "3"
+    },
+    {
+      "id": "apt-logic-2",
+      "category": "APTITUDE",
+      "topic": "Analytical reasoning",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "If a fictional report is approved, it has been reviewed. A report has not been reviewed. What follows under that rule?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "Approval implies review. The contrapositive is that not reviewed implies not approved; review alone does not imply approval."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "It has been approved."
+        },
+        {
+          "id": "2",
+          "label": "It has not been approved."
+        },
+        {
+          "id": "3",
+          "label": "It may be both approved and unreviewed."
+        },
+        {
+          "id": "4",
+          "label": "Every reviewed report is approved."
+        }
+      ],
+      "correctOption": "2"
+    },
+    {
+      "id": "apt-quant-2",
+      "category": "APTITUDE",
+      "topic": "Quantitative reasoning",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "A price rises by 20% from ₹500 and then falls by 20% of the new price. What is the final price?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "The new price is ₹600; a 20% decrease is ₹120, leaving ₹480. The percentage bases differ."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "₹400"
+        },
+        {
+          "id": "2",
+          "label": "₹480"
+        },
+        {
+          "id": "3",
+          "label": "₹500"
+        },
+        {
+          "id": "4",
+          "label": "₹520"
+        }
+      ],
+      "correctOption": "2"
+    },
+    {
+      "id": "apt-quant-3",
+      "category": "APTITUDE",
+      "topic": "Quantitative reasoning",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "A fictional account contains ₹1,000. At simple interest of 6% per year for 2 years, with no other transactions, what is the total?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "Simple interest equals 1000 × 0.06 × 2 = 120; adding it to the original amount gives ₹1,120."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "₹1,060"
+        },
+        {
+          "id": "2",
+          "label": "₹1,100"
+        },
+        {
+          "id": "3",
+          "label": "₹1,120"
+        },
+        {
+          "id": "4",
+          "label": "₹1,123.60"
+        }
+      ],
+      "correctOption": "3"
+    },
+    {
+      "id": "apt-code-2",
+      "category": "APTITUDE",
+      "topic": "Pseudocode interpretation",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Pseudocode initializes sum = 0, then adds each value from [2, 5, 3] once. What is sum afterward?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "The accumulator receives three additions: 0 + 2 + 5 + 3 = 10. No actual code execution is needed."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "3"
+        },
+        {
+          "id": "2",
+          "label": "5"
+        },
+        {
+          "id": "3",
+          "label": "7"
+        },
+        {
+          "id": "4",
+          "label": "10"
+        }
+      ],
+      "correctOption": "4"
+    },
+    {
+      "id": "apt-code-3",
+      "category": "APTITUDE",
+      "topic": "Pseudocode interpretation",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "Pseudocode sets count = 0. For each integer n in [1,2,3,4,5], if n is even, increment count. What is count?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "Only 2 and 4 meet the even condition. The counter increments twice."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "1"
+        },
+        {
+          "id": "2",
+          "label": "2"
+        },
+        {
+          "id": "3",
+          "label": "3"
+        },
+        {
+          "id": "4",
+          "label": "5"
+        }
+      ],
+      "correctOption": "2"
+    },
+    {
+      "id": "apt-code-4",
+      "category": "APTITUDE",
+      "topic": "Pseudocode interpretation",
+      "level": "Advanced",
+      "role": null,
+      "prompt": "A loop visits i = 1,2,3 and, for each i, visits j = 1 through i inclusive. It increments a counter once per pair. How many increments?",
+      "kind": "OBJECTIVE",
+      "hint": "Work it out independently before checking the explanation.",
+      "checkpoints": [
+        "The inner loop runs 1, 2 and 3 times respectively. The sum of visits is 6; this is a trace, not executed code."
+      ],
+      "options": [
+        {
+          "id": "1",
+          "label": "3"
+        },
+        {
+          "id": "2",
+          "label": "5"
+        },
+        {
+          "id": "3",
+          "label": "6"
+        },
+        {
+          "id": "4",
+          "label": "9"
+        }
+      ],
+      "correctOption": "3"
+    },
+    {
+      "id": "core-ee-3",
+      "category": "CORE_ENGINEERING",
+      "topic": "Power and energy",
+      "level": "Advanced",
+      "role": "Electrical",
+      "prompt": "Explain the difference between electrical power and energy using a hypothetical load rated at a constant 40 W for two hours.",
+      "kind": "WRITTEN",
+      "hint": "Power is energy per unit time; keep units distinct.",
+      "checkpoints": [
+        "Power is a rate in watts. Two hours at 40 W corresponds to 80 Wh, or 0.08 kWh.",
+        "This is an ideal paper calculation, not a measurement or instruction for connecting electrical equipment."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-ece-3",
+      "category": "CORE_ENGINEERING",
+      "topic": "Digital representation",
+      "level": "Advanced",
+      "role": "Electronics",
+      "prompt": "Why can a circuit using four binary bits represent only a limited number of distinct patterns?",
+      "kind": "WRITTEN",
+      "hint": "Count the combinations, then distinguish representation from interpretation.",
+      "checkpoints": [
+        "Four independent binary positions yield 2⁴ = 16 patterns.",
+        "Their numeric interpretation depends on encoding; the patterns alone do not establish a particular signed representation."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-me-3",
+      "category": "CORE_ENGINEERING",
+      "topic": "Mechanical measurement",
+      "level": "Advanced",
+      "role": "Mechanical",
+      "prompt": "Two classroom sketches describe the same length as 2.0 cm and 20 mm. Explain whether they agree and why measurement uncertainty matters.",
+      "kind": "WRITTEN",
+      "hint": "Convert units and consider precision.",
+      "checkpoints": [
+        "2.0 cm and 20 mm represent the same nominal length.",
+        "Precision and uncertainty depend on the measurement method and reported resolution; equal nominal values do not prove exact equality."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-ce-3",
+      "category": "CORE_ENGINEERING",
+      "topic": "Infrastructure evidence",
+      "level": "Advanced",
+      "role": "Civil",
+      "prompt": "In a hypothetical campus accessibility study, why would a sketch of a path not be enough to approve construction?",
+      "kind": "WRITTEN",
+      "hint": "Separate conceptual planning from professional validation.",
+      "checkpoints": [
+        "A sketch expresses intent but lacks verified survey, site, materials and applicable safety/accessibility evidence.",
+        "Real construction requires qualified review and relevant approvals; do not infer safe dimensions or load capacity from a sketch."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-chem-2",
+      "category": "CORE_ENGINEERING",
+      "topic": "Process accounting",
+      "level": "Intermediate",
+      "role": "Chemical",
+      "prompt": "A fictional non-reacting inventory starts at 80 abstract units, receives 25 and releases 15. What is the final inventory, assuming no other flows?",
+      "kind": "WRITTEN",
+      "hint": "Account for accumulation using abstract units.",
+      "checkpoints": [
+        "Final inventory = 80 + 25 − 15 = 90 units.",
+        "The simplified balance assumes all flows are measured and no other terms exist; this is not a chemical operating procedure."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-chem-3",
+      "category": "CORE_ENGINEERING",
+      "topic": "Model assumptions",
+      "level": "Advanced",
+      "role": "Chemical",
+      "prompt": "Why might a steady-state material balance not describe a changing hypothetical processing system?",
+      "kind": "WRITTEN",
+      "hint": "Consider accumulation over a time interval.",
+      "checkpoints": [
+        "At steady state, accumulation is zero under the model assumptions.",
+        "When inventory changes, accumulation must be included; a balance alone does not establish process safety or validate real equipment."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-bio-1",
+      "category": "CORE_ENGINEERING",
+      "topic": "Biological information",
+      "level": "Beginner",
+      "role": "Biotechnology",
+      "prompt": "What is the difference between a biological observation and an explanation of why it occurs?",
+      "kind": "WRITTEN",
+      "hint": "Separate the measured or recorded fact from a hypothesis.",
+      "checkpoints": [
+        "An observation states what was measured or seen.",
+        "An explanation proposes a mechanism and needs evidence; a pattern alone is not proof of a biological cause."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-bio-2",
+      "category": "CORE_ENGINEERING",
+      "topic": "Research data",
+      "level": "Intermediate",
+      "role": "Biotechnology",
+      "prompt": "A fictional table has missing values for several sample observations. Why should missing values not automatically be recorded as zero?",
+      "kind": "WRITTEN",
+      "hint": "Missing usually means unavailable, not a measured absence.",
+      "checkpoints": [
+        "Zero represents an actual value under a defined measurement; missing means no valid observation is available.",
+        "Report missingness, examine why values are absent and explain any justified treatment before comparison."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-bio-3",
+      "category": "CORE_ENGINEERING",
+      "topic": "Reproducibility",
+      "level": "Advanced",
+      "role": "Biotechnology",
+      "prompt": "What should a student record to make a purely computational analysis of synthetic biological-style data reproducible?",
+      "kind": "WRITTEN",
+      "hint": "Think data origin, code version, assumptions and evaluation.",
+      "checkpoints": [
+        "Record synthetic data generation, preprocessing, software/version, parameters and evaluation method.",
+        "State limitations and avoid claiming biological or clinical validity from synthetic results; actual sensitive or laboratory work needs authorized supervision."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-mat-1",
+      "category": "CORE_ENGINEERING",
+      "topic": "Materials properties",
+      "level": "Beginner",
+      "role": "Materials",
+      "prompt": "Explain why density and strength are different material properties.",
+      "kind": "WRITTEN",
+      "hint": "Mass per volume is not resistance to deformation or failure.",
+      "checkpoints": [
+        "Density is mass divided by volume.",
+        "Strength describes response to specified loading and test conditions; density alone does not establish strength."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-mat-2",
+      "category": "CORE_ENGINEERING",
+      "topic": "Property comparisons",
+      "level": "Intermediate",
+      "role": "Materials",
+      "prompt": "Two fictional material tables report different test temperatures. Why is directly ranking their strength values potentially misleading?",
+      "kind": "WRITTEN",
+      "hint": "Compare measurement conditions as well as reported values.",
+      "checkpoints": [
+        "Material behavior can depend on conditions, specimen and test method.",
+        "Meaningful comparison needs compatible conditions and criteria; do not select a real safety-critical material from an incompatible toy table."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-aero-1",
+      "category": "CORE_ENGINEERING",
+      "topic": "Systems thinking",
+      "level": "Beginner",
+      "role": "Aerospace",
+      "prompt": "Why is a civilian passenger aircraft best understood as interacting subsystems rather than one isolated component?",
+      "kind": "WRITTEN",
+      "hint": "Think of interfaces and shared requirements, not design calculations.",
+      "checkpoints": [
+        "Different systems serve different functions and depend on interfaces and constraints.",
+        "A local improvement may affect other requirements; professional validation evaluates the integrated civilian system."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-aero-2",
+      "category": "CORE_ENGINEERING",
+      "topic": "Documentation and assumptions",
+      "level": "Intermediate",
+      "role": "Aerospace",
+      "prompt": "A fictional textbook drawing shows a passenger cabin layout. What evidence is missing before it could represent an actual approved design?",
+      "kind": "WRITTEN",
+      "hint": "Distinguish a conceptual layout from certified engineering evidence.",
+      "checkpoints": [
+        "A conceptual drawing omits verified requirements, material/installation evidence and formal safety review.",
+        "Qualified engineers and relevant authorities would need appropriate validation; no design approval follows from a classroom sketch."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "core-aero-3",
+      "category": "CORE_ENGINEERING",
+      "topic": "Evidence and uncertainty",
+      "level": "Advanced",
+      "role": "Aerospace",
+      "prompt": "Why should an engineer distinguish a simplified classroom model from a validated model when discussing a civilian system?",
+      "kind": "WRITTEN",
+      "hint": "State scope, assumptions and independent verification.",
+      "checkpoints": [
+        "A simplified model addresses a limited question under idealized assumptions.",
+        "Validation requires applicable evidence and documented uncertainty; actual civilian system decisions require professional review, not extrapolation from a toy model."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "hr-communication-2",
+      "category": "HR",
+      "topic": "Clear communication",
+      "level": "Beginner",
+      "role": null,
+      "prompt": "Explain a familiar coursework concept to someone without your technical background.",
+      "kind": "WRITTEN",
+      "hint": "Use a short explanation, one analogy and check understanding.",
+      "checkpoints": [
+        "Explain the idea without changing its meaning or inventing results.",
+        "Use a simple example, state its limitation and invite a clarifying question."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "hr-group-2",
+      "category": "HR",
+      "topic": "Group discussion",
+      "level": "Intermediate",
+      "role": null,
+      "prompt": "In a fictional group discussion, two participants disagree about which campus service to prioritize. How would you contribute constructively?",
+      "kind": "WRITTEN",
+      "hint": "Clarify the shared problem and listen before proposing a solution.",
+      "checkpoints": [
+        "Summarize both viewpoints fairly, ask what evidence would help and propose a practical comparison.",
+        "Avoid interrupting or claiming consensus; reflect on whether your contribution helped the group decide."
+      ],
+      "options": [],
+      "correctOption": null
+    },
+    {
+      "id": "hr-group-3",
+      "category": "HR",
+      "topic": "Group discussion",
+      "level": "Advanced",
+      "role": null,
+      "prompt": "A fictional team is debating a proposal and has limited time. How would you communicate uncertainty and help the team reach a reasoned next step?",
+      "kind": "WRITTEN",
+      "hint": "Separate facts, assumptions and decisions.",
+      "checkpoints": [
+        "Identify what is confirmed, what is unknown and why the choice matters.",
+        "Suggest a bounded next step, invite disagreement and record unresolved questions instead of presenting assumptions as certainty."
+      ],
+      "options": [],
+      "correctOption": null
+    }
+  ]
+}

@@ -1,3 +1,6 @@
+import {PageHeader} from "../components/PageLayout.jsx";
+import AssessmentEvidencePanel from "../components/learning/AssessmentEvidencePanel.jsx";
+import AiFeatureLink from "../components/copilot/AiFeatureLink.jsx";
 import {useEffect,useRef,useState} from "react";
 import {Link,useNavigate} from "react-router-dom";
 import axios from "axios";
@@ -41,7 +44,7 @@ function StartingPoint({report,profile}){
     </article>)}
    </div>
    {!view.directions.length&&<p>No reviewed directions were returned. Revisit your own goal or refresh.</p>}
-   <Link to="/roadmap?view=explore" className={primary}>Browse, shortlist or optionally choose a direction <ArrowRight size={16}/></Link>
+   <Link to="/career-explorer" className={primary}>Browse, shortlist or optionally choose a direction <ArrowRight size={16}/></Link>
   </section>}
  </div>
 }
@@ -60,7 +63,7 @@ function GuidanceCards({report}){
    {cards.map(([icon,title,items])=><Card key={title} icon={icon} title={title}>{terms(items).length?<ul className="mt-3 space-y-2 list-disc pl-4 text-sm">{terms(items).map(item=><li key={item}>{item}</li>)}</ul>:<p className="text-sm mt-3 skill-development-muted">No guidance returned for this section. Refresh the current report to check again.</p>}</Card>)}
   </div>
   {market&&<div className="skill-development-subcard space-y-2"><h3 className="font-semibold text-sm">Related occupational context</h3><p className="text-xs skill-development-muted">U.S. Department of Labor O*NET occupation description, updated {market.updated}; not India-specific demand or an exact employer requirement.</p><ExternalLink url={market.url}>{market.title}</ExternalLink></div>}
-  <Link className={secondary} to="/internship-analyzer">Compare a requirement you choose <ArrowRight size={14}/></Link>
+  <Link className={secondary} to="/internships?mode=analyze">Compare a requirement you choose <ArrowRight size={14}/></Link>
  </section>
 }
 function CurrentReport({report,profile,portfolio,onContinue,onRefresh,saving,notice}){
@@ -104,7 +107,7 @@ function CurrentReport({report,profile,portfolio,onContinue,onRefresh,saving,not
   <GuidanceCards report={report}/>
   <div className="grid lg:grid-cols-2 gap-4">
    <Card icon={FolderGit2} title="Recommended Projects" description="A small next project or improvement, not a project quality assessment.">
-    {project?<div className="space-y-3 mt-4"><h3 className="font-semibold">{project.title}</h3><p className="text-sm">{project.task}</p><p className="skill-development-muted text-xs">{project.reason} Record the work only after you actually do it.</p><Link className={primary} to={project.path}>Open Project Portfolio <ArrowRight size={15}/></Link></div>:<p className="text-sm mt-4">Choose a learning topic first. Your independent portfolio is available anytime.</p>}
+    {project?<div className="space-y-3 mt-4"><h3 className="font-semibold">{project.title}</h3><p className="text-sm">{project.task}</p><p className="skill-development-muted text-xs">{project.reason} Record the work only after you actually do it.</p><Link className={primary} to={project.path}>Open Project Intelligence <ArrowRight size={15}/></Link></div>:<p className="text-sm mt-4">Choose a learning topic first. Your independent portfolio is available anytime.</p>}
    </Card>
    <Card icon={Award} title="Optional free-first training and credentials" description={"Reviewed official provider pages · "+reviewedDate+". No purchase, enrollment or account created by CareerOS."}>
     {certifications.length?<ul className="space-y-3 mt-4">{certifications.map(c=><li key={c.id} className="skill-development-subcard space-y-2"><h3 className="font-semibold">{c.title}</h3><p className="text-xs skill-development-muted">{c.provider} · {c.level} · Related gap: {c.related}</p><p className="text-sm">{c.cost}</p>{c.prerequisite&&<p className="text-sm">Prerequisite: {c.prerequisite}</p>}<div className="flex flex-wrap gap-2"><ExternalLink url={c.url}>Official course</ExternalLink><ExternalLink url={c.source}>Cost / credential details</ExternalLink></div></li>)}</ul>:<p className="text-sm mt-4">No verified named option matched the current gaps. Use Learning Resources first. A certificate is never necessary to continue.</p>}
@@ -165,11 +168,10 @@ export default function SkillGapPage(){
   finally{savingRef.current=false;if(active())setSaving(false)}
  }
  useEffect(()=>{if(notice)document.getElementById("skill-gap-continue-notice")?.focus()},[notice]);
- return <main className="career-workspace skill-development min-h-screen bg-[#F5F3F8]"><div className="career-content skill-development-content space-y-5">
-  <header className="career-hero rounded-3xl p-7 md:p-9 bg-gradient-to-r from-[#7367F0] to-[#9D8DFF] text-white">
-   <p className="text-xs font-bold uppercase tracking-widest">Your learning journey · Step 1</p><h1 className="text-3xl md:text-4xl font-bold mt-2">Skill Gap Analysis</h1><p className="mt-3 max-w-2xl">Find the next skill to practise, at your pace. This page compares declared practiced skills with a reviewed role rubric. Your résumé and project quality are reviewed separately, never included in the coverage calculation.</p>
-  </header>
+ return <main className="career-workspace skill-development min-h-screen"><div className="career-content career-feature-content skill-development-content space-y-5">
+  <PageHeader icon={Target} title="Skill Gap Analysis" description="Identify your next practice priority using your declared skills and a reviewed role rubric." actions={<AiFeatureLink feature="SKILL_GAP" className="career-page-action career-page-action--secondary">AI guidance</AiFeatureLink>}/>
   {error?<section className="career-panel skill-development-card space-y-3" role="alert"><h2 className="text-xl font-bold">Analysis unavailable</h2><p>{error}</p><button className={primary} onClick={refresh}>Retry analysis</button></section>:!report?<p className="career-panel skill-development-card" role="status">Loading your current skill report…</p>:report.analysisStatus==="READY"?<CurrentReport report={report} profile={profile} portfolio={portfolio} saving={saving} notice={notice} onContinue={continueToRoadmap} onRefresh={refresh}/>:<>{notice&&<p role="alert" tabIndex={-1} id="skill-gap-continue-notice" className="skill-development-note text-sm">{notice}</p>}<StartingPoint report={report} profile={profile}/><button className={secondary} onClick={refresh}><RefreshCw size={15}/> Refresh analysis</button></>}
-  <p className="text-xs skill-development-muted">No résumé analysis, repository access, live job-market feed, external AI or hiring prediction is used on this page. Your self-reported records are your starting point, not your limits.</p>
+  {report&&<AssessmentEvidencePanel role={report.targetRole||(!profile?.exploring?profile?.dreamRole:"")||""}/>}
+  <p className="text-xs skill-development-muted">Resume and project quality are reviewed separately and never included in this skill coverage calculation. No resume analysis, repository access, live job-market feed, external AI or hiring prediction is used on this page. Your self-reported records are your starting point, not your limits.</p>
  </div></main>
 }

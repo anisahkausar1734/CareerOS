@@ -10,7 +10,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.time.Duration;
 import java.security.SecureRandom;
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 @Service
 @RequiredArgsConstructor
@@ -60,14 +59,14 @@ public class AccountActionsService {
         OwnerScope.Identity owner=OwnerScope.require(email);
         validatePassword(next);
         User user=users.findById(owner.accountId()).orElseThrow(AccountActionsService::invalid);
-        if(!owner.matches(user)||!policy.permits(user)||current==null||current.getBytes(StandardCharsets.UTF_8).length>72||!matches(current,user.getPassword()))
+        if(!owner.matches(user)||!policy.permits(user)||!AuthInputPolicy.validExistingPassword(current)||!matches(current,user.getPassword()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password change was not completed.");
         if(!credentials.replace(owner.accountId(),owner.authVersion(),encoder.encode(next),false))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Account changed. Sign in and retry.");
     }
     private boolean matches(String raw,String hash){if(hash==null)return false;try{return encoder.matches(raw,hash);}catch(IllegalArgumentException ignored){return false;}}
     static void validatePassword(String password){
-        if(password==null||password.length()<12||password.getBytes(StandardCharsets.UTF_8).length>72)
+        if(!AuthInputPolicy.validNewPassword(password))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose a password of at least 12 characters (maximum 72 UTF-8 bytes).");
     }
     private static ResponseStatusException invalid(){return new ResponseStatusException(HttpStatus.BAD_REQUEST,"Code invalid, expired, already used, or account changed. Request a new code.");}

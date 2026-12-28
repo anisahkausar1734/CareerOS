@@ -1,0 +1,17 @@
+.resume-intelligence-verdict{display:flex;align-items:flex-start;gap:.7rem;border:1px solid var(--career-border);border-radius:.8rem;padding:.85rem;background:var(--resume-review-soft);color:var(--career-ink)}
+.resume-intelligence-verdict>span{display:grid;place-items:center;flex:none}
+.resume-intelligence-verdict.tone-fail,.resume-intelligence-verdict.tone-attention{color:var(--resume-review-gap-ink);background:var(--resume-review-gap)}
+.resume-intelligence-lens{display:grid;gap:.45rem}
+.resume-intelligence-lens small,.resume-intelligence-findings small{color:var(--career-muted)}
+.resume-intelligence-findings{display:grid;gap:.7rem;list-style:none;padding:0;margin:0}
+.resume-intelligence-findings li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:.65rem;padding:.75rem;border:1px solid var(--career-border);border-radius:.7rem;overflow-wrap:anywhere}
+.resume-intelligence-findings li>span{display:grid;place-items:center;min-width:1.75rem;min-height:1.75rem;padding:.25rem .45rem;border-radius:.5rem;background:var(--career-lavender);color:var(--career-brand-ink);font-size:.78rem;font-weight:700}
+.resume-intelligence-screening,.resume-intelligence-question-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem}
+.resume-intelligence-question-grid small{font-weight:650;color:var(--career-brand-ink)}
+.resume-intelligence-question-grid h3{font-size:.93rem;line-height:1.4}
+.resume-intelligence-action-tag{max-width:7rem}
+@media(max-width:560px){.resume-intelligence-findings li{grid-template-columns:auto minmax(0,1fr)}.resume-intelligence-findings li>button{grid-column:2;justify-self:start}}
+.resume-original-dialog{background:var(--career-surface);color:var(--career-ink);border:1px solid var(--career-border);border-radius:1rem;padding:1rem;width:min(92vw,58rem);max-height:90dvh;margin:auto;overflow:auto}
+.resume-original-dialog[open]{display:grid;gap:.75rem}
+.resume-original-dialog::backdrop{background:rgb(0 0 0/.65)}
+.resume-original-dialog iframe{width:100%;height:clamp(15rem,54dvh,45rem);border:1px solid var(--career-border);border-radius:.5rem;background:var(--resume-review-soft)}

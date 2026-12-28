@@ -1,0 +1,20 @@
+
+/* Native-aspect clipping of the exact user-approved logo pixels. White/light and
+   near-black/dark image backgrounds are visually blended into the existing surfaces. */
+.careeros-brand{display:inline-flex;align-items:center;justify-content:center;gap:.15em;min-width:0;font-size:40px;line-height:1;vertical-align:middle;max-width:100%;flex:none}
+.careeros-brand-symbol,.careeros-brand-wordmark{display:block;flex:none;background-repeat:no-repeat;background-image:url("../assets/brand/careeros-light.png");mix-blend-mode:multiply}
+.careeros-brand-symbol{width:1em;aspect-ratio:286 / 289;background-size:469.93007% 261.59170%;background-position:19.94329% 49.89293%;}
+.careeros-brand-wordmark{width:2.2em;aspect-ratio:626 / 122;background-size:214.69649% 619.67213%;background-position:70.61281% 49.68454%;}
+html[data-career-theme="dark"] .careeros-brand-symbol,html[data-career-theme="dark"] .careeros-brand-wordmark{background-image:url("../assets/brand/careeros-dark.png");mix-blend-mode:lighten}
+html[data-career-theme="dark"] .careeros-brand-symbol{aspect-ratio:462 / 469;background-size:187.01299% 245.62900%;background-position:50.00000% 37.62811%;}
+html[data-career-theme="dark"] .careeros-brand-wordmark{aspect-ratio:672 / 132;background-size:128.57143% 872.72727%;background-position:50.52083% 74.80392%;}
+.career-sidebar-brand .careeros-brand{font-size:36px}
+.career-sidebar-brand .careeros-brand-wordmark{width:2.35em}
+.careeros-auth-brand{display:flex;margin:0 auto 4px;font-size:clamp(48px,12vw,68px)}
+.careeros-auth-brand .careeros-brand-wordmark{width:2.3em}
+.careeros-setup-brand{font-size:44px;margin:0 auto 3px;display:flex;width:max-content}
+.careeros-collapsed-brand{font-size:28px}
+@media(max-width:420px){.career-sidebar-brand .careeros-brand{font-size:34px}.careeros-auth-brand{font-size:clamp(44px,11vw,58px)}}
+
+/* Public auth-only tagline: natural text, no logo image modification. */
+.careeros-auth-tagline{margin:0 auto 18px;text-align:center;color:var(--career-secondary-ink,#42465f);font-size:1rem;font-weight:600;line-height:1.4;letter-spacing:.015em;overflow-wrap:anywhere}

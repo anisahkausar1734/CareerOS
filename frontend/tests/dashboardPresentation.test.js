@@ -28,3 +28,14 @@ test("exploring, missing records, and real empty records are distinct",()=>{
  assert.equal(empty[4].status,"0 tracked opportunities");
  assert.equal(empty[5].status,"0 completed projects");
 });
+
+test("Prepare stage reflects actual document state and offers the actual builder",()=>{
+ const p={...profile,hasResume:true};
+ const stage=(resume,hosted=false)=>dashboardJourney(p,yearAwarePlan(p,evidence),{...evidence,resume},{hosted})[3];
+ assert.equal(stage(undefined).status,"Resume not assessed");
+ assert.equal(stage({status:"RESUME_REQUIRED"}).status,"No current PDF");
+ assert.equal(stage({status:"RESUME_REQUIRED"}).path,"/resume-center?view=builder");
+ assert.equal(stage({status:"READY",documentEvidence:{hasPdf:true}}).status,"Resume review available");
+ assert.equal(stage({status:"TEXT_UNAVAILABLE",documentEvidence:{hasPdf:true}}).status,"Current PDF saved");
+ assert.equal(stage(undefined,true).path,"/resume-center?view=builder");
+});

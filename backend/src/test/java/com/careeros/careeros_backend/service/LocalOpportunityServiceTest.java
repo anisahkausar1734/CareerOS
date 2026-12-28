@@ -25,5 +25,10 @@ class LocalOpportunityServiceTest {
   assertTrue(OpportunityCatalog.matchesCity("visakhapatnam","","Vizag, Andhra Pradesh"));
   assertFalse(OpportunityCatalog.matchesCity("visakhapatnam","Hyderabad","Telangana"));
   assertEquals("AI/ML Engineer",OpportunityCatalog.suggestedRole("Machine Learning Engineer"));
+  assertEquals("mechanical engineer",OpportunityCatalog.role("Mechanical Engineer"));
+  assertEquals("Civil Engineer",OpportunityCatalog.suggestedRole("civil engineer"));
+  assertEquals("embedded systems engineer",OpportunityCatalog.role("Embedded Systems Engineer"));
+  assertEquals("chemical engineer",OpportunityCatalog.role("Chemical Engineer"));
+  assertThrows(JSearchException.class,()->OpportunityCatalog.role("Mechanical Engineer at private student name"));
  }
 }

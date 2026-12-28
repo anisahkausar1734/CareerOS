@@ -1,0 +1,9 @@
+// Fixed aggregate markers from one bounded, commit-pinned README. Never render its text.
+const labels=Object.freeze({INTRO_PROSE:"Introductory description",PURPOSE:"Purpose",FEATURES:"Features",SETUP:"Setup instructions",USAGE:"Usage",TESTING:"Testing instructions",DESIGN:"Design",RESULTS:"Results",LIMITATIONS:"Limitations",CONTRIBUTION:"Contribution notes",LICENSE:"License section",SETUP_COMMAND:"Setup command example",RUN_COMMAND:"Run command example",TEST_COMMAND:"Test command example"});
+const descriptions=Object.freeze({CHECKED:"A bounded root README was checked for recognizable documentation structure.",PARTIAL:"README inspection was partial; unobserved sections remain unknown.",NO_ROOT_README:"No recognized root README was present in the complete tree. README is optional; other documentation may exist.",TOO_LARGE:"The root README exceeded the safe reading limit; contents were not assessed.",EMPTY:"The root README had no readable content.",UNREADABLE:"The root README was not safely readable; contents were not assessed.",UNAVAILABLE:"README inspection could not finish; contents remain unknown.",NOT_ASSESSED:"README text has not been reviewed in this saved snapshot. Explicitly re-review when useful."});
+export function readmeEvidence(snapshot){
+ const coverage=snapshot?.archiveCoverage;
+ const status=Object.hasOwn(descriptions,coverage?.readmeStatus)?coverage.readmeStatus:"NOT_ASSESSED";
+ const ids=status==="CHECKED"&&Array.isArray(coverage?.readmeSignals)?[...new Set(coverage.readmeSignals.filter(x=>Object.hasOwn(labels,x)))]:[];
+ return {status,ids,labels:ids.map(id=>labels[id]),explanation:descriptions[status],hasPurpose:ids.some(x=>["INTRO_PROSE","PURPOSE"].includes(x)),hasSetup:ids.some(x=>["SETUP","USAGE","SETUP_COMMAND","RUN_COMMAND","TESTING","TEST_COMMAND"].includes(x))};
+}

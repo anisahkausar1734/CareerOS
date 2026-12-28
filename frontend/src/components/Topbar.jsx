@@ -1,6 +1,6 @@
+import NotificationBell from "./notifications/NotificationBell.jsx";
 import { getIdentity, logout } from "../services/session.js";
 import {
-  Bell,
   Search,
   User
 } from "lucide-react";
@@ -27,9 +27,7 @@ function Topbar() {
     setShowResults] =
     useState(false);
 
-  const [showNotifications,
-    setShowNotifications] =
-    useState(false);
+
 
   const [showMenu,
     setShowMenu] =
@@ -92,18 +90,6 @@ function Topbar() {
           search.toLowerCase()
         )
     );
-
-  const notifications = [
-
-    "Resume uploaded successfully",
-
-    "Roadmap generated successfully",
-
-    "Career readiness increased",
-
-    "New jobs available"
-
-  ];
 
   const handleLogout = async () => {
 
@@ -253,78 +239,7 @@ function Topbar() {
         "
       >
 
-        {/* NOTIFICATIONS */}
-
-        <div className="relative">
-
-          <Bell
-            size={22}
-            className="
-              cursor-pointer
-            "
-            onClick={() =>
-              setShowNotifications(
-                !showNotifications
-              )
-            }
-          />
-
-          {
-
-            showNotifications && (
-
-              <div
-                className="
-                  absolute
-                  right-0
-                  top-10
-                  w-80
-                  bg-white
-                  rounded-2xl
-                  shadow-xl
-                  border
-                  p-4
-                  z-50
-                "
-              >
-
-                <h3
-                  className="
-                    font-bold
-                    mb-3
-                  "
-                >
-                  Notifications
-                </h3>
-
-                {
-
-                  notifications.map(
-                    (note, index) => (
-
-                      <div
-                        key={index}
-                        className="
-                          p-3
-                          rounded-xl
-                          hover:bg-gray-100
-                        "
-                      >
-                        {note}
-                      </div>
-
-                    )
-                  )
-
-                }
-
-              </div>
-
-            )
-
-          }
-
-        </div>
+        <NotificationBell/>
 
         {/* USER MENU */}
 
@@ -425,7 +340,7 @@ function Topbar() {
                   👤 My Profile
                 </button>
 
-                <button onClick={()=>navigate("/account-security")} className="w-full text-left p-3 rounded-xl hover:bg-gray-100">Account Security</button>
+                <button onClick={()=>navigate("/settings")} className="w-full text-left p-3 rounded-xl hover:bg-gray-100">Settings</button>
                 <button
                   onClick={() =>
                     navigate(

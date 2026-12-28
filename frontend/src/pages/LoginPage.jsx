@@ -1,5 +1,8 @@
+import CareerOSBrand, { CareerOSTagline } from "../components/CareerOSBrand.jsx";
 import { useRef, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
+import {emailError,fieldErrorProps,normalizeEmail,passwordError} from "../utils/inputValidation.js";
+import FormFieldError from "../components/FormFieldError.jsx";
 import { IS_HOSTED_BUILD } from "../config/apiOrigin.js";
 import { loginUser } from "../services/authservice";
 import backgroundImage from "../assets/login-bg1.jpg";
@@ -10,7 +13,7 @@ function LoginPage() {
 const navigate = useNavigate();
 const location = useLocation();
 
-const pending=useRef(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+const pending=useRef(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[fields,setFields]=useState({});
 const [formData, setFormData] = useState({
 email: "",
 password: ""
@@ -23,6 +26,7 @@ setFormData({
   ...formData,
   [e.target.name]: e.target.value
 });
+setFields(f=>({...f,[e.target.name]:""}));
 
 
 };
@@ -31,12 +35,15 @@ const handleSubmit = async (e) => {
 
 
 e.preventDefault();
-if(pending.current)return;pending.current=true;setBusy(true);setError("");
+if(pending.current)return;
+const issues={email:emailError(formData.email),password:passwordError(formData.password,{newPassword:false})};
+setFields(issues);setError("");if(Object.values(issues).some(Boolean))return;
+pending.current=true;setBusy(true);
 
 try {
 
   const response =
-    await loginUser(formData);
+    await loginUser({...formData,email:normalizeEmail(formData.email)});
 
   if(response.mailValidation===true){navigate("/account-security",{replace:true});return;}
 
@@ -114,8 +121,9 @@ return (
         mb-4
       "
     >
-      CareerOS
+      <CareerOSBrand className="careeros-auth-brand"/>
     </h1>
+    <CareerOSTagline/>
 
     <p
   className="
@@ -130,7 +138,7 @@ return (
 
     {location.state?.accountMessage&&<p role="status" className="text-sm mb-4 bg-white/20 rounded-xl p-3">{location.state.accountMessage}</p>}
 <form
-      onSubmit={handleSubmit}
+      onSubmit={handleSubmit} noValidate
       className="space-y-5"
     >
 
@@ -148,7 +156,7 @@ return (
   </label>
 
   <input
-    type="email" id="login-email" autoComplete="username" maxLength={254}
+    type="email" {...fieldErrorProps("login-email",fields.email)} autoComplete="username" maxLength={254}
     name="email"
     placeholder="Enter your email"
     value={formData.email}
@@ -166,6 +174,7 @@ return (
       outline-none
     "
   />
+  <FormFieldError id="login-email" message={fields.email} className="text-sm text-white bg-red-700/80 rounded p-2"/>
 
 </div>
 
@@ -183,7 +192,7 @@ return (
   </label>
 
   <input
-    id="login-password" type="password" autoComplete="current-password"
+    {...fieldErrorProps("login-password",fields.password)} type="password" maxLength={72} autoComplete="current-password"
     name="password"
     placeholder="Enter your password"
     value={formData.password}
@@ -201,6 +210,7 @@ return (
       outline-none
     "
   />
+  <FormFieldError id="login-password" message={fields.password} className="text-sm text-white bg-red-700/80 rounded p-2"/>
 
 </div>
 

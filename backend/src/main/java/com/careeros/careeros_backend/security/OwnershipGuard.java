@@ -12,6 +12,7 @@ public class OwnershipGuard {
     private final InterviewSessionRepository interviews;
     private final ResumeRefinementRepository refinements;
     public void application(String id) {
+        if(id==null||id.length()>128||!id.matches("[A-Za-z0-9._-]+")||id.equals(".")||id.equals(".."))AccountAccess.requireOwnedRecord(null);
         OwnerScope.Identity scope=OwnerScope.require(AccountAccess.currentEmail());
         if(applications.findOwnedById(scope.email(),id,ScopedPortfolioApplicationQueries.owners(scope))
                 .filter(a->id.equals(a.getId())&&scope.email().equals(a.getEmail())&&scope.canAccess(a.getOwnerAccountId())).isEmpty())

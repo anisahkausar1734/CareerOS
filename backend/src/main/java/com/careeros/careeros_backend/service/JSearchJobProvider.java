@@ -22,24 +22,28 @@ public class JSearchJobProvider {
     private static final String ENDPOINT = "https://api.openwebninja.com/jsearch/search-v2";
     private static final Duration TTL = Duration.ofHours(12);
     private static final int MAX_CACHE_ENTRIES = 100;
-    private static final Pattern GENERIC_TERM = Pattern.compile("[\\p{L} .,+#&()/-]{1,80}");
+    private static final Pattern GENERIC_TERM = Pattern.compile("[\\p{L}\\p{N} .,+#&()/-]{1,80}");
 
     private final JSearchBudget budget;
     private final RestClient client;
     private final String key;
     private final boolean enabled;
+    private final boolean reviewProviderDescription;
     private final Map<Search, Cached> cache = new LinkedHashMap<>(16, .75f, true);
 
+    public JSearchJobProvider(JSearchBudget budget){this(budget,"false");}
     @org.springframework.beans.factory.annotation.Autowired
-    public JSearchJobProvider(JSearchBudget budget) {
+    public JSearchJobProvider(JSearchBudget budget, @org.springframework.beans.factory.annotation.Value("${careeros.jsearch.review-provider-description:false}") String reviewDescription) {
         this(budget, httpClient(), System.getenv("JSEARCH_API_KEY"),
-                "true".equalsIgnoreCase(System.getenv("JSEARCH_FREE_PLAN_CONFIRMED")));
+                "true".equalsIgnoreCase(System.getenv("JSEARCH_FREE_PLAN_CONFIRMED")),"true".equalsIgnoreCase(reviewDescription));
     }
-    JSearchJobProvider(JSearchBudget budget, RestClient client, String key, boolean enabled) {
+    JSearchJobProvider(JSearchBudget budget, RestClient client, String key, boolean enabled) {this(budget,client,key,enabled,false);}
+    JSearchJobProvider(JSearchBudget budget, RestClient client, String key, boolean enabled, boolean reviewProviderDescription) {
         this.budget = budget;
         this.client = client;
         this.key = key;
         this.enabled = enabled;
+        this.reviewProviderDescription=reviewProviderDescription;
     }
     private static RestClient httpClient() {
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
@@ -54,7 +58,10 @@ public class JSearchJobProvider {
     record Cached(Instant fetched, Instant expires, List<JobListing> jobs) {}
     public record SearchResult(List<JobListing> jobs, boolean cacheHit, Instant fetchedAt, Instant expiresAt) {}
     private Instant cooldownUntil = Instant.EPOCH;
-    public boolean isConfigured() { return enabled && key != null && !key.isBlank(); }
+    private boolean credentialsConfirmed(){return enabled&&key!=null&&!key.isBlank();}
+    public boolean isConfigured() { return credentialsConfirmed()&&budget.configured(); }
+    int dailyAttemptCap(){return budget.dailyCap();}
+    int localCycleAttemptCap(){return budget.cycleCap();}
 
     // Serialize misses per instance to coalesce duplicate concurrent requests.
     // The persistent daily budget separately guards multiple instances.
@@ -62,7 +69,7 @@ public class JSearchJobProvider {
         return searchDetailed(request, internship).jobs();
     }
     public synchronized SearchResult searchDetailed(JobSearchRequest request, boolean internship) {
-        if (!isConfigured()) {
+        if (!credentialsConfirmed()) {
             throw error(HttpStatus.SERVICE_UNAVAILABLE,
                 "Live search is not configured. An administrator must confirm the free hard-limit plan.");
         }
@@ -74,7 +81,7 @@ public class JSearchJobProvider {
         boolean cacheHit = cached != null;
         if (cached == null) {
             if (Instant.now().isBefore(cooldownUntil))
-                throw error(HttpStatus.TOO_MANY_REQUESTS, "Provider is rate-limited. Cached searches may still work; retry tomorrow UTC.");
+                throw error(HttpStatus.TOO_MANY_REQUESTS, "Provider is quota-blocked. Cached searches may still work; verify the next billing-cycle reset.");
             budget.reserve();
             JsonNode body;
             try {
@@ -84,14 +91,14 @@ public class JSearchJobProvider {
             } catch (RestClientResponseException ex) {
                 int upstream = ex.getStatusCode().value();
                 if (upstream == 429) {
-                    cooldownUntil = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
+                    try{Instant end=budget.blockAfterProvider429();cooldownUntil=end==null?Instant.MAX:end;}catch(RuntimeException blocked){cooldownUntil=Instant.MAX;}
                 }
                 throw upstreamFailure(upstream);
             } catch (RestClientException ex) {
                 throw transportFailure(ex);
             }
             Instant fetched = Instant.now();
-            cached = new Cached(fetched, fetched.plus(TTL), parse(body, search));
+            cached = new Cached(fetched, fetched.plus(TTL), parse(body, search,reviewProviderDescription));
             cache.put(search, cached);
             if (cache.size() > MAX_CACHE_ENTRIES) cache.remove(cache.keySet().iterator().next());
         }
@@ -131,6 +138,7 @@ public class JSearchJobProvider {
     }
 
     static Search normalize(JobSearchRequest r, boolean internship) {
+        if(r==null)throw error(HttpStatus.BAD_REQUEST,"Choose valid search filters.");
         String role = OpportunityCatalog.role(r.getRole());
         String city = OpportunityCatalog.city(r.getCity());
         String mode = term(r.getWorkMode(), "");
@@ -138,9 +146,9 @@ public class JSearchJobProvider {
             throw error(HttpStatus.BAD_REQUEST, "Unsupported work mode.");
         String type = r.getEmploymentType() == null ? "" :
             r.getEmploymentType().strip().toUpperCase(Locale.ROOT);
-        if (internship) type = "INTERN";
         if (!Set.of("", "PARTTIME", "FULLTIME", "INTERN", "CONTRACTOR").contains(type))
             throw error(HttpStatus.BAD_REQUEST, "Unsupported employment type.");
+        if (internship) type = "INTERN";
         String exp = r.getExperience() == null ? "" : r.getExperience().strip();
         String req = switch (exp) {
             case "" -> "";
@@ -155,7 +163,7 @@ public class JSearchJobProvider {
     private static String term(String value, String fallback) {
         if (value == null || value.isBlank()) return fallback;
         String clean = value.strip().replaceAll("\\s+", " ");
-        if (!GENERIC_TERM.matcher(clean).matches() || clean.contains(".."))
+        if (!GENERIC_TERM.matcher(clean).matches() || clean.codePoints().noneMatch(Character::isLetter) || clean.contains(".."))
             throw error(HttpStatus.BAD_REQUEST, "Use only generic role, city or employer keywords; no contact details or IDs.");
         return clean.toLowerCase(Locale.ROOT);
     }
@@ -178,7 +186,8 @@ public class JSearchJobProvider {
         return builder.encode().buildAndExpand(Map.of("query", query)).toUri();
     }
 
-    static List<JobListing> parse(JsonNode response, Search s) {
+    static List<JobListing> parse(JsonNode response, Search s) {return parse(response,s,false);}
+    static List<JobListing> parse(JsonNode response, Search s, boolean reviewProviderDescription) {
         if (response == null || !"OK".equals(response.path("status").asText()) ||
                 !response.path("data").path("jobs").isArray())
             throw error(HttpStatus.BAD_GATEWAY, "Live search provider returned an unexpected response.");
@@ -207,18 +216,37 @@ public class JSearchJobProvider {
             String employment = field(j, "job_employment_type", 60);
             String posted = field(j, "job_posted_at_datetime_utc", 40);
             String listingId = "jsearch:" + id;
+            PlainDescription provider=reviewProviderDescription?plainDescription(j.path("job_description")):null;
             result.putIfAbsent(listingId, JobListing.builder()
                     .id(listingId).source("JSearch (OpenWeb Ninja)")
                     .publisher(publisher.isEmpty() ? "Original listing" : publisher)
                     .title(title).company(company.isEmpty() ? "Not specified" : company)
                     .location(location.isEmpty() ? "Not specified" : location)
                     .employmentType(employment).postedAt(posted).remote(remote).applyLink(link)
-                    .description("See the original listing for requirements and eligibility.").build());
+                    .description("See the original listing for requirements and eligibility.")
+                    .providerDescription(provider==null?null:provider.text()).providerDescriptionTruncated(provider==null?null:provider.truncated()).build());
             if (result.size() >= 10) break;
         }
         return List.copyOf(result.values());
     }
 
+    private record PlainDescription(String text,boolean truncated){}
+    private static PlainDescription plainDescription(JsonNode node){
+        if(!node.isTextual())return null;
+        String raw=node.asText("");
+        // Bound inspection to one small prefix, never interpret markup. Keep
+        // plain text (UI must render as text), line breaks and ordinary words.
+        int end=Math.min(5000,raw.length());
+        if(end<raw.length()&&end>0&&Character.isHighSurrogate(raw.charAt(end-1)))end--;
+        StringBuilder safe=new StringBuilder();
+        String prefix=raw.substring(0,end).replaceAll("(?s)<[^>]{0,200}>"," ");
+        for(int cp:prefix.codePoints().toArray()){
+            if(Character.isISOControl(cp)&&cp!='\n'&&cp!='\r'&&cp!='\t'||Character.getType(cp)==Character.FORMAT||(cp>=0xD800&&cp<=0xDFFF))continue;
+            safe.appendCodePoint(cp=='<'||cp=='>'?' ':cp);
+        }
+        String text=safe.toString().strip();
+        return text.isBlank()?null:new PlainDescription(text,end<raw.length());
+    }
     private static String field(JsonNode j, String name, int limit) {
         String text = j.path(name).asText("").replaceAll("[\\p{Cntrl}]", " ").strip();
         return text.substring(0, Math.min(limit, text.length()));
@@ -239,7 +267,7 @@ public class JSearchJobProvider {
         return JobListing.builder().id(j.getId()).source(j.getSource()).publisher(j.getPublisher())
             .employmentType(j.getEmploymentType()).postedAt(j.getPostedAt()).remote(j.getRemote())
             .title(j.getTitle()).company(j.getCompany()).location(j.getLocation())
-            .applyLink(j.getApplyLink()).description(j.getDescription()).build();
+            .applyLink(j.getApplyLink()).description(j.getDescription()).providerDescription(j.getProviderDescription()).providerDescriptionTruncated(j.getProviderDescriptionTruncated()).build();
     }
 
     private static JSearchException error(HttpStatus status, String message) {

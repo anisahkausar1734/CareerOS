@@ -17,6 +17,8 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.web.cors.CorsConfiguration;
@@ -29,6 +31,10 @@ import org.springframework.http.HttpMethod;
 
 @Configuration
 public class SecurityConfig {
+    @Value("${careeros.mail-validation.enabled:false}") private boolean mailValidation;
+    @Value("${careeros.session-validation.enabled:false}") private boolean sessionValidation;
+    @Value("${careeros.privacy.single-instance-erase:false}") private boolean privacyValidation;
+    @Value("${careeros.release.mode:local}") private String releaseMode;
     @Value("${careeros.ops.admission-enabled:false}") private boolean admissionEnabled;
     @Value("${careeros.ops.max-inflight:8}") private int maxInflight;
     @Value("${careeros.ops.new-csrf-sessions-per-minute:30}") private int csrfSessions;
@@ -65,6 +71,8 @@ public class SecurityConfig {
                 .addHeaderWriter(new StaticHeadersWriter("Referrer-Policy","no-referrer"))
                 .contentSecurityPolicy(c -> c.policyDirectives("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")));
         } else http.cors(Customizer.withDefaults());
+        http.addFilterBefore(new ResumePreviewAdmission.Early(hosted.enabled()||mailValidation||sessionValidation||privacyValidation||!"local".equalsIgnoreCase(releaseMode.strip()),hosted.enabled()||mailValidation||sessionValidation||(!"local".equalsIgnoreCase(releaseMode.strip())&&!(privacyValidation&&"privacy-validation".equalsIgnoreCase(releaseMode.strip())))),CsrfFilter.class);
+        http.addFilterAfter(new ResumePreviewAdmission.Limit(),AuthorizationFilter.class);
         if(admissionEnabled)http.addFilterAfter(new OperationalAdmissionFilter(maxInflight,csrfSessions,aggregateLogging),SecurityContextHolderFilter.class);
         http
             .csrf(c -> c.csrfTokenRepository(csrf).csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))

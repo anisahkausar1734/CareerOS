@@ -32,7 +32,7 @@ public class StudentProfileService {
             .orElseGet(()->StudentProfile.builder().email(owner.email()).ownerAccountId(owner.accountId()).build());
 
         profile.setFullName(
-                request.getFullName()
+                PrivateRecordValidation.line(request.getFullName(),150,"Display name",true)
         );
 
         profile.setPhoneNumber(
@@ -41,15 +41,15 @@ public class StudentProfileService {
 
         profile.setStudentId(normalizeStudentId(request.getStudentId()));
         profile.setCollegeName(
-                request.getCollegeName()
+                PrivateRecordValidation.line(request.getCollegeName(),150,"College",false)
         );
 
         profile.setDegree(
-                request.getDegree()
+                PrivateRecordValidation.line(request.getDegree(),150,"Degree",false)
         );
 
         profile.setBranch(
-                request.getBranch()
+                PrivateRecordValidation.line(request.getBranch(),150,"Branch",false)
         );
 
         profile.setCurrentYear(
@@ -63,7 +63,7 @@ public class StudentProfileService {
         applyGoal(profile, request);
 
         profile.setSkills(
-                request.getSkills()
+                request.getSkills()==null?null:PrivateRecordValidation.uniqueTags(request.getSkills(),80,"Skill")
         );
 
         profile.setHasResume(OwnedStudentRecords.hasResume(resumeRepository,profile.getEmail()));
@@ -136,7 +136,7 @@ public StudentProfileResponse updateProfile(
                     );
 
     profile.setFullName(
-            request.getFullName()
+            PrivateRecordValidation.line(request.getFullName(),150,"Display name",true)
     );
 
     profile.setPhoneNumber(
@@ -145,15 +145,15 @@ public StudentProfileResponse updateProfile(
 
     profile.setStudentId(normalizeStudentId(request.getStudentId()));
         profile.setCollegeName(
-            request.getCollegeName()
+            PrivateRecordValidation.line(request.getCollegeName(),150,"College",false)
     );
 
     profile.setDegree(
-            request.getDegree()
+            PrivateRecordValidation.line(request.getDegree(),150,"Degree",false)
     );
 
     profile.setBranch(
-            request.getBranch()
+            PrivateRecordValidation.line(request.getBranch(),150,"Branch",false)
     );
 
     profile.setCurrentYear(
@@ -167,7 +167,7 @@ public StudentProfileResponse updateProfile(
     applyGoal(profile, request);
 
     profile.setSkills(
-            request.getSkills()
+            request.getSkills()==null?null:PrivateRecordValidation.uniqueTags(request.getSkills(),80,"Skill")
     );
 
     profile.setHasResume(OwnedStudentRecords.hasResume(resumeRepository,profile.getEmail()));
@@ -274,36 +274,42 @@ public Integer calculateReadiness(
         if (request.getWeeklyHours() != null || request.getExploring() != null) profile.setWeeklyHours(request.getWeeklyHours());
     }
 
-    private static void validateProfile(StudentProfileRequest request) {
+    static void validateProfile(StudentProfileRequest request) {
         if (request.getNextGoal() != null && !request.getNextGoal().isEmpty() && !NEXT_GOALS.contains(request.getNextGoal()))
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Choose a supported next goal or leave it blank");
-        for (String value : new String[] {request.getFullName(), request.getPhoneNumber(), request.getCollegeName(), request.getDegree(), request.getBranch(), request.getCurrentYear(), request.getDreamRole()}) {
-            if (value != null && value.length() > 150) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "A profile field is too long");
-        }
-        if (request.getFullName() == null || request.getFullName().isBlank()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Full name is required");
-        if (request.getSkills() != null && (request.getSkills().size() > 80 || request.getSkills().stream().anyMatch(s -> s == null || s.length() > 80))) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Too many skills or a skill is too long");
+        String name=PrivateRecordValidation.line(request.getFullName(),150,"Display name",true);
+        if(name.codePoints().noneMatch(Character::isLetter))throw PrivateRecordValidation.bad("Display name must include at least one letter");
+        for (String value : new String[] {request.getCollegeName(),request.getDegree(),request.getBranch(),request.getDreamRole()})
+            PrivateRecordValidation.line(value,150,"Profile field",false);
+        if(Boolean.FALSE.equals(request.getExploring()))PrivateRecordValidation.line(request.getDreamRole(),150,"Target role",true);
+        String enteredYear=request.getCurrentYear();
+        if(enteredYear!=null&&!enteredYear.isBlank()&&!enteredYear.strip().equalsIgnoreCase("Unknown")&&normalizeYearup(enteredYear).equals("Unknown"))
+            throw PrivateRecordValidation.bad("Choose a valid academic year or Unknown");
+        PrivateRecordValidation.uniqueTags(request.getSkills(),80,"Skill");
         Integer year = request.getGraduationYear();
         if (year != null && (year < 1900 || year > 2100)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Graduation year is invalid");
-        if (request.getInterests() != null && (request.getInterests().size() > 12 || request.getInterests().stream().anyMatch(x -> x == null || x.length() > 80)))
-            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Use up to 12 interests of up to 80 characters each");
+        PrivateRecordValidation.uniqueTags(request.getInterests(),12,"Interest");
         if (request.getWeeklyHours() != null && (request.getWeeklyHours() < 0 || request.getWeeklyHours() > 40))
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Weekly availability must be 0–40 hours");
         normalizeStudentId(request.getStudentId());
         normalizeOptionalPhone(request.getPhoneNumber());
     }
-    private static String normalizeStudentId(String id) {
+    static String normalizeStudentId(String id) {
         if (id == null || id.isBlank()) return null;
         String value = id.trim();
-        if (value.length() > 40 || !value.matches("[a-zA-Z0-9._/-]+"))
+        if (value.length() > 40 || !value.matches("[a-zA-Z0-9._/-]+") || value.codePoints().noneMatch(Character::isLetterOrDigit))
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Student ID must be 1–40 letters, digits or . _ / -");
         return value;
     }
-    private static String normalizeOptionalPhone(String phone) {
+    static String normalizeOptionalPhone(String phone) {
         if (phone == null || phone.isBlank()) return null;
         String value=phone.strip();
-        if (value.length()>32 || !value.matches("[0-9+(). /-]+"))
-            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,"Optional phone number is invalid");
-        return value;
+        if(value.length()>32 || !value.matches("\\+?[0-9]+(?:[ -][0-9]+)*"))
+            throw PrivateRecordValidation.bad("Use a 10-digit Indian number, optionally +91, or an international number beginning +");
+        String digits=value.replaceAll("[ +\\-]","");
+        boolean valid=value.startsWith("+")?(digits.startsWith("91")?digits.length()==12:digits.matches("[1-9][0-9]{6,14}")):digits.length()==10;
+        if(!valid)throw PrivateRecordValidation.bad("Use a 10-digit Indian number, optionally +91, or an international number beginning + with 7–15 digits");
+        return value; // preserve the student's formatting; this is not phone verification.
     }
     private StudentProfileResponse mapToResponse(
             StudentProfile profile

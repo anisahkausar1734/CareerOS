@@ -1,3 +1,4 @@
+import {journeyTextError} from "./journeyInputs.js";
 import {displayPercent} from "./resumePresentation.js";
 const list=x=>Array.isArray(x)?x:[];
 const sectionNames=new Set(["Education heading","Skills heading","Project or experience heading"]);
@@ -18,7 +19,7 @@ function containsLiteral(text,term){
  return new RegExp("(?<![\\p{L}\\p{N}_+#])"+escaped+"(?![\\p{L}\\p{N}_+#])","u").test(text);
 }
 export function compareKnownTerms(data,jobDescription){
- if(data?.status!=="READY"||typeof jobDescription!=="string"||!jobDescription.trim()||jobDescription.length>JD_LIMIT)return null;
+ if(data?.status!=="READY"||journeyTextError(jobDescription,{label:"Job description",max:JD_LIMIT,required:true,multiline:true}))return null;
  const terms=new Map();
  for(const [labels,detected] of [[data.roleMentions,true],[data.profileMentions,true],[data.roleNotFound,false],[data.profileNotFound,false]]){
    for(const raw of list(labels)){
@@ -36,3 +37,6 @@ export function compareKnownTerms(data,jobDescription){
 }
 export function formatEvidencePercent(value){return displayPercent(value)==null?"Not assessed":value+"%";}
 export const resumeReviewEndpoint="/api/resume-analysis/me";
+
+// ATS preparation lives in Resume Center; old /ats remains a protected redirect.
+export const RESUME_ATS_PATH="/resume-center?tab=ats";

@@ -1,0 +1,63 @@
+/* The navigation content scrolls independently between persistent brand and
+   support controls. Existing StudentWorkspace owns desktop/mobile collapse. */
+.career-sidebar.career-grouped-sidebar,
+.student-workspace .career-sidebar.career-grouped-sidebar{
+ display:flex; flex-direction:column; align-items:stretch; gap:0;
+ min-height:0; overflow:hidden; padding:0; scrollbar-gutter:auto;
+ background:var(--career-surface,#fff); border-right:1px solid var(--career-border,#eae8f2);
+ font-family:var(--career-sans,system-ui); color:var(--career-ink,#202338);
+}
+.student-workspace .career-grouped-sidebar>.career-sidebar-brand,
+.student-workspace .career-grouped-sidebar>.career-sidebar-brand:has(.workspace-sidebar-collapse),
+.career-grouped-sidebar>.career-sidebar-brand{
+ position:static; display:flex; align-items:center; justify-content:space-between;
+ gap:8px; flex:none; min-height:0; margin:16px 16px 0; padding:12px 8px 20px;
+ border-bottom:1px solid var(--career-border,#eae8f2);
+ background:transparent;
+}
+.career-grouped-sidebar .career-sidebar-brand .careeros-brand{font-size:36px}
+.career-grouped-sidebar .career-sidebar-scroll{
+ flex:1 1 auto; min-height:0; min-width:0; padding:24px 16px 16px;
+ overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
+ scrollbar-width:thin; scrollbar-gutter:stable;
+}
+.career-grouped-sidebar .career-sidebar-group+.career-sidebar-group{margin-top:24px}
+.career-grouped-sidebar .career-nav-section{
+ display:block; margin:0 0 8px; padding:0 12px;
+ font-size:10px; font-weight:700; line-height:1.5;
+ text-transform:uppercase; letter-spacing:.075em;
+ color:var(--career-muted,#626881);
+}
+.career-grouped-sidebar .career-sidebar-links{display:grid;gap:8px}
+.career-grouped-sidebar .career-sidebar-footer{display:grid;gap:4px}
+.career-grouped-sidebar .career-sidebar-footer{
+ flex:none; margin:0; padding:9px 10px 11px; border-top:1px solid var(--career-border,#eae8f2);
+ background:var(--career-surface,#fff);
+}
+.career-sidebar.career-grouped-sidebar .career-nav-link,
+.student-workspace .career-grouped-sidebar .career-nav-link{
+ display:flex; align-items:center; gap:10px; min-width:0; min-height:0;
+ padding:8px 10px; border-radius:8px; font-size:13px; font-weight:500;
+ color:var(--career-secondary-ink,#42465f); line-height:1.45;
+ text-decoration:none; white-space:normal; transition:background-color .15s,color .15s;
+}
+.career-grouped-sidebar .career-nav-link>svg{flex:none}
+.career-grouped-sidebar .career-nav-link>span{min-width:0;overflow-wrap:break-word}
+.career-sidebar.career-grouped-sidebar .career-nav-link:hover{
+ background:var(--career-lavender,#f2eeff);color:var(--career-brand-ink,#5e4bc3);
+}
+.career-sidebar.career-grouped-sidebar .career-nav-link[aria-current="page"]{
+ color:var(--career-brand-ink,#5e4bc3); background:var(--career-lavender,#f2eeff);
+ font-weight:700; box-shadow:inset 3px 0 var(--career-brand,#7367f0);
+}
+.career-grouped-sidebar .career-nav-link:focus-visible{outline:2px solid var(--career-brand,#7367f0);outline-offset:-2px}
+html[data-career-theme="dark"] .career-grouped-sidebar .career-sidebar-footer{background:var(--dark-sidebar,#171717)}
+html[data-career-theme="dark"] .career-sidebar.career-grouped-sidebar .career-nav-link[aria-current="page"]{
+ background:#352e47!important;color:#d9d0ff!important;box-shadow:inset 3px 0 #a696ff;
+}
+@media(max-width:1023px){
+ .student-workspace .career-sidebar.career-grouped-sidebar{border-right:0}
+ .career-grouped-sidebar .career-sidebar-brand .careeros-brand{font-size:34px}
+ .career-sidebar.career-grouped-sidebar .career-nav-link{min-height:40px}
+}
+@media(prefers-reduced-motion:reduce){.career-sidebar.career-grouped-sidebar .career-nav-link{transition:none}}

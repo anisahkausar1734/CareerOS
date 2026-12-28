@@ -19,14 +19,54 @@ final class PrivateRecordValidation {
         if(s.length()>limit||s.codePoints().anyMatch(c->Character.isISOControl(c)&&c!='\n'&&c!='\r'&&c!='\t'))throw bad(label+" is too long or contains invalid characters");
         return s;
     }
+    // Single-line labels and identifiers cannot contain line breaks/control characters.
+    static String line(String value,int limit,String label,boolean required){
+        if(value==null||value.isBlank()){
+            if(required)throw bad(label+" is required");
+            if(value!=null&&value.codePoints().anyMatch(Character::isISOControl))throw bad(label+" contains invalid characters");
+            return null;
+        }
+        if(value.codePoints().anyMatch(Character::isISOControl))throw bad(label+" must be a single line");
+        return required?required(value,limit,label):optional(value,limit,label);
+    }
+    static String identifier(String value){
+        if(value==null||value.length()>128||!value.matches("[A-Za-z0-9._-]+")||value.equals(".")||value.equals(".."))throw bad("Invalid record identifier");
+        return value;
+    }
     static String https(String value,String label){
-        String s=optional(value,3500,label);
+        String s=line(value,3500,label,false);
         if(s==null)return null;
         try{
             URI u=URI.create(s);
-            if(!"https".equalsIgnoreCase(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null)throw new IllegalArgumentException();
+            if(!"https".equalsIgnoreCase(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null||u.getPort()>65535||u.getPort()==0)throw new IllegalArgumentException();
+            String host=u.getHost().toLowerCase(Locale.ROOT);
+            if(host.length()>253||!u.getRawAuthority().matches("[A-Za-z0-9.-]+(?::[0-9]+)?")||!host.contains(".")||host.matches("[0-9.]+")||host.contains(":")||host.endsWith(".")||
+               host.endsWith(".local")||host.endsWith(".internal")||host.endsWith(".localhost"))throw new IllegalArgumentException();
+            for(String part:host.split("\\."))if(!part.matches("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"))throw new IllegalArgumentException();
             return s;
-        }catch(IllegalArgumentException e){throw bad(label+" must be a valid HTTPS link without embedded credentials");}
+        }catch(IllegalArgumentException e){throw bad(label+" must be a valid HTTPS link with a public domain and without embedded credentials");}
+    }
+    static String repository(String value){
+        String s=https(value,"Repository URL");
+        if(s==null)return null;
+        String host=URI.create(s).getHost().toLowerCase(Locale.ROOT);
+        if(host.equals("github.com")||host.equals("www.github.com")){
+            // Validate the exact repository shape, never contact GitHub here. Keep original link.
+            PublicRepositoryEvidenceService.normalize(s);
+        }
+        return s;
+    }
+    static java.util.List<String> uniqueTags(java.util.List<String> values,int limit,String label){
+        if(values==null)return java.util.List.of();
+        if(values.size()>limit)throw bad("Enter at most "+limit+" "+label.toLowerCase(Locale.ROOT)+" tags");
+        var keys=new java.util.HashSet<String>();
+        var result=new java.util.ArrayList<String>();
+        for(String raw:values){
+            String value=line(raw,80,label+" tag",true);
+            if(!keys.add(value.replaceAll("\\s+"," ").toLowerCase(Locale.ROOT)))throw bad("Remove duplicate "+label.toLowerCase(Locale.ROOT)+" tags");
+            result.add(value);
+        }
+        return java.util.List.copyOf(result);
     }
     static String status(String value,Set<String> allowed){
         if(value==null)throw bad("Status is required");

@@ -37,7 +37,15 @@ public class Resume {
     @lombok.ToString.Exclude
     private String resumeText;
 
+    // Minimal extraction metadata from the actual private upload; absent on legacy rows.
+    private Integer pageCount;
+    private Integer pagesWithUsableText;
+
     @com.fasterxml.jackson.annotation.JsonIgnore
     @lombok.ToString.Exclude
     private byte[] pdfBytes;
+
+    public Resume(String id,String email,String ownerAccountId,String resumeFileName,String resumeUrl,LocalDateTime uploadedAt,String resumeText,byte[] pdfBytes){
+        this(id,email,ownerAccountId,resumeFileName,resumeUrl,uploadedAt,resumeText,null,null,pdfBytes);
+    }
 }

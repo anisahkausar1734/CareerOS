@@ -131,7 +131,7 @@ with sync_playwright() as p:
  state["profile"]["weeklyHours"]=10;visit(page)
  project=weekly.get_by_role("heading",name="Study-task CRUD API",exact=True);expect(project).to_be_visible()
  expect(monthly.get_by_role("heading",name="Practice SQL",exact=True)).to_be_visible();expect(monthly.get_by_role("heading",name="Practice Testing",exact=True)).to_be_visible();expect(monthly.get_by_role("heading",name="Study-task CRUD API",exact=True)).to_be_visible();expect(monthly.get_by_role("heading",name="Review and demonstrate your work",exact=True)).to_be_visible();expect(monthly.get_by_text("Remaining time is available for review",exact=False)).to_be_visible()
- expect(weekly.get_by_role("link",name="Open Project Portfolio")).to_have_attribute("href","/projects")
+ expect(weekly.get_by_role("link",name="Open Project Intelligence")).to_have_attribute("href","/projects")
  project_check=weekly.get_by_role("checkbox",name="Build a role-relevant project completed",exact=True);expect(project_check).not_to_be_checked()
  testing=weekly.get_by_role("checkbox",name="Practice Testing completed",exact=True);testing.click();expect(testing).to_be_checked();expect(project_check).not_to_be_checked()
  project_check.click();expect(project_check).to_be_checked();expect(project).to_be_visible()

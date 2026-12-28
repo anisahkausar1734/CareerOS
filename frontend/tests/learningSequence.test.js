@@ -28,10 +28,10 @@ test("current saved report moves to roadmap, completed current milestones move t
 });
 test("undecided interest is optional and remains local, unsupported roles are honest, direct urgent actions remain accessible",()=>{
  const exploring={...p,exploring:true,dreamRole:null};
- assert.equal(yearAwarePlan(exploring).actions[0].path,"/roadmap?view=explore");
+ assert.equal(yearAwarePlan(exploring).actions[0].path,"/career-explorer");
  assert.match(personalQuestion(exploring).interestHint,/optional/);
  assert.equal(personalQuestion(p).interestHint,undefined);
- assert.equal(guidanceForSituation(exploring,{},{},"I like robotics").actions[0].path,"/roadmap?view=explore");
+ assert.equal(guidanceForSituation(exploring,{},{},"I like robotics").actions[0].path,"/career-explorer");
  assert.equal(yearAwarePlan(p,{skillGap:{analysisStatus:"UNSUPPORTED_ROLE"}}).actions[0].id,"compare");
  assert.equal(guidanceForSituation(p,{roadmap},{hosted:true},"I have an interview coming up").actions[0].path,"/interview-prep");
  assert.equal(guidanceForSituation(p,{roadmap},{hosted:true},"I'm looking for an internship").actions[0].path,"/application-tracker");

@@ -120,7 +120,7 @@ export function roadmapYearNote(profile){
  switch(profile?.currentYear){
  case "1st Year":return "Give foundations and small experiments room. You do not need a portfolio milestone or final career decision immediately.";
  case "2nd Year":return "Build on foundations, then aim for one manageable project you can explain independently.";
- case "3rd Year":return "Alongside the ordered skills, keep one small tested project and its résumé evidence useful for internship exploration.";
+ case "3rd Year":return "Alongside the ordered skills, keep one small tested project and its resume evidence useful for internship exploration.";
  case "4th Year":return "Your academic timeline may be shorter. Keep prerequisites in order, but make the essential practice visible in a small project and prepare applications and interviews alongside learning when you can.";
  default:return "Follow the prerequisite order at your pace; no academic-year deadline is assumed.";
  }

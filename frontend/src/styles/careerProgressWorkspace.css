@@ -1,0 +1,60 @@
+.progress-workspace{color:var(--career-ink);min-width:0}
+.progress-section-heading{display:flex;align-items:center;flex-wrap:wrap;gap:9px;min-width:0}
+.progress-section-heading{justify-content:space-between}
+
+
+
+.progress-muted{color:var(--career-muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.progress-button,.progress-primary{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;font-size:13px;font-weight:650;border:1px solid var(--career-border);border-radius:9px;color:var(--career-brand-ink);background:var(--career-surface);cursor:pointer;white-space:normal;max-width:100%;text-decoration:none}
+.progress-primary{background:#7367f0;color:#fff;border-color:#7367f0}
+.progress-workspace button:disabled{opacity:.55;cursor:not-allowed}
+.progress-workspace :focus-visible{outline:2px solid var(--career-brand);outline-offset:3px}
+.progress-card{border:1px solid var(--career-border);background:var(--career-surface);border-radius:14px;padding:17px;display:grid;gap:12px;min-width:0}
+.progress-card h2,.progress-card h3{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px;color:var(--career-ink);overflow-wrap:anywhere}
+.progress-card h3{font-size:15px}
+.progress-context-chips{display:flex;gap:6px;flex-wrap:wrap}
+.progress-context-chips>span{display:inline-flex;gap:5px;align-items:center;background:var(--career-canvas);color:var(--career-ink);font-size:12px;font-weight:600;border-radius:8px;padding:6px 9px;overflow-wrap:anywhere}
+.progress-filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.progress-field{display:grid;gap:5px;font-size:12px;font-weight:650;min-width:0}
+.progress-input{border:1px solid var(--career-border);border-radius:8px;background:var(--career-canvas);color:var(--career-ink);padding:9px;font-size:13px;min-width:0;width:100%;max-width:100%}
+.progress-periods{display:flex;flex-wrap:wrap;gap:6px}
+.progress-periods button{border:1px solid var(--career-border);background:var(--career-canvas);color:var(--career-muted);border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:650}
+.progress-periods button[aria-pressed=true]{background:var(--career-lavender);color:var(--career-brand-ink);border-color:var(--career-brand)}
+.progress-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.progress-metric{display:grid;gap:7px;align-content:start;padding:14px;border:1px solid var(--career-border);border-radius:12px;background:var(--career-surface);min-width:0}
+.progress-metric-top{display:flex;gap:8px;align-items:center;min-width:0}
+.progress-metric-top svg{color:var(--career-brand-ink);flex:none}
+.progress-metric-top h3{font-size:13px;font-weight:650;color:var(--career-muted)}
+.progress-metric-value{font-size:25px;font-weight:760;line-height:1.2;color:var(--career-ink);overflow-wrap:anywhere}
+.progress-metric progress{width:100%;accent-color:#7367f0;height:8px}
+.progress-dim-grid,.progress-two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.progress-link{font-size:12px;color:var(--career-brand-ink);font-weight:650;display:inline-flex;align-items:center;gap:5px;justify-self:start}
+.progress-dimension,.progress-row{border-radius:10px;padding:12px;background:var(--career-canvas);display:grid;gap:6px;min-width:0}
+.progress-row{border:1px solid var(--career-border)}
+.progress-badge{font-size:11px;line-height:1.35;font-weight:650;border-radius:7px;background:var(--career-lavender);color:var(--career-brand-ink);padding:4px 7px;display:inline-flex;align-items:center;gap:4px;justify-self:start;max-width:100%;overflow-wrap:anywhere}
+.progress-badge.available{background:#e6f4e9;color:#25653d}
+.progress-badge.partial{background:#fbf0d5;color:#805d18}
+html[data-career-theme=dark] .progress-badge.available{background:#244131;color:#c6f2d4}
+html[data-career-theme=dark] .progress-badge.partial{background:#49391e;color:#f9e1a5}
+.progress-chart{display:grid;gap:9px;min-width:0}
+.progress-chart-row{display:grid;grid-template-columns:minmax(75px,105px) minmax(0,1fr) 32px;gap:8px;align-items:center;font-size:12px}
+.progress-chart-track{height:19px;border-radius:5px;background:var(--career-canvas);overflow:hidden;border:1px solid var(--career-border)}
+.progress-chart-bar{height:100%;background:#8879f7;border-radius:4px;min-width:0}
+.progress-chart-value{font-size:12px;text-align:right;font-weight:700}
+.progress-list{display:grid;gap:8px;min-width:0}
+.progress-row-title{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px}
+.progress-row-title strong{overflow-wrap:anywhere;font-size:14px}
+.progress-timeline-item{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;padding:10px 0;border-bottom:1px solid var(--career-border)}
+.progress-timeline-item:last-child{border-bottom:none}
+.progress-timeline-item>svg{color:var(--career-brand-ink);margin-top:2px}
+.progress-timeline-item>div{display:grid;gap:4px;min-width:0}
+.progress-timeline-item time{font-size:12px;color:var(--career-muted)}
+.progress-collapse{border:1px solid var(--career-border);border-radius:10px;background:var(--career-canvas);padding:11px;min-width:0}
+.progress-collapse summary{cursor:pointer;font-weight:650;display:flex;align-items:center;gap:7px}
+.progress-collapse[open] summary{margin-bottom:8px}
+.progress-notice{padding:10px;border:1px solid var(--career-border);border-radius:9px;background:var(--career-canvas);color:var(--career-ink);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.progress-notice[role=alert]{border-color:#b42318}
+.career-progress-print{display:none}
+@media(max-width:900px){.progress-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.progress-card{padding:13px}.progress-metric{padding:11px}.progress-metric-value{font-size:20px}.progress-filter-grid,.progress-two-col,.progress-dim-grid{grid-template-columns:1fr}.progress-chart-row{grid-template-columns:minmax(60px,90px) minmax(0,1fr) 28px;gap:5px}}
+@media print{body:has(.career-progress-print)>*:not(.career-progress-print){display:none!important}.career-progress-print{display:block!important;background:#fff!important;color:#111!important;padding:0;font:11pt/1.5 Arial,sans-serif}.career-progress-print h1{font-size:20pt}.career-progress-print h2{font-size:14pt;margin-top:13pt}.career-progress-print .print-metric{break-inside:avoid;border-bottom:1px solid #ddd;padding:6pt 0}.career-progress-print p,.career-progress-print li{overflow-wrap:anywhere}.career-progress-print ul{padding-left:18pt}.career-progress-print h1,.career-progress-print h2{break-after:avoid}}

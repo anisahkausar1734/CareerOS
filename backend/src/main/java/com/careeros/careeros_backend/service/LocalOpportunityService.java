@@ -15,12 +15,16 @@ public class LocalOpportunityService {
     private final StudentProfileRepository profiles;
     public LocalOpportunityService(JSearchJobProvider provider,StudentProfileRepository profiles){this.provider=provider;this.profiles=profiles;}
     public record Context(boolean configured,String provider,String suggestedRole,List<String> roles,List<String> cities,
-                          int declaredSkillCount,boolean hasProfile,boolean recognizedRole,int dailyAttemptCap,int providerMonthlyCap) {}
+                          int declaredSkillCount,boolean hasProfile,boolean recognizedRole,int dailyAttemptCap,int providerMonthlyCap,int localCycleAttemptCap) {
+        public Context(boolean configured,String provider,String suggestedRole,List<String> roles,List<String> cities,int declaredSkillCount,boolean hasProfile,boolean recognizedRole,int dailyAttemptCap,int providerMonthlyCap){
+            this(configured,provider,suggestedRole,roles,cities,declaredSkillCount,hasProfile,recognizedRole,dailyAttemptCap,providerMonthlyCap,180);
+        }
+    }
     public Context context(String email) {
         StudentProfile p=OwnedStudentRecords.profile(profiles,email).orElse(null);
         return new Context(provider.isConfigured(),"JSearch (OpenWeb Ninja)",
             OpportunityCatalog.suggestedRole(p==null?null:p.getDreamRole()),OpportunityCatalog.ROLES,OpportunityCatalog.CITIES,
-            p==null||p.getSkills()==null?0:p.getSkills().size(),p!=null,OpportunityCatalog.recognizedRole(p==null?null:p.getDreamRole()).isPresent(),5,200);
+            p==null||p.getSkills()==null?0:p.getSkills().size(),p!=null,OpportunityCatalog.recognizedRole(p==null?null:p.getDreamRole()).isPresent(),provider.dailyAttemptCap(),200,provider.localCycleAttemptCap());
     }
     public JobRecommendationResponse search(String email,JobSearchRequest input,boolean internship) {
         // No identity or declared skills travel through input or provider.
@@ -46,6 +50,7 @@ public class LocalOpportunityService {
             List<String> skills=knownSkills.stream().filter(t->RoleSkillRubric.mentioned(title,t)).toList();
             copy.add(JobListing.builder().id(j.getId()).source(j.getSource()).publisher(j.getPublisher()).title(j.getTitle())
                 .company(j.getCompany()).location(j.getLocation()).applyLink(j.getApplyLink()).description(j.getDescription())
+                .providerDescription(j.getProviderDescription()).providerDescriptionTruncated(j.getProviderDescriptionTruncated())
                 .employmentType(j.getEmploymentType()).postedAt(j.getPostedAt()).remote(j.getRemote())
                 .roleTerms(roles).declaredSkillTerms(skills).build());
         }

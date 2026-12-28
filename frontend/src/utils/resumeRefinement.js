@@ -1,3 +1,4 @@
+import {journeyTextError} from "./journeyInputs.js";
 import {compareKnownTerms,JD_LIMIT} from "./atsReview.js";
 
 export const DRAFT_LIMIT=12000;
@@ -10,8 +11,8 @@ export const BULLET_TEMPLATES=[
  {label:"Problem and outcome",text:"Resolved [specific problem] by [your implementation]; observed [truthful result]."},
  {label:"Team contribution",text:"Contributed [your own work] to [project or team]; verified [what you actually checked]."}
 ];
-const UNRESOLVED=BULLET_TEMPLATES.flatMap(t=>t.text.match(/\[[^\]]+\]/g)||[]);
-export const within=(value,max)=>typeof value==="string"&&value.length<=max;
+const UNRESOLVED=[...BULLET_TEMPLATES.flatMap(t=>t.text.match(/\[[^\]]+\]/g)||[]),"[Describe what you personally implemented]","[Add an actual tested result or outcome if you have evidence]"];
+export const within=(value,max)=>!journeyTextError(value,{max,multiline:true});
 export const hasDraft=value=>within(value,DRAFT_LIMIT)&&!!value.trim();
 export function remainingPlaceholders(value){
  if(!within(value,DRAFT_LIMIT))return [];

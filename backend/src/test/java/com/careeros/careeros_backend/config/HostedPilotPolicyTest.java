@@ -120,12 +120,73 @@ class HostedPilotPolicyTest {
         if(allowed.get())return 200;
         return res.getStatus();
     }
+    @Test void associationAndRequirementsEndpointsAreClosedByBothHostedGates()throws Exception{
+        for(String path:new String[]{"/api/applications/fake/resume-association","/api/applications/fake/resume-association/file","/api/applications/fake/requirements"}){
+            assertEquals(403,apply("GET",path,HOST,ORIGIN));assertEquals(403,apply("PUT",path,HOST,ORIGIN));
+        }
+        assertEquals(200,apply("GET","/api/applications/me",HOST,ORIGIN));
+        class InspectableRegistry extends org.springframework.web.servlet.config.annotation.InterceptorRegistry {
+            java.util.List<Object> entries(){return getInterceptors();}
+        }
+        var registry=new InspectableRegistry();new HostedPilotMethodGate().addInterceptors(registry);
+        var mapped=(org.springframework.web.servlet.handler.MappedInterceptor)registry.entries().get(0);
+        var controller=new com.careeros.careeros_backend.controller.ApplicationResumeAssociationController(null);
+        var method=new org.springframework.web.method.HandlerMethod(controller,controller.getClass().getMethod("getOwn",String.class));
+        var exception=assertThrows(org.springframework.web.server.ResponseStatusException.class,()->mapped.getInterceptor().preHandle(new MockHttpServletRequest("GET","/api/applications/fake/resume-association"),new MockHttpServletResponse(),method));
+        assertEquals(403,exception.getStatusCode().value());
+    }
+    @Test void practiceBankIsAllowedButPrivateSessionStorageIsClosedByBothGates()throws Exception{
+        assertEquals(200,apply("GET","/api/interview-practice/bank",HOST,ORIGIN));
+        assertEquals(403,apply("GET","/api/interview-practice/sessions",HOST,ORIGIN));
+        assertEquals(403,apply("PUT","/api/interview-practice/sessions/fictional",HOST,ORIGIN));
+        class InspectableRegistry extends org.springframework.web.servlet.config.annotation.InterceptorRegistry {java.util.List<Object> entries(){return getInterceptors();}}
+        var registry=new InspectableRegistry();new HostedPilotMethodGate().addInterceptors(registry);
+        var mapped=(org.springframework.web.servlet.handler.MappedInterceptor)registry.entries().get(0);
+        var controller=new com.careeros.careeros_backend.controller.InterviewPracticeController(null);
+        var list=new org.springframework.web.method.HandlerMethod(controller,controller.getClass().getMethod("list"));
+        var bank=new org.springframework.web.method.HandlerMethod(controller,controller.getClass().getMethod("bank"));
+        var req=new MockHttpServletRequest("GET","/api/interview-practice/sessions");
+        var exception=assertThrows(org.springframework.web.server.ResponseStatusException.class,()->mapped.getInterceptor().preHandle(req,new MockHttpServletResponse(),list));
+        assertEquals(403,exception.getStatusCode().value());
+        assertTrue(mapped.getInterceptor().preHandle(new MockHttpServletRequest("GET","/api/interview-practice/bank"),new MockHttpServletResponse(),bank));
+    }
+    @Test void externalAiOnlyDisabledStatusIsAvailableInHostedPilot()throws Exception{
+        assertEquals(200,apply("GET","/api/ai/copilot/status",HOST,ORIGIN));
+        for(String path:new String[]{"/api/ai/copilot/preview","/api/ai/copilot/generate","/api/ai/copilot/results","/api/ai/copilot/results/fixture","/api/ai/copilot/threads","/api/ai/copilot/threads/fixture","/api/copilot/plans","/api/copilot/plans/fixture","/api/career-progress/current","/api/career-progress/snapshots","/api/career-progress/snapshots/fixture","/api/career-explorer/saved","/api/professional-records/me","/api/notifications/me","/api/help-feedback/me","/api/help-feedback/me/fixture"})
+            assertEquals(403,apply("POST",path,HOST,ORIGIN));
+        class InspectableRegistry extends org.springframework.web.servlet.config.annotation.InterceptorRegistry {java.util.List<Object> entries(){return getInterceptors();}}
+        var registry=new InspectableRegistry();new HostedPilotMethodGate().addInterceptors(registry);
+        var mapped=(org.springframework.web.servlet.handler.MappedInterceptor)registry.entries().get(0);
+        var controller=new com.careeros.careeros_backend.controller.CentralAiController(null,null);
+        var method=new org.springframework.web.method.HandlerMethod(controller,controller.getClass().getMethod("results"));
+        var help=new com.careeros.careeros_backend.controller.HelpFeedbackController(null);
+        var helpMethod=new org.springframework.web.method.HandlerMethod(help,help.getClass().getMethod("getOwn"));
+        assertEquals(403,assertThrows(org.springframework.web.server.ResponseStatusException.class,()->mapped.getInterceptor().preHandle(new MockHttpServletRequest("GET","/api/help-feedback/me"),new MockHttpServletResponse(),helpMethod)).getStatusCode().value());
+        var notification=new com.careeros.careeros_backend.controller.NotificationController(null);
+        var notificationMethod=new org.springframework.web.method.HandlerMethod(notification,notification.getClass().getMethod("getOwn"));
+        assertEquals(403,assertThrows(org.springframework.web.server.ResponseStatusException.class,()->mapped.getInterceptor().preHandle(new MockHttpServletRequest("GET","/api/notifications/me"),new MockHttpServletResponse(),notificationMethod)).getStatusCode().value());
+        var professional=new com.careeros.careeros_backend.controller.ProfessionalRecordsController(null);
+        var professionalMethod=new org.springframework.web.method.HandlerMethod(professional,professional.getClass().getMethod("getOwn"));
+        assertEquals(403,assertThrows(org.springframework.web.server.ResponseStatusException.class,()->mapped.getInterceptor().preHandle(new MockHttpServletRequest("GET","/api/professional-records/me"),new MockHttpServletResponse(),professionalMethod)).getStatusCode().value());
+        var explorer=new com.careeros.careeros_backend.controller.CareerExplorerSavedController(null);
+        var explorerMethod=new org.springframework.web.method.HandlerMethod(explorer,explorer.getClass().getMethod("getOwn"));
+        assertEquals(403,assertThrows(org.springframework.web.server.ResponseStatusException.class,()->mapped.getInterceptor().preHandle(new MockHttpServletRequest("GET","/api/career-explorer/saved"),new MockHttpServletResponse(),explorerMethod)).getStatusCode().value());
+        var progress=new com.careeros.careeros_backend.controller.LocalProgressObservationController(null);
+        var progressMethod=new org.springframework.web.method.HandlerMethod(progress,progress.getClass().getMethod("listOwn"));
+        assertEquals(403,assertThrows(org.springframework.web.server.ResponseStatusException.class,()->mapped.getInterceptor().preHandle(new MockHttpServletRequest("GET","/api/career-progress/snapshots"),new MockHttpServletResponse(),progressMethod)).getStatusCode().value());
+        var guided=new com.careeros.careeros_backend.controller.GuidedPlanController(null);
+        var planMethod=new org.springframework.web.method.HandlerMethod(guided,guided.getClass().getMethod("listOwn"));
+        assertEquals(403,assertThrows(org.springframework.web.server.ResponseStatusException.class,()->mapped.getInterceptor().preHandle(new MockHttpServletRequest("GET","/api/copilot/plans"),new MockHttpServletResponse(),planMethod)).getStatusCode().value());
+        var threadMethod=new org.springframework.web.method.HandlerMethod(controller,controller.getClass().getMethod("listThreads"));
+        assertEquals(403,assertThrows(org.springframework.web.server.ResponseStatusException.class,()->mapped.getInterceptor().preHandle(new MockHttpServletRequest("GET","/api/ai/copilot/threads"),new MockHttpServletResponse(),threadMethod)).getStatusCode().value());
+        assertEquals(403,assertThrows(org.springframework.web.server.ResponseStatusException.class,()->mapped.getInterceptor().preHandle(new MockHttpServletRequest("GET","/api/ai/copilot/results"),new MockHttpServletResponse(),method)).getStatusCode().value());
+    }
     @Test void hostOriginAndClosedEndpoints()throws Exception {
         assertEquals(421,apply("GET","/dashboard","wrong.example.test",null));
         assertEquals(403,apply("GET","/api/auth/csrf",HOST,"https://wrong.example.test"));
         assertEquals(403,apply("POST","/api/auth/login",HOST,null));
         assertEquals(200,apply("POST","/api/auth/login",HOST,ORIGIN));
-        for(String path:new String[]{"/api/auth/signup","/api/auth/password/reset/request","/api/auth/password/reset/confirm","/api/auth/verification/confirm","/api/jobs/search","/api/project-evidence/analyze","/api/privacy/erase","/api/resumes/upload"})
+        for(String path:new String[]{"/api/auth/signup","/api/auth/password/reset/request","/api/auth/password/reset/confirm","/api/auth/verification/confirm","/api/jobs/search","/api/project-evidence/analyze","/api/privacy/erase","/api/resumes/upload","/api/resume-analysis/preview","/api/resume-analysis/preview/editable","/api/resume-analysis/preview/editable-saved"})
             assertEquals(403,apply("POST",path,HOST,ORIGIN));
         assertEquals(200,apply("GET","/healthz",null,null));
     }

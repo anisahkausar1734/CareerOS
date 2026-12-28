@@ -1,3 +1,4 @@
+import {roleInputError} from "./journeyInputs.js";
 // Authored educational practice prompts. They are not actual employer questions or AI outputs.
 const q=(id,topic,question,hint,...checkpoints)=>Object.freeze({id,topic,question,hint,checkpoints:Object.freeze(checkpoints)});
 const bank={
@@ -129,6 +130,7 @@ const roles=[
 export const supportedPracticeRoles=Object.freeze(roles.map(r=>r.label));
 const normalize=s=>typeof s==="string"?s.trim().toLowerCase().replace(/[\s/–_-]+/g," ").replace(/\s+(?:intern|internship)$/,""):"";
 export function resolvePracticeRole(input){
+ if(roleInputError(input))return null;
  const key=normalize(input);return roles.find(r=>[r.label,...r.aliases].some(x=>normalize(x)===key))||null;
 }
 export function practiceSet(roleInput,level,round=0){

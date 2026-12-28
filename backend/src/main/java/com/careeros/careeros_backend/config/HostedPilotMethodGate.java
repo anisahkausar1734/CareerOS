@@ -24,7 +24,7 @@ public class HostedPilotMethodGate implements WebMvcConfigurer {
                 if(handler instanceof HandlerMethod m){
                     String controller=m.getBeanType().getSimpleName(),method=m.getMethod().getName();
                     if("AuthController".equals(controller)&&AUTH_CLOSED.contains(method)||
-                        OUTBOUND_CLOSED.contains(controller)||"PrivacyController".equals(controller)||
+                        OUTBOUND_CLOSED.contains(controller)||"HelpFeedbackController".equals(controller)||"NotificationController".equals(controller)||"ProfessionalRecordsController".equals(controller)||"CareerExplorerSavedController".equals(controller)||"LocalProgressObservationController".equals(controller)||"GuidedPlanController".equals(controller)||"PrivacyController".equals(controller)||"ResumePreviewController".equals(controller)||"ResumePortfolioController".equals(controller)||"ResumeBuilderController".equals(controller)||"ApplicationResumeAssociationController".equals(controller)||"InterviewPracticeController".equals(controller)&&!"bank".equals(method)||"CentralAiController".equals(controller)&&!"status".equals(method)||
                         "ResumeController".equals(controller)&&"uploadResume".equals(method))
                         throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Closed synthetic hosted pilot: feature unavailable");
                 }

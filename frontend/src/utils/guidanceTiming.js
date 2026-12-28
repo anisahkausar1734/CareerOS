@@ -3,7 +3,7 @@
 const yearFocus={
  "1st Year":"In your first year, prioritise exploration, foundations and small practice tasks. There is no need to rush into a final role.",
  "2nd Year":"In your second year, focus on core skills and one manageable project that demonstrates what you practise.",
- "3rd Year":"In your third year, combine skill-building with documented projects, résumé evidence and exploring internships.",
+ "3rd Year":"In your third year, combine skill-building with documented projects, resume evidence and exploring internships.",
  "4th Year":"In your final year, prioritise actionable evidence, application preparation and interview practice alongside your current learning.",
  "Unknown":"Your academic year is not specified. Start at your own pace with the priority you selected."
 };

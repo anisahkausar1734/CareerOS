@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {yearAwarePlan} from "../src/utils/yearAwarePlan.js";
+import {yearAwarePlan,resumePresence} from "../src/utils/yearAwarePlan.js";
 const profile={dreamRole:"Backend Developer",exploring:false,skills:["Java"],weeklyHours:4,hasResume:false};
 const evidence={roadmap:{status:"READY",completedCount:0,milestones:[{}]},projects:[],applications:[]};
 test("all four years get the same initial learning sequence with different year context",()=>{
@@ -28,4 +28,17 @@ test("current evidence changes roadmap priority without assuming mastery",()=>{
  assert.equal(p.actions[0].id,"roadmap");
  const done=yearAwarePlan({...profile,currentYear:"2nd Year"}, {...current,roadmap:{status:"READY",completedCount:1,milestones:[{}]}});
  assert.equal(done.actions[0].id,"learn");
+});
+
+test("Resume actions use current document evidence and the actual builder, never a stale profile flag",()=>{
+ const student={...profile,currentYear:"3rd Year",exploring:true,hasResume:true};
+ const pick=(review,p=student,opts={})=>yearAwarePlan(p,{...evidence,resume:review},{...opts,priority:"resume"}).actions[0];
+ assert.equal(resumePresence({status:"RESUME_REQUIRED",documentEvidence:{hasPdf:false}}),"ABSENT");
+ assert.equal(pick({status:"RESUME_REQUIRED"}).path,"/resume-center?view=builder");
+ assert.match(pick({status:"RESUME_REQUIRED"}).title,/Create a first Resume draft/);
+ assert.equal(pick({status:"READY",documentEvidence:{hasPdf:true}},{...student,hasResume:false}).path,"/resume-center");
+ assert.equal(pick({status:"TEXT_UNAVAILABLE",documentEvidence:{hasPdf:true}},{...student,hasResume:false}).title,"Review your Resume");
+ assert.equal(resumePresence(undefined),"UNKNOWN");assert.equal(resumePresence({status:"RESUME_REQUIRED",uploadedAt:"stale"}),"UNKNOWN");
+ assert.equal(pick(undefined).path,"/resume-center");assert.match(pick(undefined).reason,/could not be confirmed/);
+ assert.equal(pick(undefined,student,{hosted:true}).path,"/resume-center?view=builder");
 });

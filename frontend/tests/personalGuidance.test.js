@@ -22,7 +22,7 @@ test("seven optional saved goal values select reusable plan actions with correct
 });
 test("first-year uncertain natural-language situation goes to open exploration instead of irrelevant prep",()=>{
  const r=guidanceForSituation(student,{},{hosted:true,calendarYear:2026},"I don't know where to start, I'm still exploring");
- assert.equal(r.actions[0].path,"/roadmap?view=explore");assert.match(r.notes.join(" "),/first year/);assert.match(r.notes.join(" "),/2029/);
+ assert.equal(r.actions[0].path,"/career-explorer");assert.match(r.notes.join(" "),/first year/);assert.match(r.notes.join(" "),/2029/);
  assert.ok(personalQuestion(student).choices.some(p=>p.id==="compare"));
  assert.match(profileSummary(student).map(v=>v.join(": ")).join(" "),/Python/);
  assert.equal(explorationDirections().length,11);assert.ok(explorationDirections().every(d=>d.careerPaths&&d.task));
@@ -44,5 +44,5 @@ test("selected roles and roadmap progress adapt saved learning goal; question an
  assert.match(personalQuestion({...p,nextGoal:"PREPARE_PLACEMENTS"}).text,/prepare for placements/);
  const unsupported=guidanceForSituation({...p,dreamRole:"Civil Engineer"},{roadmap:{status:"UNSUPPORTED_ROLE"}} ,{},"","saved");
  assert.match(unsupported.notes.join(" "),/not currently have a reviewed role checklist/);
- assert.equal(unsupported.actions[0].path,"/roadmap?view=explore");
+ assert.equal(unsupported.actions[0].path,"/career-explorer");
 });

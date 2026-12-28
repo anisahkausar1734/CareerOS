@@ -7,7 +7,7 @@
 | --- | --- | --- |
 | users | Account email, chosen name, password hash, verification flag, immutable account ID, auth version. Account-scoped; email verification is not university identity. | Change password rotates account version. Account erasure is closed except dedicated synthetic single-process mode. No production account inactivity schedule. |
 | student_profiles | Display name, academic preferences, skills, goals, optional college/branch/year, interests/time. Optional self-reported student ID and phone are not required for identity or guidance; users can clear them. | Explicit edit replaces those optional values with null. PDF-present status derives from current document, not old boolean. |
-| resumes | One current PDF (max 2 MB, up to 10 pages), extracted text, generic filename, timestamp, owner; original storage URL not exposed. Rule-based review locally. | Valid upload removes retired generated caches and replaces the current document; explicit delete removes it and its text. No automatic broad purge. Old vendor assets/backups/downloads cannot be erased by Mongo deletion. |
+| resumes | One current PDF (max 2 MB, up to 10 pages), extracted text, sanitized private display basename, timestamp, owner; original storage URL not exposed. Rule-based review locally. | Explicit legacy replacement removes retired generated caches and replaces the current document; first-only upload conflicts if a private PDF already exists; explicit delete removes it and its text. No automatic broad purge. Old vendor assets/backups/downloads cannot be erased by Mongo deletion. |
 | resume_analysis, resume_refinements, ats_analysis, career_insights, roadmaps | Retired generated or raw legacy material; not needed by current local review/roadmap. | Owner-scoped deletion on explicit valid upload/replace/delete; explicit cleanup also works without an existing PDF. May contain historical private text in backups/vendor systems. |
 | skill_gap_analysis | Current reviewed declared-skills role rubric, older legacy AI-derived material. | Current rubric with resumeConsidered=false is preserved. Unknown/retired rubric rows are removed on explicit résumé cleanup. |
 | local_roadmap_completions | Owner's selected milestones; genuinely saved progress. | Preserved by PDF cleanup. |
@@ -45,3 +45,248 @@ Critical two-process failure modes remaining: (1) a previously admitted mutation
 - Atlas M0 managed backup preview requires billing/payment method; no paid option is authorized. Keep disabled, evidence from local manual synthetic BSON drill does not prove production encryption/retention/recovery. [Atlas Free Cluster Backup](https://www.mongodb.com/docs/atlas/backup/cloud-backup/free-cluster-backup/).
 
 Next actual release blockers: cross-process mutation/deletion fencing and account-incarnation migration, external historical data review, verified retention/deletion/recovery schedules, privacy request/rights/age eligibility and support process, actual production sender/domain, supported infrastructure/TLS validated under load, version-matched backup/restore and incident response. None of these claims is a launch approval.
+
+### Additional private resume versions (local only)
+
+The separate `resume_portfolio` collection holds at most three additional
+explicitly saved PDFs per immutable account (each same 2 MB / 10-page /
+100,000-character extraction bounds), plus the separate existing primary
+`resumes` record. No old primary migration, no promotion, no automatic history,
+no temporary document saving. Each additional record stores a user-entered
+label, opaque operation/record UUID, date, PDF and extracted text and page
+metadata and sanitized private basename, but no raw path or filename, description, job listing, generated score
+or review cache. Current review recomputes on request from that PDF and current
+own profile/selected role. Primary-only features and profile flags are unchanged.
+
+Exact owner's metadata list, download and deletion only. Deleting a version
+removes its PDF/text from the active database, cannot remove downloads or
+backup copies, and does not delete the primary or other versions. A retry of
+the same active operation returns that record only if label and PDF match; a separate explicit upload of identical PDF bytes returns the existing additional record without changing its label or creating a slot. Upload of the identical current primary PDF is a conflict, not a replacement; likewise first-only primary upload rejects identical bytes already saved as an additional version (legacy explicitly requested replacement behavior unchanged);
+after explicit deletion the previous operation is no longer retained. Clients
+must discard completed/deleted operation IDs rather than retry them. No
+distributed erasure/mutation fencing or production retention guarantee.
+
+Account JSON export includes each own additional version's label, sanitized basename, opaque UUID,
+date, extraction metadata and text; PDF bytes require separate download.
+Synthetic erasure inventory includes `resume_portfolio` and verifies it empty
+before deleting the account. The route is blocked in hosted, mail, session and
+privacy validation modes. Future backup/restore and erasure reconciliation
+must include this collection; no new backup, external processor or public
+release was enabled.
+
+The filename is a private display field only: path components, control characters and unsafe punctuation are stripped or replaced, a bounded .pdf basename is used, and legacy values are sanitized on read/export. Download attachment names remain generic. Temporary reviews do not persist or return a filename.
+
+### Editable Resume builder draft (local only)
+
+One explicitly saved, private structured draft per immutable account in
+`resume_builder_drafts`: a bounded server-validated JSON document of editable
+contact fields, selected template/purpose, target-role text, summary, ordered
+sections and entries. No raw PDF, reference Resume, company/job description,
+generated score, provider data, profile mutation or automatic save/upload.
+Maximum 24,000 text characters and 128 KiB encoded JSON, with field and array
+limits. Draft content is never automatically sent to a third party; public HTTPS
+links are syntax-checked only and not fetched.
+
+Revision compare-and-set plus a random draft incarnation ID prevent stale
+overwrites and stale deletes after re-creation. A failed conflict requires
+refresh and an explicit user decision. No upsert; one internal owner slot is
+unique. Deletion removes the draft from the active database, not already
+downloaded copies/backups. Account JSON export includes validated draft fields
+and revision/date; never internal IDs or raw unrecognized data. Synthetic
+erasure checks include the collection; hosted/mail/session/privacy validation
+routes remain closed. Distributed erasure/backup reconciliation remain release
+blockers. Drafts are separate from the primary and additional saved PDFs.
+
+### Application Tracker lifecycle foundation (local only)
+
+The existing private `applications` collection is extended without destructive
+migration. New records have revision 1; legacy null/missing revision acts as
+revision 0 without inventing old dates, priority, opportunity type or stages.
+Explicit student updates record only actual status transitions (from/to/UTC
+timestamp); no employer outcome or intermediate stage is inferred. Up to
+100 transitions are retained; the limit rejects a further transition rather
+than silently erasing history. The record stores optional type, priority,
+deadline, location, source, archived flag, up to 30 tasks, 20 recruitment
+rounds and optional bounded offer details. Dates/terms remain user-entered
+and unknown fields are not fabricated.
+
+Modern details edits, status changes and deletion use the returned
+`expectedRevision` (0 for an old row), exact owner scope and atomic CAS with
+no upsert. Stale conflicts require refresh. Legacy base-only edits/status
+calls without a revision still use a server read-current CAS and preserve
+omitted lifecycle fields; they cannot detect an older client-side snapshot,
+so modern clients must send the revision. Old unbound compatibility remains
+restricted to existing accounts. No distributed account-erasure fence.
+
+Account export includes allowlisted lifecycle scalars and validated bounded
+nested history/task/round/offer fields; no raw provider values or unknown
+nested values. Account erasure already includes applications. Archive is
+not deletion; explicit record deletion removes its private history/tasks/
+rounds/offer from the active database, not prior exports/backups. No
+automatic JSearch, employer contact, email/calendar notifications, raw
+requirement/documents, immutable submitted Resume snapshots, or fabricated
+hiring predictions were added in this foundation.
+
+### Application Resume references and requirements (local only)
+
+Selecting or confirming a Resume records owner-scoped metadata and a
+version token bound to exact saved PDF bytes, account incarnation, source,
+upload time and safe name. It does **not** add a PDF copy. Current selection
+and student-confirmed submission are independent; replacing or clearing the
+submitted metadata requires a distinct explicit action. No status change,
+employer communication, automatic substitution or proof of submission is
+inferred. An unavailable or changed PDF cannot be downloaded through the
+reference, even if its timestamp is unchanged. Legacy PDFs without upload
+time cannot be selected. All reference reads and mutations require the
+verified owner; edits use the same application revision CAS. The existing
+local owner Resume mutex is not a distributed transaction or erasure fence.
+
+General application JSON does not expose reference metadata or private
+version tokens. The explicit private association endpoint returns safe
+metadata plus scoped current choice tokens; downloads verify the selected
+slot, current revision and exact bytes on the same read. Account export
+projects safe metadata and optional student-entered requirements (bounded
+5000 characters), not raw PDFs, tokens, private owner IDs or inferred
+provider requirements. Application/account erasure removes its metadata;
+deleting a primary/additional PDF makes its prior references unavailable
+rather than silently retaining the removed file. Existing backup retention
+limits still apply. Both new endpoint families and requirements persistence
+are disabled in the closed hosted pilot; normal synthetic tracker CRUD
+remains available. No live deployment or provider was contacted.
+
+### Expanded private application details (local only)
+
+Opportunity specifics, saved contact notes, communication summaries, follow-up
+checkmarks, explicitly recorded responses, round reflections and structured
+offer terms are optional student-entered records. No external verification,
+employer outreach, email sending, calendar actions, provider contact scraping,
+offer prediction or take-home calculation occurs. Dates of recorded events
+cannot be future dates (India); scheduled follow-ups and start/end dates can
+be future. Email and HTTPS syntax, three-letter uppercase currency format
+(not verified ISO membership), period/basis, decimal strings and field counts
+are bounded. Existing application status is never inferred from an offer or
+contact. A contact or recruitment round with a retained reference cannot be
+removed until the student explicitly clears or removes that reference in the
+same revision-checked edit.
+
+New fields are unavailable in the closed synthetic hosted pilot (including
+direct ordinary details/creation requests); hosted responses omit their
+contents if unexpectedly present. Legacy rows default to no recorded details,
+and omitted updates preserve existing values. The same application owner and
+revision CAS covers every typed detail change. Account JSON export is private
+and explicitly allowlists these bounded student-entered fields; it excludes
+unknown nested keys, raw provider objects, owner IDs, credentials and private
+Resume tokens/files. User-facing share exports should omit private contact
+and communication text. Application/account erasure removes the parent
+record and all of these fields; no separate collection or retention copy.
+
+### Application organization settings
+
+Optional private tags (up to ten distinct 40-character labels), pin status
+and reminder lead days (0–30 or unset) use the same per-record owner and
+revision checks. The lead time only organizes known dated tracker events
+on screen; no background notifications, calendar or email actions are
+created. Omitted settings preserve existing values; explicit removal
+empties the tags, unpins, or clears the lead time. The existing closed
+synthetic hosted tracker supports these non-document settings and still
+redacts/blocks local-only contact, communication, requirement and Resume
+reference data. Account export includes validated organization fields;
+deleting a record removes them with it.
+
+### Local Interview Practice sessions
+
+The new reviewed practice bank is authored educational content, not real
+employer questions. Private sessions store a bounded versioned question-ID
+list, independent selected context labels and verified own record references,
+answers, explicit self-review, bookmarks/notes and current progress. No raw
+resume/project/requirements are copied; a reference retained in history is
+not proof of current availability or an immutable PDF snapshot. Objective
+results use only the server's authored keys; written answers are never
+scored by the app. Simulation withholds objective result/key from session
+views and account export until explicit completion. This is a practice aid,
+not a proctored examination; public learning prompts are independently
+available. A later bank version cannot silently change older questions.
+
+The application uses a fixed 12-session per-account slot cap, at most 20
+questions and 64KiB serialized state per session. Revision CAS and account
+incarnation checks guard updates/deletes; new records require exact owner
+binding and never adopt legacy unbound data. Account export explicitly
+decodes bounded typed session data and never returns raw storage JSON,
+internal slot, owner ID or answer key. Owner's explicit deletion removes
+the active record; account erasure includes the collection. Existing
+single-process erasure guard is not a multi-instance production fence,
+and backup/export copies have their own retention limits. Hosted synthetic
+pilot permits public practice bank only, not private session persistence.
+Browser-only practice is not durable history. No external AI, API, grading
+service, notifications, employer contact or real deployment added.
+
+### Local optional external Copilot AI
+
+Default off. Only one reviewed GroqCloud chat-completions adapter, model
+allowlist and server-owned versioned schema, no tools/browser/code execution,
+no redirects, no automatic model lookup, no fallback provider or retry.
+An operator must separately verify current Free (no billing) account,
+dedicated organization capacity/no competing callers, actual quotas and
+compatible window safety, applicable terms/age and zero-data-retention
+settings. A configuration attestation is not provider-account verification;
+if any real condition changes, disable immediately. Real-student/hosted and
+validation-only release modes cannot generate. The student must confirm
+adult status and consent to each exact, short-lived server preview. The
+bounded question may still contain identifiers not detectable by simple
+pattern checks; users must not include personal/confidential material.
+Only optional recognized stage/role/self-reported known skills, goal and
+weekly availability are sent; raw profile, Resume, project, application or
+interview records are not sent or retained as prompts. No automatic memory.
+
+Ten fixed private result/fingerprint slots bound storage. Saved validated
+answer and safe generation metadata survive refresh; no raw question,
+complete prompt/context, provider transcripts, API keys or tool outputs
+are stored. User may delete ordinary records, and account erasure includes
+the collection. Unknown or crash-interrupted requests are never automatically
+reclaimed/retried: explicit delete removes content but retains minimal
+noncontent dedup metadata until account erase; tombstones may consume the
+finite slot capacity. No timed TTL for saved results is claimed. Ordinary
+result deletion clears the retained operation history; idempotency is
+bounded to retained records, not exactly-once after explicit deletion.
+Owner account export includes only validated saved output and selected
+metadata, not fingerprints/operation IDs/hidden tombstones. The operational
+global quota and pseudonymous TTL-bounded per-user allowance are not
+personalized response archives.
+
+Before a provider call the actual unique compound owner/fingerprint index
+and existing auth-rate-window TTL index must be observed. Atomic durable
+global request/day/month reservations charge conservative token bounds
+before sending; no refunds. A global pending ID prevents process crashes
+or ambiguous completion from automatically reopening the outbound path.
+Operator review must explicitly reverify actual capacity before unblocking.
+These controls do not prove production multi-instance erasure, live free
+account availability or legal compliance. Provider settings, data locations,
+terms and billing must be verified in the dedicated console. No provider
+request, real key, production data or paid service was used in this build.
+
+#### Explicit AI answer continuation and feature guidance (v2)
+
+One selected own saved response may be referenced by exact result ID and
+revision together with a student-confirmed bounded summary. The exact
+outgoing preview shows at most 400 characters of the prior successful
+answer, whether the excerpt was truncated, its historical feature, and
+the student's summary. No prior question or automatic conversation history
+is retained/sent. Changed/deleted/foreign prior results require a new
+preview; in-progress results cannot be selected. The six reviewed feature
+adapters are Copilot, Skill Gap, Roadmap, Home, Interview and Tracker.
+Feature context is a separate explicit choice. Selected Interview/Tracker
+records require exact own ID/revision and send only reviewed counts/status
+facts. Scope IDs/revisions bind the local fingerprint, never the outgoing
+payload. Profile-derived skill gap and roadmap do not use stale exploring
+role labels. Unavailable evidence is not assumed zero; no private names,
+raw resumes/source/project/requirements, written interview answers,
+employer communications, URLs or credentials are forwarded. Resume and
+Project external document adapters remain deferred.
+
+Current v2 fingerprints canonically bind feature/model/prompt, language,
+exact preview and selected local identities/revisions; v1 result history
+remains readable/deletable/exportable and old v1 calls retain their original
+fingerprint. The same explicit consent, unique owner/fingerprint index,
+durable pending quota, bounded storage/delete and operator Free/ZDR/terms
+verification apply. This provides selected-answer continuity, not a claim
+of automatic persistent conversation threads or live external validation.

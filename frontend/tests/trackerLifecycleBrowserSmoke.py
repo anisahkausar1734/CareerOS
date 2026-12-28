@@ -1,0 +1,137 @@
+"""Stage 3 tracker UI acceptance using synthetic loopback intercepts only."""
+import os, json, urllib.parse
+from datetime import datetime, timedelta, timezone
+from playwright.sync_api import sync_playwright, expect
+import resumeCenterBrowserSmoke as base
+import applicationTrackerBrowserSmoke as tracker
+
+today=datetime.now(timezone(timedelta(hours=5,minutes=30))).date().isoformat()
+future=(datetime.now(timezone(timedelta(hours=5,minutes=30))).date()+timedelta(days=3)).isoformat()
+row=tracker.row("lifecycle-one","Fictional Lab","Research Internship","APPLIED","INTERNSHIP")
+private_keys={"opportunityDetails","contacts","communications","roundReflections","offerDetails"}
+
+def respond(route,origin):
+    req=route.request;u=urllib.parse.urlsplit(req.url)
+    if u.path.startswith("/api/applications") and req.method in {"POST","PUT"} and req.post_data:
+        data=json.loads(req.post_data)
+        if base.HOSTED:assert not private_keys.intersection(data),"Hosted CRUD must not include local-only fields"
+    return tracker.respond(route,origin)
+
+def run(origin):
+    tracker.records[:]=[row]
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=os.environ.get("CAREEROS_BROWSER_EXECUTABLE","/usr/bin/chromium"),args=base.FLAGS,headless=True,timeout=30000)
+        ctx=browser.new_context(viewport={"width":1366,"height":900},accept_downloads=True)
+        ctx.route("**/*",lambda r:respond(r,origin))
+        ctx.grant_permissions(["clipboard-read","clipboard-write"],origin=origin)
+        page=ctx.new_page();page.on("pageerror",lambda e:base.ERRORS.append(str(e)));page.on("dialog",lambda d:d.accept())
+        page.goto(origin+"/application-tracker",wait_until="domcontentloaded",timeout=90000)
+        expect(page.get_by_role("heading",name="Your Priorities",exact=True)).to_be_visible(timeout=45000)
+        page.get_by_role("button",name="My Applications",exact=True).click()
+        page.get_by_role("button",name="Open application",exact=True).click()
+        if base.HOSTED:
+            expect(page.get_by_text("Opportunity-specific details (optional)",exact=True)).to_have_count(0)
+            expect(page.get_by_role("button",name="Contacts & communication",exact=True)).to_have_count(0)
+            page.get_by_role("button",name="Recruitment rounds",exact=True).click()
+            expect(page.get_by_text("Reflection and learning journal",exact=False)).to_have_count(0)
+            page.get_by_role("button",name="Offer",exact=True).click()
+            expect(page.get_by_text("Structured offer terms (optional)",exact=True)).to_have_count(0)
+            page.get_by_role("button",name="Overview",exact=True).click()
+            page.get_by_label("Role or position").fill("Fictional role updated")
+            page.get_by_role("button",name="Save changes",exact=True).click()
+            expect(page.get_by_text("Application updated.",exact=True)).to_be_visible(timeout=45000)
+            assert not private_keys.intersection(row)
+            base.check(True,"closed hosted hides local editor and ordinary update sends no local-only field")
+        else:
+            page.get_by_text("Opportunity-specific details (optional)",exact=True).click()
+            page.get_by_label("Internship category",exact=True).fill("Research")
+            page.get_by_label("Duration",exact=True).fill("Eight weeks")
+            page.get_by_label("Weekly hours",exact=True).fill("16")
+            page.get_by_label("Academic schedule compatibility",exact=True).fill("Semester break")
+            page.get_by_role("button",name="Tasks (0)",exact=True).click()
+            page.get_by_text("Suggested preparation tasks",exact=True).click()
+            suggestion=page.locator(".tracker-subcard").filter(has_text="Check application status")
+            expect(suggestion).to_be_visible()
+            suggestion.get_by_role("button",name="Add task",exact=True).click()
+            expect(page.get_by_label("Task title")).to_have_value("Check application status")
+            page.get_by_role("button",name="Recruitment rounds",exact=True).click()
+            page.get_by_role("button",name="Add round",exact=True).click()
+            page.get_by_label("Round title").fill("Research interview")
+            page.get_by_label("Round type").select_option("TECHNICAL_INTERVIEW")
+            page.get_by_label("Round status").select_option("COMPLETED")
+            page.get_by_text("Reflection and learning journal (0/20)",exact=True).click()
+            page.get_by_role("button",name="Add round reflection",exact=True).click()
+            page.get_by_label("Topics covered").fill("Research methodology")
+            page.get_by_label("What to improve").fill("Explain limitations clearly")
+            expect(page.get_by_role("button",name="Remove round",exact=True)).to_be_disabled()
+            page.get_by_role("button",name="Contacts & communication",exact=True).click()
+            page.get_by_text("Contacts (0/10)",exact=True).click()
+            page.get_by_role("button",name="Add contact",exact=True).click()
+            page.get_by_label("Contact name",exact=True).fill("Fictional Coordinator")
+            page.get_by_label("Contact email (optional)").fill("fictional@example.test")
+            page.get_by_text("Communication history (0/30)",exact=True).click()
+            page.get_by_role("button",name="Add communication",exact=True).click()
+            page.get_by_label("Communication date").fill(today)
+            page.get_by_label("Communication channel").fill("Email")
+            page.get_by_label("Subject",exact=True).fill("Application acknowledgment")
+            page.get_by_label("Associated contact (optional)").select_option(label="Fictional Coordinator")
+            page.get_by_label("Follow-up date (optional)").fill(future)
+            page.get_by_label("Actual employer response recorded").check()
+            expect(page.get_by_role("button",name="Remove contact",exact=True)).to_be_disabled()
+            before=len(tracker.calls)
+            page.get_by_text("Editable message templates",exact=True).click()
+            page.get_by_role("button",name="Prepare editable draft").click()
+            page.get_by_label("Draft message").fill("Fictional editable copy only.")
+            page.get_by_role("button",name="Copy draft",exact=True).click()
+            expect(page.get_by_text("Draft copied. Nothing has been sent.",exact=True)).to_be_visible()
+            assert len(tracker.calls)==before
+            page.get_by_role("button",name="Offer",exact=True).click()
+            page.get_by_text("Structured offer terms (optional)",exact=True).click()
+            page.get_by_label("Amount",exact=True).fill("10000")
+            page.get_by_label("Currency code").fill("INR")
+            page.get_by_label("Compensation period").select_option("MONTH")
+            page.get_by_label("Compensation basis").select_option("STIPEND")
+            page.get_by_label("Offer terms status").select_option("RECEIVED")
+            page.get_by_role("button",name="Save changes",exact=True).click()
+            expect(page.get_by_text("Application updated.",exact=True)).to_be_visible(timeout=45000)
+            assert row["opportunityDetails"]["duration"]=="Eight weeks" and row["tasks"][0]["title"]=="Check application status"
+            assert row["communications"][0]["responseRecorded"] is True and row["roundReflections"][0]["topics"]=="Research methodology"
+            assert row["offerDetails"]["amount"]=="10000" and row["status"]=="APPLIED"
+            assert "Fictional editable copy only." not in json.dumps(row)
+            base.check(True,"typed detail, task, contact, communication, reflection and offer persist in one actual revision; draft never saved/sent")
+            # Seed a second fictional offer in comparable terms and an incompatible job offer.
+            same=tracker.row("lifecycle-two","Fictional Institute","Second internship","OFFER","INTERNSHIP")
+            same["offerDetails"]={"amount":"15000","currency":"INR","period":"MONTH","basis":"STIPEND","status":"RECEIVED"}
+            diff=tracker.row("lifecycle-three","Fictional Employer","Graduate job","OFFER","JOB")
+            diff["offerDetails"]={"amount":"600000","currency":"INR","period":"YEAR","basis":"CTC","status":"RECEIVED"}
+            tracker.records.extend([same,diff])
+            page.get_by_role("button",name="Back to tracker").click()
+            page.get_by_role("button",name="Refresh",exact=True).click()
+            page.get_by_role("button",name="Offers",exact=True).click()
+            expect(page.get_by_role("heading",name="Compare recorded offers",exact=True)).to_be_visible(timeout=45000)
+            compare=page.locator(".tracker-subcard").filter(has=page.get_by_role("heading",name="Compare recorded offers",exact=True))
+            expect(compare.get_by_text("INR 10000",exact=True)).to_be_visible()
+            expect(compare.get_by_text("INR 600000",exact=True)).to_be_visible()
+            expect(compare.get_by_text("Not directly comparable",exact=True)).to_be_visible()
+            page.get_by_role("button",name="Dashboard",exact=True).click()
+            expect(page.get_by_role("heading",name="Your Priorities",exact=True)).to_be_visible()
+            expect(page.get_by_text("Communication follow-up",exact=True)).to_be_visible()
+            page.get_by_role("button",name="My Applications",exact=True).click()
+            page.locator(".tracker-application").filter(has_text="Fictional Lab").get_by_role("button",name="Open application").click()
+            page.get_by_role("button",name="Archive",exact=True).click()
+            expect(page.get_by_text("Application archived.",exact=True)).to_be_visible()
+            page.get_by_role("button",name="Dashboard",exact=True).click()
+            expect(page.get_by_text("Communication follow-up",exact=True)).to_have_count(0)
+            base.check(True,"offer comparison preserves incompatible units and archived follow-up disappears")
+            page.set_viewport_size({"width":390,"height":844})
+            page.evaluate("document.documentElement.dataset.careerTheme='dark'")
+            expect(page.get_by_role("heading",name="Application Tracker",exact=True)).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+3")
+            base.check(True,"mobile dark tracker remains bounded")
+        assert not base.ERRORS and not base.UNEXPECTED,(base.ERRORS,base.UNEXPECTED)
+        browser.close()
+if __name__=="__main__":
+    origin,cleanup=base.serve()
+    try:run(origin)
+    finally:cleanup()
+    print(f"Tracker lifecycle: {len(base.PASSES)} browser groups",flush=True)

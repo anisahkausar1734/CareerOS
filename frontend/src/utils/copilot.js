@@ -5,7 +5,7 @@ export const copilotSuggestions=Object.freeze([
  "How strong is my profile?",
  "What projects should I build?"
 ]);
-const paths=new Set(["/skill-gap","/resume-center","/career-roadmap","/roadmap","/resources","/application-tracker","/internships","/jobs","/projects","/project-intelligence","/profile/edit"]);
+const paths=new Set(["/skill-gap","/resume-center","/career-roadmap","/roadmap","/resources","/application-tracker","/internships","/internships?mode=analyze","/jobs","/projects","/project-intelligence","/profile/edit"]);
 export function safeCopilotLink(link){return typeof link?.label==="string"&&paths.has(link?.path);}
 export function copilotError(error){
  const status=error?.response?.status;

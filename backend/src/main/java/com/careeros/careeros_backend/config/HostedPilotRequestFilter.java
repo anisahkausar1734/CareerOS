@@ -25,8 +25,8 @@ final class HostedPilotRequestFilter extends OncePerRequestFilter {
         if(!Set.of("GET","HEAD","OPTIONS").contains(method)&&!policy.origin().equals(origin)){response.setStatus(403);return;}
         if(path.startsWith("/api/")) {
             response.setHeader("Cache-Control","no-store");
-            if(CLOSED_AUTH.contains(path)||path.startsWith("/api/jobs/")||path.startsWith("/api/internships/")||
-                path.startsWith("/api/project-evidence/")||path.startsWith("/api/privacy/")||"/api/resumes/upload".equals(path)) {
+            if(path.equals("/api/help-feedback/me")||path.startsWith("/api/help-feedback/me/")||path.equals("/api/notifications/me")||path.startsWith("/api/notifications/me/")||path.equals("/api/professional-records/me")||path.startsWith("/api/professional-records/me/")||path.equals("/api/career-explorer/saved")||path.startsWith("/api/career-explorer/saved/")||path.equals("/api/career-progress/current")||path.equals("/api/career-progress/snapshots")||path.startsWith("/api/career-progress/snapshots/")||path.equals("/api/copilot/plans")||path.startsWith("/api/copilot/plans/")||(path.startsWith("/api/ai/copilot/")&&!path.equals("/api/ai/copilot/status"))||path.equals("/api/interview-practice/sessions")||path.startsWith("/api/interview-practice/sessions/")||(path.startsWith("/api/applications/")&&(path.contains("/resume-association")||path.endsWith("/requirements")))||CLOSED_AUTH.contains(path)||path.startsWith("/api/jobs/")||path.startsWith("/api/internships/")||
+                path.equals("/api/resume-builder")||path.startsWith("/api/resume-builder/")||path.equals("/api/resume-portfolio")||path.startsWith("/api/resume-portfolio/")||path.startsWith("/api/project-evidence/")||path.startsWith("/api/privacy/")||"/api/resumes/upload".equals(path)||"/api/resume-analysis/preview".equals(path)||path.startsWith("/api/resume-analysis/preview/")) {
                 response.setStatus(403);return;
             }
         }

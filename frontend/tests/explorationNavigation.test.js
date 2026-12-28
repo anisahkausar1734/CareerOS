@@ -12,19 +12,19 @@ const routes=readFileSync(new URL("../src/routes/AppRoutes.jsx",import.meta.url)
 const dashboard=readFileSync(new URL("../src/pages/DashboardPage.jsx",import.meta.url),"utf8");
 const roadmap=readFileSync(new URL("../src/pages/RoadmapPage.jsx",import.meta.url),"utf8");
 
-test("all years while exploring go to the roadmap, not interview prep",()=>{
+test("all years while exploring go to Career Explorer, not interview prep",()=>{
  for(const currentYear of years){
   const p={...profile,currentYear,exploring:true,dreamRole:null};
   const plan=yearAwarePlan(p);
   const journey=dashboardJourney(p,plan);
   assert.equal(plan.actions[0].id,"compare");
-  assert.equal(plan.actions[0].path,"/roadmap?view=explore");
+  assert.equal(plan.actions[0].path,"/career-explorer");
   assert.equal(journey[0].path,plan.actions[0].path);
   assert.equal(journey[0].suggested,true);
  }
  assert.match(dashboard,/to=\{next.path\}/);
  assert.match(dashboard,/to=\{a.path\}/);
- assert.match(dashboard,/plan.exploring\?"\/roadmap\?view=explore":"\/roadmap"/);
+ assert.match(dashboard,/plan.exploring\?"\/career-explorer":"\/roadmap"/);
  assert.match(roadmap,/search\.get\("view"\)==="explore"/);
  assert.match(roadmap,/showExplore && <>/);
  assert.match(roadmap,/<RoadmapExplorer supportedRoles=/);

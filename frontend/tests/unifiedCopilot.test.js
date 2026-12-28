@@ -12,8 +12,8 @@ test("all original Copilot and unique mentor topics plus roadmap retained withou
  assert.equal(prompts.length,new Set(prompts).size);
  assert.equal(prompts.filter(x=>/projects should I build/i.test(x)).length,1);
  assert.equal(prompts.filter(x=>/skills should I learn next/i.test(x)).length,1);
- assert.equal(guidanceRequest("How can I improve my resume checklist?").extra.path,"/ats");
- assert.equal(guidanceRequest("How should I track internship applications?").extra.path,"/internship-analyzer");
+ assert.equal(guidanceRequest("How can I improve my resume checklist?").extra.path,"/resume-center?tab=ats");
+ assert.equal(guidanceRequest("How should I track internship applications?").extra.path,"/internships?mode=analyze");
  assert.equal(guidanceRequest("How can I practice speaking skills?").speaking,true);
  assert.equal(guidanceRequest("What is my roadmap?").question,"What is my roadmap?");
  assert.equal(guidanceRequest(""),null);assert.equal(guidanceRequest("x".repeat(501)),null);
@@ -25,6 +25,8 @@ test("current evidence and optional speaking exercise preserved, external and un
  assert.deepEqual(m.links.map(l=>l.path),["/skill-gap",COPILOT_GUIDANCE,COPILOT_INSIGHTS,"/roadmap","/interview-prep"]);
  assert.equal(guidanceMessage({...data,supported:false},guidanceRequest("How can I practice speaking skills?")).exercise,"");
  assert.equal(mapGuidanceLink({label:"Bad",path:"//evil.test"}),null);
+ assert.equal(mapGuidanceLink({label:"Legacy ATS",path:"/ats"}).path,"/resume-center?tab=ats");
+ assert.equal(mapGuidanceLink({label:"Bad",path:"/resume-center?tab=invalid"}),null);
  assert.equal(mapGuidanceLink({label:"Bad",path:"/copilot?tab=evil"}),null);
 });
 test("only one feature search entry, legacy term discovery maps to Copilot",()=>{
@@ -38,14 +40,15 @@ test("only one feature search entry, legacy term discovery maps to Copilot",()=>
  assert.match(routes,/path="\/ai-mentor"[\s\S]*?<ProtectedRoute>\s*<Navigate to="\/copilot\?tab=guidance" replace/);
  assert.match(routes,/path="\/mentor" element=\{<ProtectedRoute><Navigate to="\/copilot\?tab=guidance" replace/);
 });
-test("accessible tabs share one workspace, guidance remains mounted during Insights and no private history storage",()=>{
+test("accessible mode cards share one workspace, guidance remains mounted during mode switches and no private history storage",()=>{
  const page=read("pages/CopilotPage.jsx");
- assert.match(page,/role="tablist"/);assert.match(page,/role="tab"/);assert.match(page,/role="tabpanel"/);assert.match(page,/aria-selected/);assert.match(page,/ArrowLeft/);assert.match(page,/ArrowRight/);
- assert.match(page,/hidden=\{tab!=="guidance"\}><GuidancePanel active=\{tab==="guidance"\}/);
- assert.match(page,/key=\{account.email\}/);assert.match(page,/controller.signal/);assert.match(page,/pending.current\?\.abort/);
+ assert.match(page,/aria-pressed=\{mode===id\}/);assert.match(page,/Guided mode/);assert.match(page,/Conversation mode/);
+ assert.match(page,/hidden=\{insights\|\|mode!=="conversation"\}/);assert.match(page,/<GuidancePanel active=/);
+ assert.match(page,/hidden=\{insights\|\|mode!=="guided"\}/);assert.match(page,/<CopilotGuidedWorkspace/);
+ assert.match(page,/key=\{revision\}/);assert.match(page,/controller.signal/);assert.match(page,/pending.current\?\.abort/);
  assert.doesNotMatch(page,/localStorage|sessionStorage|<Sidebar|<Topbar|<HomeTopbar/);
  assert.match(page,/\{question:request.question\}/);
  const insights=read("pages/CareerIntelligencePage.jsx");
- for(const label of ["Refresh Insights","Resume checklist","Role skill coverage","Roadmap milestones","Completed projects","Skills and Learning Plan","Opportunity Tracker","Project Portfolio"])assert.ok(insights.includes(label),label);
+ for(const label of ["Refresh Insights","Resume checklist","Role skill coverage","Roadmap milestones","Completed projects","Skills and Learning Plan","Opportunity Tracker","Project Intelligence"])assert.ok(insights.includes(label),label);
  assert.match(insights,/loadCareerEvidence/);assert.match(insights,/onClick=\{onGuidance\}/);
 });

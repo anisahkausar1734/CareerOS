@@ -1,3 +1,5 @@
+import {PageHeader} from "../components/PageLayout.jsx";
+import ProfessionalRecordsPanel from "../components/profile/ProfessionalRecordsPanel.jsx";
 import { getIdentity } from "../services/session.js";
 import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useEffect, useState } from "react";
@@ -45,7 +47,7 @@ function ProfilePage() {
       axios.get(`${API_ORIGIN}/api/student-profile/${encodeURIComponent(email)}`,{signal:controller.signal}).then(({data})=>{if(!controller.signal.aborted){setProfile(data);setStatus("ready")}}).catch(error=>{if(!controller.signal.aborted)setStatus(error.response?.status===404?"missing":"error")});
       return ()=>controller.abort();
     },[email,attempt]);
-    if(status!=="ready"||!profile)return <main className="career-workspace"><section className="career-content p-6"><div className="career-panel rounded-2xl bg-white p-6"><h1 className="text-2xl font-bold">My Profile</h1>{status==="loading"?<p role="status">Loading your private profile…</p>:status==="missing"?<><p className="my-3">Set up your starting point to personalize your career plan.</p><Link to="/profile-setup" className="text-indigo-700 font-semibold">Set up my profile →</Link></>:<><p role="alert" className="my-3">Your profile could not be loaded. No profile data was displayed.</p><button onClick={()=>{setStatus("loading");setAttempt(a=>a+1)}} className="text-indigo-700 font-semibold">Retry</button></>}</div></section></main>;
+    if(status!=="ready"||!profile)return <main className="career-workspace"><section className="career-content career-feature-content"><PageHeader icon={CircleUserRound} title="My Profile" description="Manage your personal, academic and career preferences."/><div className="career-panel rounded-2xl bg-white p-6">{status==="loading"?<p role="status">Loading your private profile…</p>:status==="missing"?<><p className="my-3">Set up your starting point to personalize your career plan.</p><Link to="/profile-setup" className="text-indigo-700 font-semibold">Set up my profile →</Link></>:<><p role="alert" className="my-3">Your profile could not be loaded. No profile data was displayed.</p><button onClick={()=>{setStatus("loading");setAttempt(a=>a+1)}} className="text-indigo-700 font-semibold">Retry</button></>}</div></section></main>;
     const profileCompletion = [
         profile.currentYear && profile.currentYear !== "Unknown",
         !!profile.dreamRole || profile.exploring === true,
@@ -73,80 +75,13 @@ bg-[#F7F8FC]
 >
 
 <div
-className="career-content
+className="career-content career-feature-content
 max-w-[1350px]
-px-8
-pt-7
 pb-10
 "
 >
 
-                       {/* ================= PAGE HEADER ================= */}
-
-<div
-    className="
-        flex
-        items-start
-        justify-between
-        mb-2
-    "
->
-
-    <div>
-
-
-       <h1
-            className="
-                text-[34px]
-                leading-none
-                tracking-[-0.03em]
-                font-bold
-                tracking-tight
-                text-slate-900
-            "
-        >
-            My Profile
-        </h1>
-
-        <p
-            className="
-                mt-4
-                text-[16px]
-                leading-7
-                text-slate-500
-                max-w-3xl
-            "
-        >
-            Manage your personal information, academic details and career
-            preferences that personalize your CareerOS experience.
-        </p>
-
-    </div>
-
-    <button
-
-       onClick={() =>
-    navigate("/profile/edit")
-}
-
-        className="
-            h-11
-            px-6
-            rounded-xl
-            bg-[#7367F0]
-            hover:bg-[#6558EA]
-            text-white
-            font-medium
-            shadow-sm
-            transition
-        "
-    >
-
-        Edit Profile
-
-    </button>
-
-</div>
+<PageHeader icon={CircleUserRound} title="My Profile" description="Manage your personal information, academic details and career preferences." actions={<button type="button" onClick={()=>navigate("/profile/edit")} className="career-page-action primary">Edit Profile</button>}/>
                    {/* ================= HERO CARD ================= */}
 
 <div
@@ -1112,7 +1047,7 @@ border-[#F1F2F7]
     </div>
 
     <p className="mt-4 text-sm text-slate-600">Your Progress Tracker reflects current role milestones, private document evidence and tracked applications. Legacy completion flags are not used.</p>
-    <div className="mt-4 flex flex-wrap gap-2">{[["Skill Gap","/skill-gap"],["Roadmap","/roadmap"],["Resume Center","/resume-center"],["Interview Prep","/interview-prep"],["Applications","/application-tracker"]].map(([label,path])=><Link key={path} to={path} className="rounded-xl border border-violet-100 px-3 py-2 text-sm text-indigo-700 font-semibold">{label}</Link>)}</div>
+    <div className="mt-4 flex flex-wrap gap-2">{[["Career Explorer","/career-explorer"],["Skill Gap","/skill-gap"],["Roadmap","/roadmap"],["Resume Center","/resume-center"],["Interview Prep","/interview-prep"],["Applications","/application-tracker"]].map(([label,path])=><Link key={path} to={path} className="rounded-xl border border-violet-100 px-3 py-2 text-sm text-indigo-700 font-semibold">{label}</Link>)}</div>
 </div>
 
 {/* ================= RESUME ================= */}
@@ -1129,8 +1064,8 @@ border-[#F1F2F7]
     "
 >
 
-    <h3 className="text-xl font-semibold">Private résumé</h3>
-    <p className="mt-2 text-sm text-slate-600">{profile.hasResume?"A document is recorded in your profile. Open Resume Center to manage it.":"No document recorded. You can draft a résumé without uploading a file."}</p>
+    <h3 className="text-xl font-semibold">Private Resume</h3>
+    <p className="mt-2 text-sm text-slate-600">{profile.hasResume?"A document is recorded in your profile. Open Resume Center to manage it.":"No document recorded. You can draft a resume without uploading a file."}</p>
     <Link to="/resume-center" className="mt-3 inline-block text-indigo-700 font-semibold">Open Resume Center →</Link>
 
 </div>
@@ -1332,7 +1267,7 @@ border-[#F1F2F7]
                 text-slate-500
             "
         >
-            Optional preferences help tailor suggestions; no résumé required.
+            Optional preferences help tailor suggestions; no resume required.
         </p>
 
     </div>
@@ -1472,6 +1407,8 @@ hover:shadow-md
 </div>
 
 </div>
+
+<ProfessionalRecordsPanel/>
 
 </div>
 

@@ -12,8 +12,11 @@
 .skill-picker-add{display:inline-flex;align-items:center;gap:6px;background:#6453cf;color:white;border-radius:12px;padding:12px;font-size:13px;font-weight:650}
 .skill-picker-add:disabled{opacity:.5}
 .skill-picker :focus-visible{outline:2px solid #8170ed;outline-offset:2px}
-[data-career-theme="dark"] .skill-picker-tag{background:#302653;color:#e4daff;border-color:#6657a2}
-[data-career-theme="dark"] .skill-picker-tag button:hover{background:#51427b}
-[data-career-theme="dark"] .skill-picker-combo input,[data-career-theme="dark"] .skill-picker-options{background:#242036;color:#f1efff;border-color:#6657a2}
-[data-career-theme="dark"] .skill-picker-options li{color:#ece6ff}
-[data-career-theme="dark"] .skill-picker-options li:hover,[data-career-theme="dark"] .skill-picker-options li.selected{background:#50427f}
+[data-career-theme="dark"] .skill-picker-tag{background:var(--career-lavender);color:var(--career-brand-ink);border-color:var(--dark-line)}
+[data-career-theme="dark"] .skill-picker-tag button:hover{background:var(--dark-selected)}
+[data-career-theme="dark"] .skill-picker-combo input,[data-career-theme="dark"] .skill-picker-options{background:var(--dark-raised);color:var(--career-ink);border-color:var(--dark-line)}
+[data-career-theme="dark"] .skill-picker-options li{color:var(--career-ink)}
+[data-career-theme="dark"] .skill-picker-options li:hover,[data-career-theme="dark"] .skill-picker-options li.selected{background:var(--dark-selected)}
+
+[data-career-theme="dark"] .skill-picker-add{background:var(--dark-action);color:#fff}
+[data-career-theme="dark"] .skill-picker-add:hover:not(:disabled){background:var(--dark-action-hover)}

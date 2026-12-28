@@ -31,8 +31,8 @@ function Navbar() {
             Profile
           </Link>
 
-          <Link to="/ats">
-            ATS Analysis
+          <Link to="/resume-center?tab=ats">
+            Resume Center: ATS check
           </Link>
 
           <Link to="/internship">
@@ -57,10 +57,6 @@ function Navbar() {
 
 <Link to="/skill-gap">
   Skill Gap
-</Link>
-
-<Link to="/company-readiness">
-  Company Readiness
 </Link>
 
 <Link to="/interview">

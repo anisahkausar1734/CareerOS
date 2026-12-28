@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {aiRequestPayload,validAiPreview,aiGenerationPayload,validAiResult} from '../src/utils/centralAiUi.js';
+import {aiThreadNameError,validAiThread,exactAiThread,aiThreadDraftPayload,exactThreadAnswer} from '../src/utils/aiThreadUi.js';
+const id='f01a0265-8d2c-4bbd-96b4-bf02d7ac1abb',threadId='12345678-1234-4abc-8abc-123456789abc',second='d78cde93-02ee-4c26-90d7-4d67edfef69e',stamp='2026-12-27T00:00:00Z';
+const row={id,revision:1,status:'SUCCEEDED',provider:'GroqCloud',model:'openai/gpt-oss-20b',generatedAt:stamp,updatedAt:stamp,answer:{answer:'Synthetic answer',nextSteps:[],uncertainties:[]},cacheHit:false,message:'',feature:'COPILOT',promptVersion:'copilot-safe-v4'};
+const ref={resultId:id,revision:1},ref2={resultId:second,revision:1},rows=[row,{...row,id:second}];
+const thread={id:threadId,revision:1,name:'Learning plan',results:[ref,ref2],createdAt:stamp,updatedAt:stamp};
+const base={operationId:threadId,question:'How should I practice?',language:'ENGLISH',includeProfile:false,regenerate:false,feature:'HOME',includeFeatureContext:true};
+test('named thread accepts bounded ordered exact successful references only',()=>{
+ assert.ok(validAiThread(thread)); assert.ok(validAiResult(row));
+ assert.deepEqual(aiThreadDraftPayload(' Learning plan ',[ref2,ref],rows),{name:'Learning plan',results:[ref2,ref]});
+ assert.equal(aiThreadDraftPayload('x',[ref,ref],rows),null);
+ assert.equal(aiThreadDraftPayload('x',[{...ref,revision:2}],rows),null);
+ assert.equal(exactThreadAnswer([{...row,status:'FAILED'}],ref),null);
+ assert.equal(validAiThread({...thread,results:[ref,ref]}),false);
+ assert.ok(aiThreadNameError('a'.repeat(81))); assert.ok(aiThreadNameError('a\nb'));
+ assert.ok(validAiThread({...thread,results:[]}));
+});
+test('exact thread revision and each linked answer must remain available',()=>{
+ assert.equal(exactAiThread([thread],rows,threadId,1),thread);
+ assert.equal(exactAiThread([thread],rows,threadId,2),null);
+ assert.equal(exactAiThread([thread],[row],threadId,1),null);
+ assert.equal(exactAiThread([{...thread,results:[]}],rows,threadId,1),null);
+ assert.equal(exactAiThread([thread],[{...row,revision:2},rows[1]],threadId,1),null);
+});
+test('thread selection mutually exclusive and preview echoes exact approved context',()=>{
+ const input={...base,threadId,threadRevision:1,threadSummary:' Review relevant advice. '},req=aiRequestPayload(input);
+ assert.equal(req.threadSummary,'Review relevant advice.');
+ assert.equal(aiRequestPayload({...input,threadRevision:null}),null);
+ assert.equal(aiRequestPayload({...input,priorResultId:id,priorRevision:1,priorSummary:'Same advice'}),null);
+ assert.equal(aiRequestPayload({...input,threadSummary:'x'.repeat(401)}),null);
+ const preview={...req,provider:'GroqCloud',model:row.model,systemInstruction:'Synthetic instruction',userPayload:'Exact ordered excerpts and summary',previewToken:'synthetic-preview-123456',expiresAt:'2099-01-01T00:00:00Z',cached:false};
+ assert.ok(validAiPreview(preview,req));
+ assert.equal(validAiPreview({...preview,threadRevision:2},req),false);
+ assert.equal(validAiPreview({...preview,threadSummary:'Changed summary'},req),false);
+ assert.equal(aiGenerationPayload(preview,req,{adultConfirmed:true,consent:false}),null);
+ assert.ok(aiGenerationPayload(preview,req,{adultConfirmed:true,consent:true}));
+ const v3=aiRequestPayload({...input,feature:'RESUME_CENTER',referenceId:'PRIMARY',referenceVersion:'2026-12-27T00:00',referenceRevision:null});
+ assert.equal(v3.referenceVersion,'2026-12-27T00:00');
+ const old=aiRequestPayload(base);assert.equal(Object.hasOwn(old,'threadId'),false);
+ const oldPreview={...preview,...old,threadId:null,threadRevision:null,threadSummary:null};
+ assert.ok(validAiPreview(oldPreview,old));assert.equal(validAiPreview({...oldPreview,threadId},old),false);
+});

@@ -30,7 +30,7 @@ public class LocalRoadmapService {
 
     public Plan get(String email) { return build(OwnerScope.require(email),skillGaps.get(email)); }
     public Plan update(String email,ProgressRequest request) {
-        if(request==null || request.completed()==null || request.planToken()==null || request.milestoneId()==null)
+        if(request==null || request.completed()==null || !hashInput(request.planToken()) || !hashInput(request.milestoneId()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Select a current milestone and completion status.");
         OwnerScope.Identity identity=OwnerScope.require(email);
         SkillGapResponse report=skillGaps.get(email);
@@ -92,6 +92,7 @@ public class LocalRoadmapService {
             (legacy?identity.legacyUnboundAllowed()&&row.ownerAccountId()==null&&legacyRecordKey(identity.email(),role,milestone).equals(row.id()):
              identity.accountId().equals(row.ownerAccountId())&&recordKey(identity,role,milestone).equals(row.id()));
     }
+    private static boolean hashInput(String value){return value!=null&&value.length()==64&&value.matches("[0-9a-f]{64}");}
     private static String digest(String... values) {
         StringBuilder s=new StringBuilder();
         for(String value:values)s.append(value.length()).append(':').append(value);

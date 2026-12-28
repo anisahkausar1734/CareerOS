@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {portfolioRecord,portfolioRecords,portfolioLabelError,effectivePortfolioLabel,portfolioForm,portfolioRecordPath,portfolioScoreSnapshot,portfolioFileName,portfolioUploadName} from "../src/utils/resumePortfolio.js";
+import {resumePortfolioRecord,resumeDashboardScreen,resumeDashboardQuery} from "../src/utils/resumeOverview.js";
+const id="a1234567-1234-4321-8123-123456789abc",other="b1234567-1234-4321-8123-123456789abc";
+const row={recordId:id,label:"Internship version",uploadedAt:"2026-12-25T12:00:00Z",pageCount:1,pagesWithUsableText:1,textAvailable:true};
+test("portfolio records are genuine bounded opaque owner IDs and optional safe label, no filename or score accepted",()=>{
+ assert.equal(portfolioRecord({...row,score:100,filename:"real-name.pdf"}).label,row.label);
+ assert.equal(Object.hasOwn(portfolioRecord(row),"score"),false);
+ assert.equal(portfolioRecords([row,{...row,recordId:other}]).length,2);
+ assert.equal(portfolioRecords([row,row]),null);assert.equal(portfolioRecord({...row,recordId:"../primary"}),null);
+ assert.equal(portfolioRecordPath(id),"/api/resume-portfolio/"+id);assert.equal(portfolioRecordPath("../file"),null);
+ assert.equal(portfolioRecord({...row,label:""}),null);assert.equal(portfolioRecord({...row,fileName:"Anisha Resume (2).pdf"}).fileName,"Anisha Resume (2).pdf");assert.equal(portfolioRecord({...row,fileName:"C:\\private\\resume.pdf"}).fileName,null);assert.equal(portfolioFileName("NUL.pdf"),null);assert.equal(portfolioUploadName({name:"C:\\fakepath\\Anisha & Resume.PDF"}),"Anisha _ Resume.pdf");assert.equal(portfolioUploadName({name:"not.pdf.exe"}),"resume.pdf");assert.equal(portfolioLabelError(""),"");assert.equal(effectivePortfolioLabel(" "),"Additional Resume");
+ assert.ok(portfolioLabelError("x".repeat(81)));assert.ok(portfolioLabelError("x\nname"));
+ const form=portfolioForm(new File(["%PDF"],"Backend Resume.pdf",{type:"application/pdf"}),"",id);
+ assert.equal(form.get("file").name,"Backend Resume.pdf");assert.equal(form.get("label"),"");assert.equal(form.get("operationId"),id);assert.deepEqual([...form.keys()],["file","label","operationId"]);
+});
+test("one confirmed primary record and no fabricated or stale score; explicit saved review scope",()=>{
+ assert.equal(resumePortfolioRecord({data:{status:"RESUME_REQUIRED",documentEvidence:{hasPdf:false}}}),null);
+ assert.equal(resumePortfolioRecord({loading:true,data:{status:"READY"}}),null);
+ const scan=resumePortfolioRecord({data:{status:"TEXT_UNAVAILABLE",documentEvidence:{hasPdf:true}}});
+ assert.equal(scan.status,"Text unreadable");assert.equal(scan.action,"Open review");assert.equal(scan.score,null);
+ const data={status:"READY",documentEvidence:{hasPdf:true},uploadedAt:row.uploadedAt};
+ const view={ready:true,stage:{label:"Final year"},roleKnown:true,metrics:{pageCount:1,pagesWithUsableText:1,extractedCharacters:800,nonblankLines:12},checks:["usable_text","degree","institution","education_dates","email","skills"].map(id=>({id,status:"OBSERVED"})),profileFound:["Python","SQL","Git"],profileMissing:["Docker"],contextModel:{personal:true,terms:[]}};
+ assert.equal(resumePortfolioRecord({data,view}).score,null);
+ assert.equal(resumePortfolioRecord({data,view,reviewedInSession:true}).score,89);
+ assert.equal(resumePortfolioRecord({data,view,reviewedInSession:true,rolePending:true}).score,null);
+ assert.equal(resumePortfolioRecord({data,view}).action,"Open feedback");
+ assert.deepEqual(portfolioScoreSnapshot({available:true,score:89,found:8,assessed:9,raw:"private"},"Backend Engineer"),{score:89,found:8,assessed:9,scope:"Backend Engineer"});
+ assert.equal(portfolioScoreSnapshot({available:false},"General review"),null);
+});
+test("archive review route uses no record ID in navigation, temporary remains exclusive",()=>{
+ assert.deepEqual(resumeDashboardQuery("portfolio-record"),{view:"portfolio-record"});assert.equal(resumeDashboardScreen("?view=portfolio-record"),"portfolio-record");
+ assert.equal(resumeDashboardScreen("?view=portfolio-record&view=temporary-result"),"temporary-result");
+ const page=readFileSync(new URL("../src/pages/ResumeCenterPage.jsx",import.meta.url),"utf8");
+ const archive=page.split("function PortfolioReviewWorkspace")[1].split("function ReviewWorkspace")[0],temp=page.split("function TemporaryWorkspace")[1].split("function ResumeModeWorkspace")[0];
+ assert.match(archive,/path\+"\/review"/);assert.match(archive,/path\+"\/file"/);assert.match(archive,/makeSessionReview/);assert.match(archive,/primary\?endpoint:API_ORIGIN\+path\+"\/review"/);assert.match(archive,/primary\?"\/api\/resumes\/"/);assert.match(archive,/sameReviewRecord\(row,current\)/);
+ assert.doesNotMatch(archive,/axios\.post|axios\.delete|localStorage|sessionStorage/);
+ assert.doesNotMatch(temp,/sessionReviews|onSaveReview|ResumePortfolioRecords|\/api\/resume-portfolio/);
+ const records=readFileSync(new URL("../src/pages/ResumePortfolioRecords.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(records,/axios\.post|Choose portfolio PDF|Save new Resume/);assert.match(records,/window.confirm/);assert.match(records,/getAccount\(\)===account/);assert.match(records,/onRemoved\(row.recordId\)/);
+ assert.doesNotMatch(records,/localStorage|sessionStorage|\/api\/resumes/);
+});

@@ -22,7 +22,7 @@ public class LocalInternshipAnalysisService {
                          List<String> supportedRoles,String version){}
     public Result analyze(String email,Request request){
         String input=request==null?null:request.targetRole();
-        if(input==null||input.isBlank()||input.length()>100||input.codePoints().anyMatch(Character::isISOControl))
+        if(input==null||input.codePoints().allMatch(c->Character.isWhitespace(c)||Character.isSpaceChar(c))||input.length()>100||input.codePoints().anyMatch(Character::isISOControl))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Enter a role of 1–100 characters.");
         String chosen=input.strip();
         String lookup=chosen.replaceFirst("(?i)\\s+(?:intern|internship)$","").strip();

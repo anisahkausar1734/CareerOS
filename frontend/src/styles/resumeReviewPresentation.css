@@ -1,0 +1,114 @@
+.resume-result-workspace,.resume-result-tabpanel{display:grid;gap:.85rem;min-width:0}
+.resume-result-tabpanel[hidden]{display:none}
+.resume-result-context,.resume-result-document,.resume-result-badges{display:flex;align-items:center;gap:.85rem;flex-wrap:wrap;min-width:0}
+.resume-result-context{justify-content:space-between;padding:.8rem 1rem}
+.resume-result-document{flex-wrap:nowrap}
+.resume-result-icon{display:grid;place-items:center;flex:none;padding:.7rem;background:var(--career-lavender);color:var(--career-brand-ink);border-radius:.7rem}
+.resume-result-badges{gap:.4rem;flex:1;justify-content:flex-end}
+.resume-result-badges>span{display:inline-flex;align-items:center;gap:.3rem;border-radius:2rem;padding:.4rem .65rem;background:var(--resume-review-soft);color:var(--career-ink);font-size:.78rem;overflow-wrap:anywhere}
+.resume-result-section-grid button:focus-visible{outline:2px solid var(--career-brand);outline-offset:3px}
+.resume-result-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem;align-items:stretch}
+.resume-result-card{gap:.65rem}
+.resume-result-title{display:flex;gap:.55rem;align-items:center;font-size:1rem;font-weight:700;color:var(--career-ink)}
+.resume-result-title svg{color:var(--career-brand-ink);flex:none}
+.resume-result-count-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:.4rem}
+.resume-result-count-grid>div{display:grid;gap:.25rem;background:var(--resume-review-soft);border-radius:.55rem;padding:.55rem;align-content:start}
+.resume-result-count-grid strong{font-size:1.25rem;color:var(--career-brand-ink)}
+.resume-result-count-grid span{font-size:.7rem;color:var(--career-muted)}
+.resume-result-compact-list,.resume-result-detail-list{margin:0;padding:0;list-style:none;display:grid;gap:.5rem}
+.resume-result-compact-list{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.resume-result-compact-list li{display:flex;gap:.4rem;align-items:center;font-size:.84rem}.resume-result-compact-list svg{color:var(--resume-review-good-ink);flex:none}
+.resume-result-detail-list li{display:grid;gap:.2rem;padding:.35rem 0;border-bottom:1px solid var(--career-border);font-size:.84rem;overflow-wrap:anywhere}
+.resume-result-detail-list li:last-child{border-bottom:0}
+.resume-result-highlight{border-color:var(--resume-review-good-ink)!important}
+.resume-result-improve{border-color:var(--resume-review-gap-ink)!important}
+.resume-result-section-grid,.resume-result-group-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:.6rem}
+.resume-result-section-grid{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+.resume-result-section-grid button{display:grid;gap:.3rem;text-align:left;padding:.7rem;border:1px solid var(--career-border);background:var(--career-surface);color:var(--career-ink);border-radius:.6rem;cursor:pointer}
+.resume-result-section-grid button:hover{border-color:var(--career-brand)}.resume-result-section-grid button span{font-size:.76rem;color:var(--career-muted)}
+.resume-result-group-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.resume-result-group{border:1px solid var(--career-border);border-radius:.65rem;padding:.7rem;min-width:0}
+.resume-result-group summary{cursor:pointer;color:var(--career-ink);font-weight:650;overflow-wrap:anywhere}
+.resume-result-group summary span{display:block;font-size:.75rem;font-weight:400;color:var(--career-muted);margin:.3rem 0}
+.resume-result-group[open] summary{margin-bottom:.6rem}
+.resume-result-status{display:inline-flex;max-width:100%;overflow-wrap:anywhere;border-radius:.45rem;font-size:.72rem;padding:.23rem .45rem;background:var(--resume-review-neutral);color:var(--resume-review-neutral-ink);font-weight:600}
+.resume-result-status.is-found{background:var(--resume-review-good);color:var(--resume-review-good-ink)}
+.resume-result-status.is-review{background:var(--resume-review-gap);color:var(--resume-review-gap-ink)}
+@media(max-width:780px){.resume-result-summary-grid,.resume-result-group-grid{grid-template-columns:minmax(0,1fr)}.resume-result-badges{justify-content:flex-start;flex-basis:100%}}
+@media(max-width:420px){.resume-result-section-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Result dashboard cards and accessible one-open accordion. */
+.resume-result-intro-grid{grid-template-columns:minmax(0,.95fr) minmax(0,1.4fr)}
+.resume-result-score-value{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.8rem;border-radius:.75rem;background:var(--resume-review-soft)}
+.resume-result-score-value>strong{font-size:clamp(1.45rem,2.8vw,2.25rem);color:var(--career-brand-ink);line-height:1.1;overflow-wrap:anywhere}
+.resume-result-score-value>div{min-width:0;flex:1;font-size:.84rem}
+.resume-result-score details{margin-top:auto}
+.resume-result-evidence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.resume-result-evidence-card,.resume-result-section-tile{display:grid;gap:.3rem;align-content:start;text-align:left;min-width:0;border:1px solid var(--career-border);border-radius:.7rem;background:var(--career-surface);color:var(--career-ink);padding:.7rem;cursor:pointer;overflow-wrap:anywhere}
+.resume-result-evidence-card>strong{font-size:.84rem}.resume-result-evidence-card>span:not(.resume-result-card-icon){font-size:.86rem;font-weight:650}.resume-result-evidence-card>small{font-size:.72rem;color:var(--career-muted)}
+.resume-result-card-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:.55rem;margin-bottom:.15rem;background:#ede8ff;color:#5842a7}
+.tone-green .resume-result-card-icon,.section-projects .resume-result-card-icon{background:#e1f4e7;color:#287345}
+.tone-orange .resume-result-card-icon,.section-research .resume-result-card-icon{background:#ffeedb;color:#975019}
+.tone-blue .resume-result-card-icon,.section-contact .resume-result-card-icon{background:#e3ebff;color:#3259a6}
+.resume-result-evidence-card:hover,.resume-result-section-tile:hover{border-color:var(--career-brand)}
+.resume-result-evidence-card:focus-visible,.resume-result-accordion-trigger:focus-visible{outline:2px solid var(--career-brand);outline-offset:3px}
+.resume-result-accordion-trigger{display:flex;align-items:center;justify-content:space-between;gap:.65rem;width:100%;min-width:0;padding:.35rem;background:transparent;border:0;color:var(--career-ink);text-align:left;cursor:pointer}
+.resume-result-accordion-trigger>span{display:grid;gap:.25rem;min-width:0}
+.resume-result-accordion-trigger small{color:var(--career-muted);font-weight:400;font-size:.75rem}
+.resume-result-accordion-trigger svg{flex:none;transition:transform .15s}
+.resume-result-accordion-trigger[aria-expanded=true] svg{transform:rotate(180deg)}
+.resume-result-group [role=region]{margin-top:.6rem}
+.resume-result-group [role=region][hidden]{display:none}
+.resume-result-group-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+html[data-career-theme="dark"] .resume-result-workspace .resume-result-evidence-card,html[data-career-theme="dark"] .resume-result-workspace .resume-result-section-tile{background:#242424!important;color:#f6f6f6!important}
+html[data-career-theme="dark"] .resume-result-workspace .resume-result-evidence-card small,html[data-career-theme="dark"] .resume-result-workspace .resume-result-section-tile>span:last-child{color:#c5c5c5!important}
+html[data-career-theme="dark"] .resume-result-card-icon{background:#392d60;color:#ded2ff}
+html[data-career-theme="dark"] .tone-green .resume-result-card-icon,html[data-career-theme="dark"] .section-projects .resume-result-card-icon{background:#233e2b;color:#b0edc0}
+html[data-career-theme="dark"] .tone-orange .resume-result-card-icon,html[data-career-theme="dark"] .section-research .resume-result-card-icon{background:#483521;color:#ffd598}
+html[data-career-theme="dark"] .tone-blue .resume-result-card-icon,html[data-career-theme="dark"] .section-contact .resume-result-card-icon{background:#283955;color:#bed2ff}
+@media(max-width:780px){.resume-result-intro-grid,.resume-result-group-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.resume-result-evidence-grid{grid-template-columns:minmax(0,1fr)}}
+.resume-result-context-score{display:grid;gap:.3rem;padding:.65rem .75rem;border:1px solid var(--career-border);border-radius:.65rem;font-size:.82rem}
+.resume-result-context-score strong{color:var(--career-brand-ink)}
+.resume-result-context-score p{color:var(--career-muted);overflow-wrap:anywhere}
+.resume-result-intro-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
+.resume-result-score-and-dimensions{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:.85rem;align-items:start}
+.resume-result-score-main{display:grid;justify-items:center;text-align:center;gap:.45rem;min-width:0}
+.resume-result-score-main>strong{font-size:.8rem}
+.resume-result-score-ring{--ring-color:#23a964;display:grid;place-items:center;width:100%;max-width:124px;aspect-ratio:1;border-radius:50%;background:var(--career-border);padding:9px}
+.resume-result-score-ring.is-available{background:conic-gradient(var(--ring-color) var(--score-progress),var(--career-border) 0)}
+.resume-result-score-ring>div{display:grid;place-content:center;gap:.2rem;text-align:center;width:100%;height:100%;border-radius:50%;background:var(--career-surface);color:var(--career-ink)}
+.resume-result-score-ring strong{font-size:clamp(1.45rem,2.7vw,2rem);line-height:1;font-weight:800}
+.resume-result-score-ring span{font-size:.7rem;color:var(--career-muted);font-weight:550}
+.resume-result-dimensions,.resume-result-dimension{display:grid;gap:.5rem;min-width:0}
+.resume-result-dimensions h3{font-size:.84rem}
+.resume-result-dimension{gap:.2rem;font-size:.77rem}
+.resume-result-dimension .resume-review-row{gap:.25rem}
+.resume-result-dimension .resume-review-row span{color:var(--career-brand-ink);font-weight:650}
+.resume-result-dimension-track{height:7px;border-radius:50px;background:var(--career-border);overflow:hidden}
+.resume-result-dimension-track span{display:block;height:100%;border-radius:inherit;background:#23a964}
+.resume-result-dimension small{font-size:.68rem;color:var(--career-muted)}
+.resume-result-highlight{background:var(--resume-review-good)!important;border-color:var(--career-border)!important}
+.resume-result-improve{background:var(--resume-review-gap)!important;border-color:var(--career-border)!important}
+.resume-result-highlight .resume-result-title svg{color:var(--resume-review-good-ink)}
+.resume-result-improve .resume-result-title svg{color:var(--resume-review-gap-ink)}
+html[data-career-theme="dark"] .resume-result-score-ring>div{background:#242424!important;color:#f6f6f6!important}
+html[data-career-theme="dark"] .resume-result-dimension .resume-review-row span{color:#ddd0ff!important}
+@media(max-width:780px){.resume-result-intro-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:460px){.resume-result-score-and-dimensions{grid-template-columns:minmax(0,1fr)}.resume-result-score-main{justify-items:start;text-align:left;grid-template-columns:auto minmax(0,1fr);align-items:center}.resume-result-score-ring{width:100px;grid-row:1/3}.resume-result-score-main p{align-self:start}}
+
+/* Keep expanded review navigation readable against the charcoal theme. */
+
+/* Icon-led navigation uses the existing lavender/charcoal contrast. */
+.resume-strength-icon{background:#e1f4e7;color:#23623b}
+html[data-career-theme="dark"] .resume-strength-icon{background:#233e2b;color:#b0edc0}
+.resume-strengths-welcome,.resume-strength-card-heading{display:flex;align-items:flex-start;gap:.75rem}
+.resume-strengths-welcome h2{font-size:1.12rem;margin:0 0 .35rem;color:var(--career-ink)}
+.resume-strengths-welcome p{margin:0}
+.resume-strength-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:.7rem}
+.resume-strength-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem}
+.resume-strength-card{display:grid;gap:.55rem;overflow-wrap:anywhere}
+.resume-strength-card-heading h3{font-size:.94rem;margin:.2rem 0}
+.resume-strength-card-heading small{font-size:.75rem;color:var(--career-muted)}
+.resume-strength-card.is-context .resume-strength-icon{background:var(--career-lavender);color:var(--career-brand-ink)}
+.resume-tab-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;color:inherit}

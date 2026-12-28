@@ -12,4 +12,7 @@ public interface StudentProfileRepository
             String email
     );
     Optional<StudentProfile> findByEmailAndOwnerAccountId(String email,String ownerAccountId);
+    @org.springframework.data.mongodb.repository.Query(value="{ 'email': ?0, 'ownerAccountId': ?1 }",
+        fields="{ 'email': 1, 'ownerAccountId': 1, 'fullName': 1, '_id': 0 }")
+    Optional<StudentProfile> findNameForOwner(String email,String ownerAccountId);
 }

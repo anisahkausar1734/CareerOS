@@ -21,7 +21,7 @@ class SpaRoutesTest {
     @MockitoBean UserRepository users;
 
     @Test void rootAndReviewedDeepLinksForwardForUnauthenticatedBrowser() throws Exception {
-        for (String path : new String[]{"/","/dashboard","/profile/edit","/resume-center","/copilot","/mentor","/career-intelligence","/ai-mentor","/project-intelligence/fictional-id"}) {
+        for (String path : new String[]{"/","/dashboard","/profile/edit","/resume-center","/copilot","/career-explorer","/notifications","/help-feedback","/account-security","/settings","/mentor","/career-intelligence","/ai-mentor","/project-intelligence/fictional-id"}) {
             mvc.perform(get(path)).andExpect(status().isOk()).andExpect(forwardedUrl("/index.html"));
         }
         mvc.perform(get("/login")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/"));
@@ -37,7 +37,7 @@ class SpaRoutesTest {
         mvc.perform(get("/actuator/health")).andExpect(status().isUnauthorized());
     }
     @Test void unknownAndPrivateApiPathsAreNotForwardedOrPublic() throws Exception {
-        for(String path : new String[]{"/unknown-page","/api/auth/me","/api/student-profile/fictional@example.test","/api/admin/dashboard"}) {
+        for(String path : new String[]{"/unknown-page","/api/auth/me","/api/career-explorer/saved","/api/notifications/me","/api/help-feedback/me","/api/student-profile/fictional@example.test","/api/admin/dashboard"}) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
         }
     }

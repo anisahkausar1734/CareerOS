@@ -1,5 +1,9 @@
+import SettingsPage from "../pages/SettingsPage.jsx";
+import HelpFeedbackPage from "../pages/HelpFeedbackPage.jsx";
+import {useLayoutEffect} from "react";
+import {forgetWorkspaceEntry} from "../utils/workspaceHistory.js";
 import ProjectsPage from "../pages/ProjectsPage";
-import { AccountVerificationPage, PasswordResetPage, AccountSecurityPage } from "../pages/AccountSecurityPages";
+import { AccountVerificationPage, PasswordResetPage } from "../pages/AccountSecurityPages";
 import IntegrationPending from "../components/IntegrationPending";
 import { IS_HOSTED_BUILD } from "../config/apiOrigin.js";
 import ClosedHostedAccountPage from "../components/ClosedHostedAccountPage";
@@ -10,8 +14,8 @@ import ProtectedRoute from "../components/ProtectedRoute";
 
 import LoginPage from "../pages/LoginPage";
 import RegisterPage from "../pages/RegisterPage";
-import ATSPage from "../pages/ATSPage";
-import InternshipAnalyzerPage from "../pages/InternshipAnalyzerPage";
+import { RESUME_ATS_PATH } from "../utils/atsReview.js";
+import {INTERNSHIP_ANALYZE_PATH} from "../utils/opportunityRoutes.js";
 import ProjectIntelligencePage from "../pages/ProjectIntelligence/ProjectIntelligencePage";
 import ResumeAnalyzer from "../pages/ResumeAnalyzer";
 import ResumeAnalysisPage from "../pages/ResumeAnalysisPage";
@@ -21,6 +25,8 @@ import SkillGapPage from "../pages/SkillGapPage";
 import InterviewQuestionsPage from "../pages/InterviewQuestionsPage";
 import JobRecommendationsPage from "../pages/JobRecommendationsPage";
 import LearningResourcesPage from "../pages/LearningResourcesPage";
+import NotificationCentrePage from "../pages/NotificationCentrePage.jsx";
+import CareerExplorerPage from "../pages/CareerExplorerPage.jsx";
 import CareerProgressPage from "../pages/CareerProgressPage";
 import AdminDashboardPage from "../pages/AdminDashboardPage";
 import ApplicationTrackerPage from "../pages/ApplicationTrackerPage";
@@ -38,7 +44,7 @@ import ProjectReportPage from "../pages/ProjectIntelligence/ProjectReportPage";
 
 
 
-function StandaloneThemeToggle(){const {pathname}=useLocation();return ["/","/register","/verify-email","/reset-password","/profile-setup"].includes(pathname)?<ThemeToggle standalone/>:null;}
+function StandaloneThemeToggle(){const {pathname,key}=useLocation();const standalone=["/","/register","/verify-email","/reset-password","/profile-setup"].includes(pathname);useLayoutEffect(()=>{if(standalone)forgetWorkspaceEntry(window.history.state?.idx);},[standalone,key]);return standalone?<ThemeToggle standalone/>:null;}
 function AppRoutes() {
   return (
     <BrowserRouter>
@@ -53,7 +59,10 @@ function AppRoutes() {
 
         <Route path="/verify-email" element={IS_HOSTED_BUILD ? <ClosedHostedAccountPage/> : <AccountVerificationPage/>}/>
         <Route path="/reset-password" element={IS_HOSTED_BUILD ? <ClosedHostedAccountPage/> : <PasswordResetPage/>}/>
-        <Route path="/account-security" element={<ProtectedRoute><AccountSecurityPage/></ProtectedRoute>}/>
+        <Route path="/notifications" element={<ProtectedRoute><NotificationCentrePage/></ProtectedRoute>}/>
+        <Route path="/help-feedback" element={<ProtectedRoute><HelpFeedbackPage/></ProtectedRoute>}/>
+        <Route path="/settings" element={<ProtectedRoute><SettingsPage/></ProtectedRoute>}/>
+        <Route path="/account-security" element={<ProtectedRoute><SettingsPage legacy/></ProtectedRoute>}/>
         <Route
           path="/register"
           element={IS_HOSTED_BUILD ? <ClosedHostedAccountPage/> : <RegisterPage />}
@@ -137,7 +146,7 @@ function AppRoutes() {
     path="/ats"
     element={
         <ProtectedRoute>
-            <ATSPage />
+            <Navigate to={RESUME_ATS_PATH} replace />
         </ProtectedRoute>
     }
 />
@@ -161,6 +170,8 @@ function AppRoutes() {
     element={<ProtectedRoute><ApplicationTrackerPage /></ProtectedRoute>}
 />
 
+<Route path="/career-explorer" element={<ProtectedRoute><CareerExplorerPage/></ProtectedRoute>}/>
+
 <Route
   path="/progress"
   element={
@@ -181,7 +192,7 @@ function AppRoutes() {
 
        <Route
   path="/internship-analyzer"
-  element={<ProtectedRoute><InternshipAnalyzerPage /></ProtectedRoute>}
+  element={<ProtectedRoute><Navigate to={INTERNSHIP_ANALYZE_PATH} replace /></ProtectedRoute>}
 />
 
      <Route
@@ -267,7 +278,7 @@ function AppRoutes() {
   path="/company-readiness"
   element={
     <ProtectedRoute>
-      <Navigate to="/internship-analyzer" replace />
+      <Navigate to={INTERNSHIP_ANALYZE_PATH} replace />
     </ProtectedRoute>
   }
 />

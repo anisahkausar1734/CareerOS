@@ -1,3 +1,4 @@
+import {journeyTextError} from "./journeyInputs.js";
 import {yearAwarePlan} from "./yearAwarePlan.js";
 import {nextGoal,nextGoalLabel} from "./nextGoals.js";
 
@@ -6,7 +7,7 @@ export const situationPrompts=Object.freeze([
  {id:"compare",label:"Help me find my direction"},
  {id:"gap",label:"What should I learn?"},
  {id:"project",label:"I want to build or show projects"},
- {id:"resume",label:"I need a résumé"},
+ {id:"resume",label:"I need a resume"},
  {id:"opportunity",label:"I'm looking for opportunities"},
  {id:"prep",label:"I have an interview coming up"},
  {id:"study",label:"I’m considering higher studies"}
@@ -26,8 +27,9 @@ const byId=new Set(rules.map(([id])=>id));
 const useSaved=/^(use (my )?(saved )?plan|next step|what (?:should|can) i do next\??|what next\??)$/i;
 export function guidanceForSituation(profile,evidence={},options={},input="",explicit=null){
  const text=typeof input==="string"?input.trim():"";
- if(text.length>SITUATION_LIMIT)return {kind:"clarify",message:"Keep the situation to 500 characters or fewer."};
- if(!profile)return {kind:"setup",message:options.profileUnavailable?"Your profile could not load. Refresh before personalised recommendations.":"Start with a few optional profile preferences; no résumé or chosen role required.",actions:[{id:"profile",title:options.profileUnavailable?"Review your profile":"Set up your profile",path:options.profileUnavailable?"/profile/edit":"/profile-setup",reason:"CareerOS uses your own starting point."}]};
+ const issue=journeyTextError(input,{label:"Situation",max:SITUATION_LIMIT,multiline:true});
+ if(issue)return {kind:"clarify",message:issue};
+ if(!profile)return {kind:"setup",message:options.profileUnavailable?"Your profile could not load. Refresh before personalised recommendations.":"Start with a few optional profile preferences; no resume or chosen role required.",actions:[{id:"profile",title:options.profileUnavailable?"Review your profile":"Set up your profile",path:options.profileUnavailable?"/profile/edit":"/profile-setup",reason:"CareerOS uses your own starting point."}]};
  if(profile.weeklyHours===0||/\b(no (?:study )?time|zero hours|0 hours|taking a break|need a break)\b/i.test(text)){
    return {kind:"pause",message:"It's okay to pause. No tasks are scheduled; your records stay as they are. Revisit your plan when you're ready.",actions:[{id:"profile",title:"Adjust your availability when ready",path:"/profile/edit",reason:"Your weekly time is optional, not a requirement.",minutes:0}]};
  }
@@ -47,7 +49,7 @@ export function guidanceForSituation(profile,evidence={},options={},input="",exp
  const unsupported=evidence.roadmap?.status==="UNSUPPORTED_ROLE"||evidence.skillGap?.analysisStatus==="UNSUPPORTED_ROLE";
  const notes=[plan.timing.reason,plan.timing.graduation,plan.timing.availability];
  if(plan.exploring&&!unsupported)notes.push("Reviewed role comparisons currently cover technical pathways; your other career interests can remain open.");
- if(unsupported)notes.push("CareerOS does not currently have a reviewed role checklist for your saved goal. You can keep your goal and use general projects, résumé and tracking features; the comparison view covers reviewed technical roles only.");
+ if(unsupported)notes.push("CareerOS does not currently have a reviewed role checklist for your saved goal. You can keep your goal and use general projects, resume and tracking features; the comparison view covers reviewed technical roles only.");
  if(evidence.skillGap?.analysisStatus==="SKILLS_REQUIRED"&&plan.actions[0]?.id!=="gap"&&!plan.exploring)notes.push("No practiced skills are recorded yet, so Skill Gap has not been assessed. Continue using actual checked roadmap progress when available; this is not a completed skills report.");
  if(!Array.isArray(evidence.projects)||!Array.isArray(evidence.applications)||!evidence.roadmap||!evidence.skillGap)notes.push("Some saved evidence is unavailable; suggestions use only available records.");
  if(text&&priority)notes.push("Your description selected a topic, not verified facts. The recommendation uses saved profile and records; your description is not saved.");
@@ -57,10 +59,10 @@ export function guidanceForSituation(profile,evidence={},options={},input="",exp
 
 const promptsByGoal={
  LEARN_SKILLS:[["gap","Review what to learn"],["roadmap","Work on a learning milestone"],["project","Build a practice project"]],
- BUILD_PROJECTS:[["project","Plan or document a project"],["gap","Identify useful skills"],["resume","Describe my work on a résumé"]],
- FIND_INTERNSHIP:[["opportunity","Find or track opportunities"],["resume","Prepare my résumé"],["project","Show evidence of my projects"]],
- PREPARE_PLACEMENTS:[["prep","Practice interviews"],["resume","Improve my résumé"],["opportunity","Organize applications"]],
- HIGHER_STUDIES:[["study","Clarify subjects and research interests"],["project","Document an academic project"],["resume","Draft an academic résumé"]]
+ BUILD_PROJECTS:[["project","Plan or document a project"],["gap","Identify useful skills"],["resume","Describe my work on a resume"]],
+ FIND_INTERNSHIP:[["opportunity","Find or track opportunities"],["resume","Prepare my resume"],["project","Show evidence of my projects"]],
+ PREPARE_PLACEMENTS:[["prep","Practice interviews"],["resume","Improve my resume"],["opportunity","Organize applications"]],
+ HIGHER_STUDIES:[["study","Clarify subjects and research interests"],["project","Document an academic project"],["resume","Draft an academic resume"]]
 };
 export function profileSummary(profile,evidence={}){
  if(!profile)return [];
@@ -74,7 +76,7 @@ export function profileSummary(profile,evidence={}){
   ["Skills practiced",skills.length?skills.slice(0,6).join(", ")+(skills.length>6?" + "+(skills.length-6)+" more":""):"Not recorded"],
   ["Time",Number.isInteger(profile.weeklyHours)?profile.weeklyHours+" hours/week":"Flexible / not specified"],
   ["Work recorded",Array.isArray(evidence.projects)?evidence.projects.length+" private project"+(evidence.projects.length===1?"":"s"):"Projects not loaded"],
-  ["Résumé",profile.hasResume?"Document recorded":"Optional / not recorded"]
+  ["Resume",profile.hasResume?"Document recorded":"Optional / not recorded"]
  ];
 }
 export function personalQuestion(profile,evidence={}){
@@ -83,7 +85,7 @@ export function personalQuestion(profile,evidence={}){
  const unsupported=evidence.roadmap?.status==="UNSUPPORTED_ROLE"||evidence.skillGap?.analysisStatus==="UNSUPPORTED_ROLE";
  if(exploring)return {text:"What would help you find your direction right now?",interestHint:"If there is a skill or field you are curious about, you can mention it in your own words (optional).",choices:[{id:"compare",label:"Browse career directions"},{id:"gap",label:"Find a starting point for learning"},{id:"project",label:"Try a small project"},{id:"study",label:"Think about higher studies"}]};
  const goalPrompts=promptsByGoal[goal?.id];
- if(unsupported)return {text:"Your goal is outside the reviewed role catalogue. What would help right now?",choices:[{id:"compare",label:"Browse reviewed career directions"},{id:"project",label:"Document a project"},{id:"resume",label:"Prepare a résumé"},{id:"study",label:"Think about higher studies"}]};
+ if(unsupported)return {text:"Your goal is outside the reviewed role catalogue. What would help right now?",choices:[{id:"compare",label:"Browse reviewed career directions"},{id:"project",label:"Document a project"},{id:"resume",label:"Prepare a resume"},{id:"study",label:"Think about higher studies"}]};
  const next=yearAwarePlan(profile,evidence)?.actions?.[0]?.id;
  const firstLabel=next==="gap"?"Start with Skill Gap Analysis":next==="roadmap"?"Continue with Career Roadmap":"Practise with Learning Resources";
  const choices=[{id:"saved",label:firstLabel},...(goalPrompts?goalPrompts.map(([id,label])=>({id,label})):situationPrompts)];

@@ -22,10 +22,21 @@
 @media(max-width:680px){.skill-development-content{padding:14px 12px 32px}.skill-development-card,.skill-development-focus{padding:15px}.skill-development-primary,.skill-development-secondary{font-size:12px}}
 [data-career-theme="dark"] .skill-development{color:var(--career-ink)}
 [data-career-theme="dark"] .skill-development-card{background:var(--career-surface);border-color:var(--career-border)}
-[data-career-theme="dark"] .skill-development-note,[data-career-theme="dark"] .skill-development-focus,[data-career-theme="dark"] .skill-development-subcard{background:#2a2540!important;border-color:#53486e!important;color:#f0ebff}
-[data-career-theme="dark"] .skill-development-muted{color:#c3bcd8}
-[data-career-theme="dark"] .skill-development-accent,[data-career-theme="dark"] .skill-development-textlink{color:#c8baff}
-[data-career-theme="dark"] .skill-development-icon,[data-career-theme="dark"] .skill-development-tag{background:#403361;color:#e0d6ff;border-color:#6557a2}
-[data-career-theme="dark"] .skill-development-tag.recorded{background:#244236;color:#adebc7;border-color:#46765d}
-[data-career-theme="dark"] .skill-development-tag.gap{background:#453626;color:#f4d5ab;border-color:#7e5c36}
-[data-career-theme="dark"] .skill-development-secondary{background:#242036;color:#ebe1ff;border-color:#6657a2}
+[data-career-theme="dark"] .skill-development-note,[data-career-theme="dark"] .skill-development-focus,[data-career-theme="dark"] .skill-development-subcard{background:var(--dark-raised)!important;border-color:var(--career-border)!important;color:var(--career-ink)}
+[data-career-theme="dark"] .skill-development-muted{color:var(--career-muted)}
+[data-career-theme="dark"] .skill-development-accent,[data-career-theme="dark"] .skill-development-textlink{color:var(--career-brand-ink)}
+[data-career-theme="dark"] .skill-development-icon,[data-career-theme="dark"] .skill-development-tag{background:var(--career-lavender);color:var(--career-brand-ink);border-color:var(--dark-accent-border)}
+[data-career-theme="dark"] .skill-development-tag.recorded{background:var(--dark-green-bg);color:var(--dark-green);border-color:#36745b}
+[data-career-theme="dark"] .skill-development-tag.gap{background:var(--dark-amber-bg);color:var(--dark-amber);border-color:#83613d}
+[data-career-theme="dark"] .skill-development-secondary{background:var(--dark-raised);color:var(--career-brand-ink);border-color:var(--dark-line)}
+/* Learning catalogue controls use the same workspace palette and focus style. */
+.learning-filter{border:1px solid #dcd4f2;border-radius:10px;padding:11px 12px;background:#fff;color:#27243d;min-width:0;font-size:14px}
+.learning-recommended{border-color:#b6a7f1;background:#f7f4ff}
+[data-career-theme="dark"] .learning-filter{background:var(--dark-raised);color:var(--career-ink);border-color:var(--dark-line);color-scheme:dark}
+[data-career-theme="dark"] .learning-recommended{border-color:var(--dark-accent-border)!important;background:var(--career-lavender)!important}
+
+[data-career-theme="dark"] .skill-development-focus{background:var(--career-lavender)!important;border-color:var(--dark-accent-border)!important}
+[data-career-theme="dark"] .skill-development-primary{background:var(--dark-action);color:#fff;border-color:var(--career-brand)}
+[data-career-theme="dark"] .skill-development-primary:hover:not(:disabled){background:var(--dark-action-hover)}
+[data-career-theme="dark"] .skill-development-secondary:hover:not(:disabled){background:var(--career-lavender);color:var(--career-brand-ink);border-color:var(--dark-accent-border)}
+[data-career-theme="dark"] .skill-development-secondary[aria-pressed=true]{background:var(--dark-selected);border-color:var(--career-brand);color:var(--career-brand-ink)}

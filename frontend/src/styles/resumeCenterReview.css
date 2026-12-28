@@ -1,0 +1,69 @@
+.resume-review-content{max-width:1220px;display:grid;gap:1rem}
+.resume-review-workspace{--resume-review-soft:#f7f4ff;--resume-review-good:#ecf7ef;--resume-review-good-ink:#23633e;--resume-review-gap:#fff2e5;--resume-review-gap-ink:#84491a;--resume-review-neutral:#f0eef5;--resume-review-neutral-ink:#514e63}
+html[data-career-theme="dark"] .resume-review-workspace{--resume-review-soft:#29242f;--resume-review-good:#233a2d;--resume-review-good-ink:#b0edc0;--resume-review-gap:#3b2f23;--resume-review-gap-ink:#ffdda4;--resume-review-neutral:#303030;--resume-review-neutral-ink:#e0dce6}
+.resume-review-panel{display:grid;gap:.9rem;padding:clamp(1rem,2.2vw,1.4rem);min-width:0}
+.resume-review-row,.resume-review-actions{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+.resume-review-actions{justify-content:flex-start}
+.resume-review-kicker{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--career-brand-ink);font-weight:700}
+.resume-review-muted{font-size:.82rem;color:var(--career-muted);overflow-wrap:anywhere}
+.resume-review-heading,.resume-review-hero-main{display:flex;align-items:center;gap:.8rem}
+.resume-review-heading>span,.resume-review-icon{display:grid;place-items:center;padding:.55rem;background:var(--career-lavender);color:var(--career-brand-ink);border-radius:.7rem;flex:none}
+.resume-review-icon{padding:1rem;border:1px solid var(--career-border);background:var(--career-surface)}
+.resume-review-hero{display:grid;gap:1rem}
+.resume-review-hero-main h2{font-size:clamp(1.25rem,2vw,1.65rem);margin:.2rem 0}
+.resume-review-metric-grid,.resume-review-context-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;align-items:start}
+.resume-review-metric-grid>div{padding:1rem;border:1px solid var(--career-border);background:var(--career-surface);border-radius:.85rem;display:grid;gap:.35rem}
+.resume-review-metric-grid strong{font-size:clamp(1.15rem,2vw,1.4rem);color:var(--career-brand-ink);overflow-wrap:anywhere}
+.resume-review-metric-grid span{font-size:.8rem;color:var(--career-muted)}
+.resume-review-button{display:inline-flex;gap:.5rem;align-items:center;justify-content:center;min-height:40px;padding:.55rem .85rem;border-radius:.7rem;border:1px solid var(--career-border);background:var(--career-surface);color:var(--career-brand-ink);font-weight:650;font-size:.83rem;text-align:center;cursor:pointer}
+.resume-review-button:disabled{opacity:.55;cursor:not-allowed}
+.resume-review-button:not(:disabled):hover{border-color:var(--career-brand);color:var(--career-brand)}
+.resume-review-primary,.resume-review-primary:not(:disabled):hover{background:var(--career-brand);color:#fff;border-color:var(--career-brand)}
+.resume-review-danger{color:var(--resume-review-gap-ink)}
+.resume-review-field{display:grid;gap:.35rem;font-size:.84rem;font-weight:600;min-width:0;max-width:100%}
+.resume-review-field input,.resume-review-field select,.resume-review-field textarea{border:1px solid var(--career-border);border-radius:.65rem;background:var(--career-surface);color:var(--career-ink);padding:.6rem;min-width:0;max-width:100%;font-weight:400}
+.resume-review-field input[aria-invalid="true"]{border-color:var(--resume-review-gap-ink)}
+.resume-review-two-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start}
+.resume-review-two-column>div{display:grid;gap:.5rem;min-width:0}
+.resume-review-stack,.resume-review-checklist{display:grid;gap:.7rem;list-style:none;margin:0;padding:0}
+.resume-review-checklist{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:.8rem}
+.resume-review-signal{display:grid;gap:.4rem;padding:.8rem;border:1px solid var(--career-border);border-radius:.75rem;min-width:0;overflow-wrap:anywhere}
+.resume-review-signal p{font-size:.85rem}
+.resume-review-badge{display:inline-flex;justify-self:start;width:fit-content;max-width:100%;overflow-wrap:anywhere;border-radius:.45rem;padding:.25rem .5rem;font-size:.75rem;font-weight:600;background:var(--resume-review-neutral);color:var(--resume-review-neutral-ink)}
+.resume-review-badge--observed{background:var(--resume-review-good);color:var(--resume-review-good-ink)}
+.resume-review-badge--not_detected{background:var(--resume-review-gap);color:var(--resume-review-gap-ink)}
+.resume-review-tags{display:flex;gap:.35rem;flex-wrap:wrap}
+.resume-review-caution,.resume-review-error,.resume-review-notice{padding:.8rem;border-radius:.7rem;background:var(--resume-review-gap);color:var(--resume-review-gap-ink);overflow-wrap:anywhere}
+.resume-review-notice{background:var(--resume-review-soft);color:var(--career-ink)}
+.resume-review-details summary{cursor:pointer;font-weight:650;color:var(--career-brand-ink);margin-bottom:.6rem}
+.resume-review-details{font-size:.86rem}
+@media(max-width:780px){.resume-review-two-column,.resume-review-checklist,.resume-review-context-grid{grid-template-columns:minmax(0,1fr)}.resume-review-hero-main{align-items:flex-start}.resume-review-metric-grid{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}}
+@media(max-width:420px){.resume-review-icon{padding:.55rem}.resume-review-icon svg{width:25px;height:25px}.resume-review-actions>.resume-review-button{flex:1 1 auto}}
+
+.resume-review-ats{scroll-margin-top:5rem}
+.resume-review-field textarea{resize:vertical}
+
+.resume-review-dropzone{display:grid;justify-items:center;text-align:center;gap:.6rem;padding:clamp(1.2rem,4vw,2.2rem);border:2px dashed var(--career-border);border-radius:1rem;background:var(--resume-review-soft);min-width:0;transition:border-color .15s,background .15s}
+.resume-review-dropzone--active,.resume-review-dropzone:focus-within{border-color:var(--career-brand)}
+.resume-review-drop-icon{color:var(--career-brand-ink)}
+.resume-review-selected{font-size:.82rem;font-weight:600;max-width:100%;overflow-wrap:anywhere;color:var(--career-brand-ink)}
+@media(prefers-reduced-motion:reduce){.resume-review-dropzone{transition:none}}
+
+.resume-review-authority{display:flex;gap:.65rem;align-items:flex-start;font-size:.86rem;font-weight:650}
+.resume-review-authority input{margin-top:.18rem;accent-color:var(--career-brand);width:1.15rem;height:1.15rem;flex:none}
+
+.resume-review-context-source{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.9rem;padding:.85rem;border-radius:.75rem;border:1px solid var(--career-border);background:var(--resume-review-soft)}
+.resume-review-context-source>div{display:grid;align-content:start;gap:.45rem;min-width:0;overflow-wrap:anywhere}
+.resume-review-example{padding:.6rem;border-radius:.55rem;background:var(--resume-review-soft);font-size:.82rem;overflow-wrap:anywhere}
+@media(max-width:480px){.resume-review-context-source{grid-template-columns:minmax(0,1fr)}}
+
+.resume-review-lane{display:grid;gap:.6rem;min-width:0;padding:.7rem;border:1px solid var(--career-border);border-radius:.75rem;background:var(--resume-review-soft)}
+.resume-review-lane>h3{color:var(--career-brand-ink);font-size:.98rem}
+.resume-review-lane h4{font-size:.9rem;font-weight:650}
+.resume-review-structured{padding:.75rem;border:1px solid var(--career-border);border-radius:.7rem}
+.resume-review-structured[open]>:not(summary){margin-top:.65rem}
+
+.resume-review-workflow{display:grid;gap:.85rem;min-width:0;border:0;padding:0;margin:0}
+#resume-review-context{scroll-margin-top:4.8rem}
+#resume-review-context:focus{outline:2px solid var(--career-brand);outline-offset:3px}
+.resume-mode-navigation{min-width:0}.resume-mode-navigation .career-feature-tabs{margin-bottom:.45rem}.resume-mode-navigation>p{margin:0}

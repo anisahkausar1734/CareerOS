@@ -73,6 +73,24 @@ class ScopedPortfolioTrackerTest {
         verifyNoInteractions(mongo);
     }
 
+    @Test void hostedRejectsAdvancedFieldWritesAndRedactsUnexpectedNestedRows(){
+        scope("new-id",false);org.springframework.test.util.ReflectionTestUtils.setField(tracker,"hostedPilot",true);
+        var r=applicationRequest();r.setContacts(List.of());
+        assertEquals(403,assertThrows(ResponseStatusException.class,()->tracker.addApplication(r)).getStatusCode().value());
+        var existing=application("a","new-id");existing.setContacts(List.of(new Application.Contact("c","Synthetic",null,null,null,null,null)));
+        existing.setRequirements("Private text");existing.setTags(List.of("Research"));existing.setPinned(true);existing.setReminderLeadDays(5);
+        when(applications.findOwnedById(EMAIL,"a",List.of("new-id"))).thenReturn(Optional.of(existing));
+        assertEquals(403,assertThrows(ResponseStatusException.class,()->tracker.editApplication(EMAIL,"a",r)).getStatusCode().value());
+        when(applications.findAllOwned(EMAIL,List.of("new-id"))).thenReturn(List.of(existing));
+        var visible=tracker.getApplications(EMAIL).get(0);
+        assertNull(visible.getContacts());assertNull(visible.getRequirements());assertNotNull(existing.getContacts());assertEquals("Private text",existing.getRequirements());
+        assertEquals(List.of("Research"),visible.getTags());assertTrue(visible.getPinned());assertEquals(5,visible.getReminderLeadDays());
+        var normal=applicationRequest();normal.setTags(List.of("Research"));normal.setPinned(false);normal.setReminderLeadDays(0);
+        when(applications.findAllOwned(EMAIL,List.of("new-id"))).thenReturn(List.of());when(applications.insert(any(Application.class))).thenAnswer(i->i.getArgument(0));
+        assertEquals(List.of("Research"),tracker.addApplication(normal).getTags());
+        verifyNoInteractions(mongo);
+    }
+
     @Test void legacyAccountEditsButNeverAdoptsUnboundRecords(){
         scope("existing-id",true);var owners=Arrays.asList("existing-id",null);
         var legacyProject=project("legacy-project",null);
@@ -91,12 +109,13 @@ class ScopedPortfolioTrackerTest {
         assertNull(legacyProject.getOwnerAccountId());assertEquals("Synthetic project",legacyProject.getProjectName());
         var legacyApp=application("legacy-app",null);
         when(applications.findOwnedById(EMAIL,"legacy-app",owners)).thenReturn(Optional.of(legacyApp));
-        var changedApp=application("legacy-app",null);changedApp.setStatus("APPLIED");
+        var changedApp=application("legacy-app",null);changedApp.setStatus("APPLIED");changedApp.setRevision(1L);
         when(mongo.findAndModify(any(Query.class),any(Update.class),any(FindAndModifyOptions.class),eq(Application.class))).thenAnswer(i->{
             assertTrue(exact(i.getArgument(0),"legacy-app",null));
             Update u=i.getArgument(1);Document set=(Document)u.getUpdateObject().get("$set");
             assertFalse(set.containsKey("ownerAccountId"));assertFalse(set.containsKey("listingId"));
-            return changedApp;
+            assertTrue(i.<Query>getArgument(0).getQueryObject().containsKey("revision"));assertNull(i.<Query>getArgument(0).getQueryObject().get("revision"));
+            assertEquals(1L,set.get("revision"));return changedApp;
         });
         assertEquals("APPLIED",tracker.editApplication(EMAIL,"legacy-app",applicationRequest()).getStatus());
         assertNull(legacyApp.getOwnerAccountId());assertEquals("SAVED",legacyApp.getStatus());
@@ -116,6 +135,25 @@ class ScopedPortfolioTrackerTest {
         var second=tracker.addApplication(applicationRequest());assertEquals("another-id",second.getOwnerAccountId());
         assertNotEquals(first.getId(),second.getId());assertTrue(second.getId().startsWith("listing-"));
         verify(applications,never()).save(any(Application.class));
+    }
+
+    @Test void improvementUpdateIsNarrowScopedAndNeverUpserts(){
+        scope("new-id",false);
+        var p=project("p","new-id");p.setCompletedImprovements(List.of("readme"));
+        when(projects.findOwnedById(EMAIL,"p",List.of("new-id"))).thenReturn(Optional.of(p));
+        var updated=project("p","new-id");updated.setCompletedImprovements(List.of("readme","tests"));
+        when(mongo.findAndModify(any(Query.class),any(Update.class),any(FindAndModifyOptions.class),eq(Project.class))).thenAnswer(i->{
+            Query query=i.getArgument(0);assertTrue(exact(query,"p","new-id"));
+            assertEquals(List.of("readme"),query.getQueryObject().get("completedImprovements"));
+            Document set=(Document)((Update)i.getArgument(1)).getUpdateObject().get("$set");
+            assertEquals(List.of("readme","tests"),set.get("completedImprovements"));
+            assertEquals(java.util.Set.of("completedImprovements","updatedAt"),set.keySet());
+            assertFalse(((FindAndModifyOptions)i.getArgument(2)).isUpsert());return updated;
+        });
+        assertEquals(List.of("readme","tests"),portfolio.updateProgress(EMAIL,"p",new LocalPortfolioService.ProgressRequest("tests",true)).completedImprovements());
+        assertThrows(ResponseStatusException.class,()->portfolio.updateProgress(EMAIL,"p",new LocalPortfolioService.ProgressRequest(null,true)));
+        assertThrows(ResponseStatusException.class,()->portfolio.updateProgress(EMAIL,"p",new LocalPortfolioService.ProgressRequest("not-valid",true)));
+        verify(projects,never()).save(any(Project.class));
     }
 
     @Test void disappearedOrReassignedRowsDoNotUpsertOrDeleteNewOwner(){

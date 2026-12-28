@@ -37,7 +37,7 @@ public class LocalCareerCopilotService {
     }
     public Answer ask(String email,Request request){
         String q=request==null?null:request.question();
-        if(q==null||q.isBlank()||q.length()>500||q.codePoints().anyMatch(c->Character.isISOControl(c)&&c!='\n'&&c!='\r'&&c!='\t'))
+        if(q==null||q.codePoints().allMatch(c->Character.isWhitespace(c)||Character.isSpaceChar(c))||q.length()>500||q.codePoints().anyMatch(c->Character.isISOControl(c)&&c!='\n'&&c!='\r'&&c!='\t'))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Enter a question of 1–500 characters.");
         Topic topic=topic(q);
         return switch(topic){
@@ -82,7 +82,7 @@ public class LocalCareerCopilotService {
         text+=ready(s)?"• "+s.getSkillMatchPercentage()+"% declared role-rubric coverage for "+s.getTargetRole()+".\n":"• "+s.getScoreExplanation()+"\n";
         text+="• "+("READY".equals(r.status())?found(r)+" of "+r.checklist().size()+" resume text signals detected.":r.message())+"\n• "+p.size()+" private portfolio entries, "+completed+" marked completed by you.\n\n";
         text+="These signals measure recorded information, not proficiency or recruiter judgment. "+(ready(s)&&!s.getPrioritySkills().isEmpty()?"Practice "+s.getPrioritySkills().get(0)+" and document a real result.":"Review missing information, improve truthful project evidence, and check your plan.");
-        return answer(Topic.PROFILE,text,List.of("Current profile and Skill Gap","Resume checklist","Private portfolio"),true,link("Skill Gap","/skill-gap"),link("Resume Center","/resume-center"),link("Project Portfolio","/projects"));
+        return answer(Topic.PROFILE,text,List.of("Current profile and Skill Gap","Resume checklist","Private portfolio"),true,link("Skill Gap","/skill-gap"),link("Resume Center","/resume-center"),link("Project Intelligence","/project-intelligence"));
     }
     private Answer projects(String email){
         var s=skillGap.get(email);if(!ready(s))return missing(Topic.PROJECTS,s);
@@ -90,11 +90,11 @@ public class LocalCareerCopilotService {
         String text="For "+s.getTargetRole()+", your reviewed local role rubric suggests:\n"+numbered(s.getRecommendedProjects())+"\n\nYou have "+p.size()+" recorded projects, "+active+" marked in progress. ";
         text+=active>0?"Consider finishing and documenting one existing project before starting another. ":"Choose one project and keep its scope small. ";
         text+="Define requirements, implement the core workflow yourself, test success/failure cases and describe your own contribution. Add it to your private portfolio; optional public repository evidence review checks filenames only.";
-        return answer(Topic.PROJECTS,text,List.of("Current role rubric project suggestions","Private portfolio"),true,link("Project Portfolio","/projects"),link("Career Roadmap","/roadmap"),link("Project Intelligence","/project-intelligence"));
+        return answer(Topic.PROJECTS,text,List.of("Current role rubric project suggestions","Private portfolio"),true,link("Project Intelligence","/project-intelligence"),link("Career Roadmap","/roadmap"));
     }
     private Answer resume(String email){
         var r=resume.review(email);
-        String text="READY".equals(r.status())?"Your current PDF has "+found(r)+" of "+r.checklist().size()+" document checklist signals. This is not an ATS score or a recruiter assessment.\n\n"+(r.gaps().isEmpty()?"All checklist signals appear; review substantive evidence and accuracy.":"Review these checklist items:\n"+numbered(r.gaps()))+"\n\nNext: "+r.nextMilestone():r.message();
+        String text="READY".equals(r.status())?"Your current PDF has "+found(r)+" of "+r.checklist().size()+" document checklist signals. This is not an ATS score or a recruiter assessment.\n\n"+(r.gaps().isEmpty()?"No specific foundational edit was suggested from the available text; review substantive evidence, optional sections and accuracy.":"Review these checklist items:\n"+numbered(r.gaps()))+"\n\nNext: "+r.nextMilestone():r.message();
         return answer(Topic.RESUME,text,List.of("Current private PDF text checklist"),true,link("Resume Center","/resume-center"),link("Skill Gap","/skill-gap"));
     }
     private Answer roadmap(String email){
@@ -110,7 +110,7 @@ public class LocalCareerCopilotService {
     private Answer prep(String email){
         var s=skillGap.get(email);
         String text=(ready(s)?"For "+s.getTargetRole()+", "+(s.getPrioritySkills().isEmpty()?"choose one declared core skill to explain.":"practice explaining "+s.getPrioritySkills().get(0)+"."):s.getScoreExplanation())+"\n\nChoose one project. Explain the problem, your implementation, one failure, how you tested it, and a trade-off. Reproduce a small coding task without generated answers. Ask an interviewer for clarification when needed. I cannot predict the employer's interview questions.";
-        return answer(Topic.INTERVIEW_PREP,text,List.of("Current role rubric"),true,link("Skill Gap","/skill-gap"),link("Project Portfolio","/projects"),link("Learning Resources","/resources"));
+        return answer(Topic.INTERVIEW_PREP,text,List.of("Current role rubric"),true,link("Skill Gap","/skill-gap"),link("Project Intelligence","/project-intelligence"),link("Learning Resources","/resources"));
     }
     private List<Application> ownedApplications(String email){
         var owner=OwnerScope.require(email);

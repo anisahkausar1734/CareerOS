@@ -17,12 +17,13 @@ test("the CareerOS theme matches DashboardVisual and uses explicit opt-in classe
 test("active student pages opt into a common layout while shared record and opportunity views use the same panels", () => {
   for (const path of [
     "pages/ATSPage.jsx", "pages/CopilotPage.jsx",
-    "pages/InternshipAnalyzerPage.jsx", "pages/InterviewQuestionsPage.jsx",
+    "pages/InterviewQuestionsPage.jsx",
     "pages/LearningResourcesPage.jsx", "pages/ResumeCenterPage.jsx",
     "pages/RoadmapPage.jsx", "pages/SkillGapPage.jsx", "pages/StudentProfilePage.jsx",
     "pages/AICareerMentor.jsx", "components/jobs/OpportunityPage.jsx",
     "components/private-records/RecordLayout.jsx", "components/IntegrationPending.jsx"
-  ]) assert.match(read(path), /career-workspace/, path);
+  ]) assert.match(read(path), /career-workspace|<PageShell\b/, path);
+  assert.match(read("components/PageLayout.jsx"), /career-workspace/);
   assert.match(read("pages/CareerIntelligencePage.jsx"), /career-panel/);
   assert.match(read("pages/CopilotPage.jsx"), /CareerInsights/);
   assert.match(read("components/profile/StudentPlanForm.jsx"), /career-onboarding/);

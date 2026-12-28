@@ -6,7 +6,11 @@ import java.util.*;
 
 /** Only curated, generic public role/location terms may leave CareerOS. */
 public final class OpportunityCatalog {
-    public static final List<String> ROLES = List.of("Software Engineer","Software Developer","Backend Engineer","Frontend Engineer","Full-stack Engineer","AI/ML Engineer","AI Engineer","Machine Learning Engineer","Data Scientist","Data Analyst","Data Engineer","DevOps Engineer","Cloud Engineer","Cybersecurity Engineer","Mobile Engineer","Java Developer","Java Intern","Python Developer","C++ Developer","React Developer","QA Engineer","UI/UX Designer");
+    public static final List<String> ROLES = List.of("Software Engineer","Software Developer","Backend Engineer","Frontend Engineer","Full-stack Engineer","AI/ML Engineer","AI Engineer","Machine Learning Engineer","Data Scientist","Data Analyst","Data Engineer","DevOps Engineer","Cloud Engineer","Cybersecurity Engineer","Mobile Engineer","Java Developer","Java Intern","Python Developer","C++ Developer","React Developer","QA Engineer","UI/UX Designer",
+        "Mechanical Engineer","Civil Engineer","Electrical Engineer","Electronics Engineer","Embedded Systems Engineer","VLSI Engineer","Instrumentation Engineer",
+        "Automotive Engineer","Aerospace Engineer","Manufacturing Engineer","Production Engineer","Quality Engineer","Chemical Engineer","Process Engineer",
+        "Structural Engineer","Environmental Engineer","Robotics Engineer","Mechatronics Engineer","Power Systems Engineer","Renewable Energy Engineer",
+        "Materials Engineer","Biomedical Engineer","Biotechnology Engineer","Industrial Engineer","Design Engineer","CAD Engineer","Construction Engineer","Site Engineer","Survey Engineer","Research Assistant");
     public static final List<String> CITIES = List.of("India","Visakhapatnam","Hyderabad","Bengaluru","Chennai","Pune","Mumbai","Delhi","New Delhi","Noida","Gurugram","Kolkata","Ahmedabad","Kochi","Vijayawada","Bhubaneswar","Coimbatore","Indore","Jaipur","Lucknow","Chandigarh","Thiruvananthapuram");
     private OpportunityCatalog() {}
     public static String role(String input) { return select(input,ROLES,"software developer","role"); }
