@@ -12,7 +12,7 @@ FROM maven:3.9-eclipse-temurin-17 AS backend-build
 WORKDIR /build
 COPY backend/pom.xml ./
 COPY backend/src/main/java ./src/main/java
-COPY backend/src/main/resources/application.yml backend/src/main/resources/application-hosted-pilot.yml backend/src/main/resources/github-analysis.yml backend/src/main/resources/technology-registry.json ./src/main/resources/
+COPY backend/src/main/resources/application.yml backend/src/main/resources/application-hosted-pilot.yml backend/src/main/resources/github-analysis.yml backend/src/main/resources/technology-registry.json backend/src/main/resources/interview-practice-bank.json ./src/main/resources/
 COPY --from=frontend-build /src/dist ./src/main/resources/static
 RUN mvn --batch-mode -DskipTests package && cp target/careeros-backend-*.jar /build/careeros.jar
 

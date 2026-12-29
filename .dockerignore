@@ -21,6 +21,7 @@
 !backend/src/main/resources/application-hosted-pilot.yml
 !backend/src/main/resources/github-analysis.yml
 !backend/src/main/resources/technology-registry.json
+!backend/src/main/resources/interview-practice-bank.json
 **/.env*
 **/*.zip
 **/*.pem
