@@ -272,7 +272,7 @@ with sync_playwright() as p:
  state["auth"]=False;body=visit(page,"/dashboard");page.wait_for_url(origin+"/");expect(page.get_by_role("button",name="Sign in")).to_be_visible()
  check(page.get_by_role("button",name="Sign in").is_visible(),"guest protected route redirects")
  check(page.get_by_role("link",name="Register").count()==0,"pilot login does not advertise disabled registration")
- page.get_by_label("Email Address").fill(account["email"]);page.get_by_label("Password").fill("synthetic-fake-password")
+ page.get_by_label("Email Address").fill(account["email"]);page.get_by_label("Password",exact=True).fill("synthetic-fake-password")
  page.get_by_role("button",name="Sign in").click();page.wait_for_url("**/dashboard")
  expect(page.locator("main h1")).to_contain_text("Welcome,");check(True,"synthetic login through normal form")
  page.get_by_label("Account menu for Synthetic Student").click()

@@ -31,3 +31,9 @@ html[data-career-theme=dark] .copilot-ai-warning{background:#54411e;color:#fce3a
 html[data-career-theme=dark] .copilot-ai-danger{color:#fda29b}
 html[data-career-theme=dark] .copilot-ai button[class*="text-[#6B5CF6]"]{color:var(--career-brand-ink);border-color:var(--career-border)}
 @media(max-width:650px){.copilot-ai-grid{grid-template-columns:1fr}.copilot-ai-context{grid-template-columns:1fr;gap:4px}.copilot-ai{padding:13px}.copilot-ai-actions>*{max-width:100%}}
+
+.copilot-ai-output{max-height:none;overflow:visible}
+.copilot-ai-output :is(ol,ul){margin:.4em 0;padding-inline-start:1.5rem;white-space:normal}
+.copilot-ai-output ol{list-style:decimal}
+.copilot-ai-output ul{list-style:disc}
+.copilot-ai-output li{white-space:pre-wrap;margin:.25em 0}

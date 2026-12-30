@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import {emailError,fieldErrorProps,normalizeEmail,passwordError} from "../utils/inputValidation.js";
 import FormFieldError from "../components/FormFieldError.jsx";
+import PasswordField from "../components/PasswordField.jsx";
 import { IS_HOSTED_BUILD } from "../config/apiOrigin.js";
 import { loginUser } from "../services/authservice";
 import backgroundImage from "../assets/login-bg1.jpg";
@@ -191,8 +192,8 @@ return (
     Password
   </label>
 
-  <input
-    {...fieldErrorProps("login-password",fields.password)} type="password" maxLength={72} autoComplete="current-password"
+  <PasswordField
+    {...fieldErrorProps("login-password",fields.password)} maxLength={72} autoComplete="current-password"
     name="password"
     placeholder="Enter your password"
     value={formData.password}

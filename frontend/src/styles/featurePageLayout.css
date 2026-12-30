@@ -78,3 +78,14 @@
  .career-page-actions{justify-content:flex-start;width:100%}
  .career-workspace .career-feature-tabs{margin-bottom:16px}
 }
+
+/* Native disclosure preserves keyboard access and keeps optional detail close at hand. */
+.career-workspace .career-clarity-summary{cursor:pointer;font-size:14px;font-weight:650;color:var(--career-ink);line-height:1.4;padding-block:10px;min-height:44px;overflow-wrap:anywhere}
+.career-workspace .career-clarity-summary:focus-visible{outline:2px solid var(--career-brand-ink);outline-offset:2px;border-radius:6px}
+.career-workspace .career-clarity-disclosure{border-top:1px solid var(--career-border);padding-top:4px}
+@media(max-width:640px){
+ .career-workspace .career-feature-tabs{flex-wrap:wrap!important;overflow:visible!important}
+ .career-workspace .career-feature-tabs > :is(button,a,[role=tab]){flex:1 1 120px!important;min-width:0;white-space:normal!important;text-align:center;font-size:13px!important;padding:9px!important;overflow-wrap:anywhere}
+}
+
+.career-workspace .career-clarity-stack[open] > :not(summary){margin-block-start:12px}

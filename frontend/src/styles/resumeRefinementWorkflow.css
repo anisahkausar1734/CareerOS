@@ -100,3 +100,7 @@
 
 .refinement-template-inline{display:grid;gap:.45rem;min-width:0;margin:.25rem 0}
 .refinement-template-inline>.resume-review-field{max-width:100%}
+
+@media(max-width:640px){
+ .refinement-source-options .resume-review-button,.refinement-source-actions .resume-review-button,.refinement-file-box .resume-review-button{min-height:44px}
+}

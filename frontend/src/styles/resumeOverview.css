@@ -127,3 +127,5 @@ html[data-career-theme="dark"] .resume-overview :is(.resume-overview-metric,.res
 .resume-overview-strengthen-card button{justify-self:start}
 .resume-overview-filename{overflow-wrap:anywhere;word-break:break-word}
 @media(max-width:650px){.resume-overview-strengthen-grid,.resume-overview-secondary-actions,.resume-overview-secondary-actions.is-hosted{grid-template-columns:minmax(0,1fr)}}
+
+.resume-overview-top{grid-template-columns:minmax(0,1fr)}

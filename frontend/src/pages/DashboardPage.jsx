@@ -1,9 +1,12 @@
 import AiFeatureLink from "../components/copilot/AiFeatureLink.jsx";
 import {interviewPrepPath} from "../utils/interviewHandoff.js";
 import {Link,useNavigate} from "react-router-dom";
-import {useState,useSyncExternalStore} from "react";
+import {useEffect,useState,useSyncExternalStore} from "react";
 import {ArrowRight,ArrowUp,ArrowUpRight,ChevronRight,GraduationCap,Flag,BookOpen,Briefcase,Compass,FileText,FolderGit2,Map,Target,RefreshCw,TrendingUp,Brain,BarChart3,ShieldCheck,Sparkles,SquarePen,Clock,Mic,ClipboardList} from "lucide-react";
 import {getAccount,getIdentity,subscribeAccount} from "../services/session.js";
+import {initialStudentPlanName} from "../utils/profileSetupName.js";
+import {getProfileDisplayName} from "../services/profileDisplayName.js";
+import {hasInitialHomeWelcome,consumeInitialHomeWelcome} from "../utils/initialHomeWelcome.js";
 import {getOpportunitySessionRevision} from "../utils/opportunityHandoff.js";
 import {questionInputError} from "../utils/journeyInputs.js";
 import {stageHomeCopilotQuestion} from "../utils/homeCopilotHandoff.js";
@@ -41,14 +44,16 @@ function HomeCopilotComposer({plan}){
  </section>;
 }
 function DashboardWorkspace(){
- const email=getIdentity("email");
+ const account=getAccount(),email=getIdentity("email");
+ const [firstWelcome]=useState(()=>hasInitialHomeWelcome(account));
+ useEffect(()=>{if(firstWelcome)consumeInitialHomeWelcome(account);},[account,firstWelcome]);
  const {state,evidence,pending,refresh}=usePlanEvidence(email);
  const profile=state.profile?.data;
  const plan=yearAwarePlan(profile,evidence,{hosted:IS_HOSTED_BUILD}),next=plan?.actions?.[0];
  const roadmap=state.roadmap?.data;
  const missing=Object.keys(state).filter(k=>k!=="profile"&&state[k]?.error);
  const journey=dashboardJourney(profile,plan,evidence,{hosted:IS_HOSTED_BUILD});
- const firstName=(profile?.fullName||getIdentity("fullName")||"").trim().split(/\s+/)[0];
+ const firstName=(profile?.fullName||getProfileDisplayName()||initialStudentPlanName(getIdentity("fullName"))||"").trim().split(/\s+/)[0];
  const stage=plan?.year==="Unknown"?"Year not specified":plan?.year||"Not set";
  const count=array=>Array.isArray(array)?array.length:"—";
  const upcoming=Array.isArray(state.applications?.data)?trackerReminderEvents(state.applications.data).filter(e=>e.urgency==="overdue"||e.urgency==="today"||e.reminderEligible).slice(0,3):[];
@@ -58,7 +63,7 @@ function DashboardWorkspace(){
  <div className="home-content">
  <header className="home-hero home-hero-modern">
  <div className="home-hero-intro"><span className="home-workspace-kicker">Your Career Workspace</span>
- <h1>Welcome back{firstName?<>, <span>{firstName}</span>.</>:"."}</h1>
+ <h1>{firstWelcome?"Welcome":"Welcome back"}{firstName?<>, <span>{firstName}</span>.</>:"."}</h1>
  <p>You don't need to figure everything out today. Just take the next meaningful step.</p>
  <div className="home-inline-context"><span><GraduationCap size={17}/>{[stage,profile?.branch?.trim()].filter(Boolean).join(" · ")}</span><span><Target size={16}/>{plan?.goal||"Direction not selected"}</span><span><Clock size={16}/>{plan?.hours==null?"Time not specified":plan.hours+" hrs/week"}</span></div></div>
  <section className="home-next-card" aria-label="Your next step"><div className="home-next-header"><strong><Compass size={19}/> Your next step</strong>{next&&<span className="home-next-duration"><Clock size={13}/>{duration(next)}</span>}</div>

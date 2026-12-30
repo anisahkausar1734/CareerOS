@@ -40,7 +40,7 @@ def run(origin):
   ctx=browser.new_context(viewport={"width":1366,"height":900});ctx.route("**/*",lambda r:respond(r,origin));page=ctx.new_page();page.on("pageerror",lambda e:base.ERRORS.append(str(e)));page.on("dialog",lambda d:d.accept())
   page.goto(origin+"/career-explorer",wait_until="domcontentloaded")
   expect(page.get_by_role("heading",name="Career Explorer",exact=True)).to_be_visible(timeout=45000)
-  choices=page.get_by_role("region",name="Choose how to explore");expect(choices.get_by_role("button")).to_have_count(6)
+  choices=page.get_by_role("region",name="Choose how to explore");choices.locator("summary").click();expect(choices.get_by_role("button")).to_have_count(6)
   catalog=page.get_by_role("region",name="Career catalog")
   expect(catalog.get_by_text("32 reviewed paths",exact=True)).to_be_visible(timeout=45000)
   if os.environ.get("CAREEROS_EXPLORER_SCREENSHOT_PREFIX"):
@@ -77,6 +77,7 @@ def run(origin):
   page.set_viewport_size({"width":1366,"height":900})
   base.check(True,"explicit editable preference, aligned two-role comparison and responsive dark mobile")
   controls=page.get_by_role("region",name="Exploration list controls")
+  if not controls.locator("details").evaluate("el=>el.open"):controls.locator("summary").click()
   if base.HOSTED:
    expect(controls.get_by_text("Closed hosted pilot:",exact=False)).to_be_visible();expect(controls.get_by_role("button",name="Save exploration")).to_have_count(0);assert not calls
    page.reload(wait_until="domcontentloaded");expect(page.get_by_role("button",name="My exploration list (0)",exact=True)).to_be_visible(timeout=45000)

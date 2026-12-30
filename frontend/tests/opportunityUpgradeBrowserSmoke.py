@@ -128,6 +128,7 @@ def run(origin):
                 base.check(True,"hosted synthetic mode blocks live search/private Resume inclusion but manual opportunity remains available")
             else:
                 print("STEP select own Resume",flush=True)
+                profile=page.get_by_role("region",name="Your Career Profile");profile.locator("summary").first.click()
                 resume=page.get_by_role("combobox",name="Resume for Matching",exact=True);expect(resume).to_be_visible();resume.select_option("load")
                 expect(resume.locator("option[value=primary]")).to_have_count(1)
                 assert not count("/api/resume-analysis/me")

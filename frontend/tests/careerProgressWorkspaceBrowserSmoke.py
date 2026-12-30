@@ -65,6 +65,7 @@ def run(origin):
    page.evaluate("document.documentElement.dataset.careerTheme='dark'");page.screenshot(path=os.environ["CAREEROS_PROGRESS_SCREENSHOT"],full_page=True)
   timeline=page.get_by_role("region",name="Career timeline")
   expect(timeline.get_by_text("Application date recorded",exact=True)).to_be_visible(timeout=45000)
+  page.get_by_text("Reporting filters & career context",exact=True).click()
   page.get_by_role("button",name="7 days",exact=True).click()
   expect(timeline.get_by_text("Public repository evidence reviewed",exact=True)).to_have_count(0)
   expect(timeline.get_by_text("Project added",exact=True)).to_be_visible()

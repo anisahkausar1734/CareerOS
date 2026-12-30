@@ -43,7 +43,7 @@ def run(origin):
   ctx=browser.new_context(viewport={"width":1366,"height":900});ctx.route("**/*",lambda r:respond(r,origin));page=ctx.new_page();page.on("pageerror",lambda e:base.ERRORS.append(str(e)));page.on("dialog",lambda d:d.accept())
   page.goto(origin+"/copilot?tab=guidance",wait_until="domcontentloaded")
   expect(page.get_by_role("heading",name="Career Copilot",exact=True)).to_be_visible(timeout=45000)
-  guided=page.get_by_role("region",name="Guided mode workspace");context=guided.get_by_role("region",name="Your Career Context");expect(context.get_by_text("Backend Developer",exact=True)).to_be_visible(timeout=45000)
+  guided=page.get_by_role("region",name="Guided mode workspace");context=guided.get_by_role("region",name="Your Career Context");context.locator("summary").click();expect(context.get_by_text("Backend Developer",exact=True)).to_be_visible(timeout=45000)
   expect(context.get_by_text("Computer Science · 3rd Year · Class of 2029",exact=True)).to_be_visible()
   expect(context.get_by_text("3 hours/week",exact=True)).to_be_visible()
   expect(context.get_by_role("button",name="+1 more",exact=True)).to_be_visible();context.get_by_role("button",name="+1 more",exact=True).click();expect(context.get_by_text("Linux",exact=True)).to_be_visible()
@@ -55,7 +55,14 @@ def run(origin):
    page.screenshot(path=os.environ["CAREEROS_COPILOT_SCREENSHOT"],full_page=True)
   guided.get_by_role("button",name="Explore more priorities").click()
   guided.get_by_role("button",name="Prepare for interviews",exact=False).click()
-  guided.get_by_role("button",name="Generate plan",exact=True).click()
+  planning=guided.get_by_label("Optional planning time (hrs/week)",exact=True)
+  expect(planning).to_have_attribute("placeholder","3");expect(planning).to_have_value("")
+  generator=guided.get_by_role("button",name="Generate plan",exact=True)
+  planning.fill("0.01");expect(generator).to_be_disabled()
+  planning.fill("1.5");expect(generator).to_be_enabled()
+  planning.fill("1:20");expect(generator).to_be_enabled()
+  assert not any(m=="POST" for m,_,_ in calls) and not ai
+  generator.click()
   plan=guided.get_by_role("region",name="Career action plan");expect(plan).to_be_visible()
   expect(plan.get_by_text("Recommended next step",exact=True)).to_be_visible();expect(plan.locator('a[href="/interview-prep"]').first).to_be_visible()
   assert not any(m=="POST" for m,_,_ in calls) and not ai
@@ -79,6 +86,7 @@ def run(origin):
   else:
    plan.get_by_role("button",name="Save plan",exact=True).click()
    expect(page.get_by_role("button",name="View saved plans")).to_be_visible(timeout=45000);assert plans[0]["plan"]["tasks"][0]["status"]=="COMPLETED"
+   assert all(isinstance(t["minutes"],int) and 0<=t["minutes"]<=240 for t in plans[0]["plan"]["tasks"]) and sum(t["minutes"] for t in plans[0]["plan"]["tasks"])<=80
    saved=guided.get_by_role("region",name="Saved career plans")
    # Browser reload keeps official private saved progress, not unsaved browser memory.
    page.reload(wait_until="domcontentloaded");expect(saved.get_by_role("button",name="Open saved plan")).to_be_visible(timeout=45000)

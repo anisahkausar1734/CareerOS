@@ -26,14 +26,14 @@ function StartingPoint({report,profile}){
   <section className="career-panel skill-development-card space-y-4">
    <Heading icon={Compass} title={view.title}>{view.text}</Heading>
    {profile?.currentYear==="4th Year"&&report.analysisStatus==="ROLE_REQUIRED"&&<p className="skill-development-note">Your recorded final year suggests a shorter academic timeline, so a small exploration task may be more useful than a long course right now. There is no need to make a career decision under pressure.</p>}
+   <div className="flex flex-wrap gap-2">{view.actions.map((a,i)=><Link key={a.path} to={a.path} className={i===0?primary:secondary}>{a.label} <ArrowRight size={15}/></Link>)}</div>
    <Timing profile={profile}/>
    {view.pause&&<p className="skill-development-note font-semibold">You have set zero study hours. Pause if you need to; nothing here is compulsory.</p>}
    {view.activity&&<div className="skill-development-note"><h3 className="font-semibold">A small activity for when you are ready</h3><p>{view.activity}</p></div>}
-   <div className="flex flex-wrap gap-2">{view.actions.map((a,i)=><Link key={a.path} to={a.path} className={i===0?primary:secondary}>{a.label} <ArrowRight size={15}/></Link>)}</div>
    {report.analysisStatus==="SKILLS_REQUIRED"&&<LearningSequenceLinks current="gap"/>}
   </section>
   {view.skills?.length>0&&<Card icon={Target} title="Skills you have recorded" description="Your declared practice only. These are not verified skills."><Tags values={view.skills} empty="No recorded skills."/></Card>}
-  {view.directions&&<section className="career-panel skill-development-card space-y-4">
+  {view.directions&&<details className="career-panel skill-development-card space-y-4"><summary className="career-clarity-summary">Explore all reviewed career pathways</summary>
    <Heading icon={Compass} title="All reviewed career pathways">Starter connections are exact topic overlaps with a subset of the reviewed role foundations, not a full rubric score, ranking or career-fit prediction. A role without a displayed connection is still worth exploring.</Heading>
    {!Array.isArray(report.supportedRoles)&&<p className="skill-development-note">Showing the local catalogue; the service did not confirm supported roles.</p>}
    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3" aria-label="All reviewed pathways">
@@ -45,7 +45,7 @@ function StartingPoint({report,profile}){
    </div>
    {!view.directions.length&&<p>No reviewed directions were returned. Revisit your own goal or refresh.</p>}
    <Link to="/career-explorer" className={primary}>Browse, shortlist or optionally choose a direction <ArrowRight size={16}/></Link>
-  </section>}
+  </details>}
  </div>
 }
 function Stat({label,value,caption}){return <div className="career-panel skill-development-card"><p className="font-semibold text-sm">{label}</p><p className="text-3xl font-bold mt-2 break-words">{value}</p><p className="skill-development-muted text-xs mt-2">{caption}</p></div>}
@@ -74,11 +74,17 @@ function CurrentReport({report,profile,portfolio,onContinue,onRefresh,saving,not
  return <div className="space-y-5">
   <section className="career-panel skill-development-card space-y-3">
    <Heading icon={Target} title={"Your role: "+(report.targetRole||"Current selected role")}>Current profile comparison · {report.rubricVersion||"Reviewed role rubric"}</Heading>
-   <p className="text-sm">{report.saved?"Your current report is saved privately.":"This comparison reflects current declared skills. Continue to Career Roadmap to keep your current report in your private learning plan."} A report is not an assessment of proficiency.</p>
+   <p className="text-sm">{report.saved?"Your current report is saved privately.":"This compares declared skills. Continue to Career Roadmap to save it privately."} Not a proficiency assessment.</p>
    <div className="flex flex-wrap gap-2"><button type="button" disabled={saving} onClick={onRefresh} className={secondary}><RefreshCw size={15}/> Refresh analysis</button><Link className={secondary} to="/profile/edit">Edit practiced skills</Link></div>
    {notice&&<p role="alert" tabIndex={-1} id="skill-gap-continue-notice" className="skill-development-note text-sm">{notice}</p>}
    <Timing profile={profile}/>
   </section>
+  {priority&&<section className="career-panel skill-development-focus space-y-3">
+   <p className="text-xs font-bold uppercase tracking-wide skill-development-accent">{profile?.weeklyHours===0?"When you are ready":"Your first priority"}</p>
+   <h2 className="text-2xl font-bold">{priority.kind==="review"?"Demonstrate and review: ":"Start with "} {priority.skill}</h2><p className="text-sm">{priority.reason}</p>
+   <div className="skill-development-subcard"><h3 className="font-semibold">Try one small activity</h3><p className="mt-1 text-sm">{practiceTask(priority.skill)}</p></div>
+   <div className="flex flex-wrap gap-2"><Link className={primary} to={"/resources?topic="+encodeURIComponent("Practice "+priority.skill)}>Find practice resources <ArrowRight size={16}/></Link><button type="button" className={secondary} disabled={saving} onClick={onContinue}>{saving?"Preparing roadmap…":"Continue to Career Roadmap"}</button><Link className={secondary} to="/profile/edit">Update skills after practice</Link></div>
+  </section>}
   <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
    <Stat label="Declared role coverage" value={coverage===null?"Not available":coverage+"%"} caption="One weighted role rubric, not a readiness or proficiency score."/>
    <Stat label="Requirements recorded" value={matched.length} caption="Represented by your self-reported practiced skills."/>
@@ -86,25 +92,20 @@ function CurrentReport({report,profile,portfolio,onContinue,onRefresh,saving,not
   </div>
   <p className="text-sm skill-development-muted">{typeof report.scoreExplanation==="string"?report.scoreExplanation:"Coverage comes only from declared skills and the reviewed role rubric."}</p>
   <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-   <Card icon={CheckCircle2} title="Your declared skills" description="Everything you actually recorded as practised."><Tags values={report.currentSkills} empty="No skills were recorded."/></Card>
-   <Card icon={CheckCircle2} title="Matched requirements" description="Requirements represented in the recorded list; not verified proficiency."><Tags values={matched} tone="recorded" empty="No recorded terms match this rubric yet."/></Card>
+   <Card icon={CheckCircle2} title="Your declared skills" description="Skills you recorded as practised."><Tags values={report.currentSkills} empty="No skills were recorded."/></Card>
+   <Card icon={CheckCircle2} title="Matched requirements" description="Recorded matches, not verified ability."><Tags values={matched} tone="recorded" empty="No recorded terms match this rubric yet."/></Card>
    <Card icon={Target} title="Not recorded / practice next" description="Missing terms, not missing ability."><Tags values={missing} tone="gap" empty="No stated gaps in this rubric. Keep testing the skills in practice."/></Card>
    <Card icon={BookOpen} title="Core foundations"><Tags values={report.coreSkills} empty="No core list returned."/></Card>
    <Card icon={Target} title="Later specialisation gaps"><Tags values={report.advancedSkills} empty="No later-stage unrecorded terms returned."/></Card>
    <Card icon={Compass} title="Other recorded skills" description="Outside the current rubric, still valuable for other directions."><Tags values={report.unmappedSkills} empty="No other terms returned."/></Card>
   </div>
-  {priority&&<section className="career-panel skill-development-focus space-y-3">
-   <p className="text-xs font-bold uppercase tracking-wide skill-development-accent">{profile?.weeklyHours===0?"When you are ready":"Your first priority"}</p>
-   <h2 className="text-2xl font-bold">{priority.kind==="review"?"Demonstrate and review: ":"Start with "} {priority.skill}</h2><p className="text-sm">{priority.reason}</p>
-   <div className="skill-development-subcard"><h3 className="font-semibold">Try one small activity</h3><p className="mt-1 text-sm">{practiceTask(priority.skill)}</p></div>
-   <div className="flex flex-wrap gap-2"><Link className={primary} to={"/resources?topic="+encodeURIComponent("Practice "+priority.skill)}>Find practice resources <ArrowRight size={16}/></Link><button type="button" className={secondary} disabled={saving} onClick={onContinue}>{saving?"Preparing roadmap…":"Continue to Career Roadmap"}</button><Link className={secondary} to="/profile/edit">Update skills after practice</Link></div>
-  </section>}
   <LearningSequenceLinks current="gap" onRoadmap={onContinue} busy={saving}/>
   <section className="career-panel skill-development-card">
-   <Heading icon={BookOpen} title="Learning Order">Foundations before later topics, as returned by the current role rubric. No time-to-job-readiness estimate.</Heading>
-   {ordered.length?<ol className="space-y-3 mt-4">{ordered.map((step,i)=><li key={skillKey(step.skill)+i} className="skill-development-subcard flex gap-3 items-start"><span className="skill-development-icon shrink-0">{i+1}</span><div><h3 className="font-semibold">{step.skill}</h3><p className="text-sm skill-development-muted">Practise at your own pace.</p><Link className="skill-development-textlink" to={"/resources?topic="+encodeURIComponent("Practice "+step.skill)}>Study resources ↗</Link></div></li>)}</ol>:<p className="text-sm mt-4">{missing.length?"Learning order unavailable. Refresh this report or open your roadmap before choosing the next steps.":"No stated gaps. Review and practise recorded skills; no mastery is inferred."}</p>}
+   <Heading icon={BookOpen} title="Learning Order">Foundations first. Practise at your pace; no job-readiness time estimate.</Heading>
+   {ordered.length?<ol className="space-y-3 mt-4">{ordered.map((step,i)=><li key={skillKey(step.skill)+i} className="skill-development-subcard flex gap-3 items-start"><span className="skill-development-icon shrink-0">{i+1}</span><div><h3 className="font-semibold">{step.skill}</h3><Link className="skill-development-textlink" to={"/resources?topic="+encodeURIComponent("Practice "+step.skill)}>Study resources ↗</Link></div></li>)}</ol>:<p className="text-sm mt-4">{missing.length?"Learning order unavailable. Refresh this report or open your roadmap before choosing the next steps.":"No stated gaps. Review and practise recorded skills; no mastery is inferred."}</p>}
   </section>
-  <GuidanceCards report={report}/>
+  <details className="career-panel skill-development-card career-clarity-stack"><summary className="career-clarity-summary">Career Guidance &amp; Industry Relevance</summary><GuidanceCards report={report}/></details>
+  <details className="career-panel skill-development-card career-clarity-stack"><summary className="career-clarity-summary">Suggested projects and optional credentials</summary>
   <div className="grid lg:grid-cols-2 gap-4">
    <Card icon={FolderGit2} title="Recommended Projects" description="A small next project or improvement, not a project quality assessment.">
     {project?<div className="space-y-3 mt-4"><h3 className="font-semibold">{project.title}</h3><p className="text-sm">{project.task}</p><p className="skill-development-muted text-xs">{project.reason} Record the work only after you actually do it.</p><Link className={primary} to={project.path}>Open Project Intelligence <ArrowRight size={15}/></Link></div>:<p className="text-sm mt-4">Choose a learning topic first. Your independent portfolio is available anytime.</p>}
@@ -114,6 +115,7 @@ function CurrentReport({report,profile,portfolio,onContinue,onRefresh,saving,not
     <p className="mt-4 text-xs skill-development-muted">Providers can change requirements and schedules. Check current terms before enrolling; external links open another site's pages. No personal profile data is attached.</p>
    </Card>
   </div>
+  </details>
   <Card icon={BookOpen} title="Learning Resources" description="Use the existing reviewed resources for your current learning order.">
    <div className="flex flex-wrap gap-2 mt-4"><button type="button" className={primary} disabled={saving} onClick={onContinue}>{saving?"Preparing roadmap…":"Continue to Career Roadmap"} <ArrowRight size={16}/></button><Link className={secondary} to="/resources">Open personalized Learning Resources</Link></div>
   </Card>
@@ -172,6 +174,6 @@ export default function SkillGapPage(){
   <PageHeader icon={Target} title="Skill Gap Analysis" description="Identify your next practice priority using your declared skills and a reviewed role rubric." actions={<AiFeatureLink feature="SKILL_GAP" className="career-page-action career-page-action--secondary">AI guidance</AiFeatureLink>}/>
   {error?<section className="career-panel skill-development-card space-y-3" role="alert"><h2 className="text-xl font-bold">Analysis unavailable</h2><p>{error}</p><button className={primary} onClick={refresh}>Retry analysis</button></section>:!report?<p className="career-panel skill-development-card" role="status">Loading your current skill report…</p>:report.analysisStatus==="READY"?<CurrentReport report={report} profile={profile} portfolio={portfolio} saving={saving} notice={notice} onContinue={continueToRoadmap} onRefresh={refresh}/>:<>{notice&&<p role="alert" tabIndex={-1} id="skill-gap-continue-notice" className="skill-development-note text-sm">{notice}</p>}<StartingPoint report={report} profile={profile}/><button className={secondary} onClick={refresh}><RefreshCw size={15}/> Refresh analysis</button></>}
   {report&&<AssessmentEvidencePanel role={report.targetRole||(!profile?.exploring?profile?.dreamRole:"")||""}/>}
-  <p className="text-xs skill-development-muted">Resume and project quality are reviewed separately and never included in this skill coverage calculation. No resume analysis, repository access, live job-market feed, external AI or hiring prediction is used on this page. Your self-reported records are your starting point, not your limits.</p>
+  <p className="text-xs skill-development-muted">Skill coverage uses recorded skills only. Resume and project quality are separate; no repository access, live job-market feed, external AI or hiring prediction is used.</p>
  </div></main>
 }

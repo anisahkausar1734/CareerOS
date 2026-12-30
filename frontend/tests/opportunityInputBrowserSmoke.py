@@ -33,7 +33,9 @@ def visit(page,origin,path):
     title="Internship Opportunities" if path=="/internships" else "Job Opportunities"
     expect(page.get_by_role("heading",name=title,exact=True)).to_be_visible(timeout=45000)
     expect(tab(page,TABS[0])).to_be_visible()
-    expect(page.get_by_role("region",name="Your Career Profile").get_by_text("Backend Engineer",exact=True)).to_be_visible(timeout=30000)
+    profile=page.get_by_role("region",name="Your Career Profile")
+    expect(profile).to_be_visible();profile.locator("summary").first.click()
+    expect(profile.get_by_text("Backend Engineer",exact=True)).to_be_visible(timeout=30000)
 
 def picker(page,name):return page.get_by_role("combobox",name=re.compile("^"+re.escape(name),re.I)).first
 
