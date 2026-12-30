@@ -37,7 +37,7 @@ class CentralAiProtocolTest {
             Map.entry("careeros.hosted-validation.expires-at",expiry.toString()),Map.entry("careeros.ops.admission-enabled","true"),
             Map.entry("server.address","0.0.0.0"),Map.entry("server.forward-headers-strategy","none"),
             Map.entry("server.servlet.session.cookie.secure","true"),Map.entry("server.servlet.session.cookie.http-only","true"),Map.entry("server.servlet.session.cookie.same-site","lax"),
-            Map.entry("spring.mongodb.uri","mongodb+srv://fixture:synthetic@cluster.example.mongodb.net/careeros_hosted_synthetic_validation_fixture?tls=true&timeoutms=5000")
+            Map.entry("spring.mongodb.uri","mongodb+srv://fixture:synthetic@cluster.example.mongodb.net/careeros_hosted_synthetic_v_fixture?tls=true&timeoutms=5000")
         ).forEach(e::setProperty);
         e.setProperty("careeros.ai.verified-at",now.toString());
         var policy=new CentralAiPolicy(e,Clock.fixed(now,ZoneOffset.UTC));

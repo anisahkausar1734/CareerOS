@@ -39,8 +39,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  "careeros.mail-validation.free-plan-ack=true","careeros.mail-validation.privacy-settings-ack=true",
  "careeros.mail-validation.sender=sender@fixture-college.edu","careeros.mail-validation.recipients=mailbox@fixture-college.edu",
  "careeros.mail-validation.api-key=fictional-test-only-key",
- "spring.data.mongodb.uri=mongodb+srv://fake:synthetic@cluster.example.mongodb.net/careeros_mail_validation_hosted_fixture?tls=true&timeoutms=5000",
- "spring.mongodb.uri=mongodb+srv://fake:synthetic@cluster.example.mongodb.net/careeros_mail_validation_hosted_fixture?tls=true&timeoutms=5000"})
+ "spring.data.mongodb.uri=mongodb+srv://fake:synthetic@cluster.example.mongodb.net/careeros_mail_validation_hosted_test?tls=true&timeoutms=5000",
+ "spring.mongodb.uri=mongodb+srv://fake:synthetic@cluster.example.mongodb.net/careeros_mail_validation_hosted_test?tls=true&timeoutms=5000"})
 @ActiveProfiles({"hosted-pilot","hosted-mail-validation"})
 @Import({SecurityConfig.class,LocalApiReleaseGate.class,MailValidationMethodGate.class,HostedPilotMethodGate.class,HostedValidationController.class,HostedValidationBodyGate.class,AuthService.class,
  AccountActionsService.class,AttemptLimiter.class,LocalAccountPolicy.class,AuthSessionGuard.class})

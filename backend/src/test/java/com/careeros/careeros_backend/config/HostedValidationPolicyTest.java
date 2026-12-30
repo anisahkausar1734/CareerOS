@@ -42,7 +42,7 @@ class HostedValidationPolicyTest {
             Map.entry("server.servlet.session.cookie.secure","true"),
             Map.entry("server.servlet.session.cookie.http-only","true"),
             Map.entry("server.servlet.session.cookie.same-site","lax"),
-            Map.entry("spring.mongodb.uri","mongodb+srv://fixture:synthetic@cluster.example.mongodb.net/"+(mail?"careeros_mail_validation_hosted_fixture":"careeros_hosted_synthetic_validation_fixture")+"?tls=true&timeoutms=5000")
+            Map.entry("spring.mongodb.uri","mongodb+srv://fixture:synthetic@cluster.example.mongodb.net/"+(mail?"careeros_mail_validation_hosted_test":"careeros_hosted_synthetic_v_fixture")+"?tls=true&timeoutms=5000")
         ).forEach(env::setProperty);
         if(mail)Map.of("careeros.mail-validation.enabled","true","careeros.mail-validation.controlled-recipient-ack","true","careeros.mail-validation.verified-sender-ack","true",
             "careeros.mail-validation.free-plan-ack","true","careeros.mail-validation.privacy-settings-ack","true","careeros.mail-validation.sender","sender@fixture-college.edu","careeros.mail-validation.recipients","mailbox@fixture-college.edu","careeros.mail-validation.api-key","fixture-only-no-network").forEach(env::setProperty);
@@ -70,6 +70,29 @@ class HostedValidationPolicyTest {
         var v=HostedValidationPolicy.from(env("github",FIXED.plusSeconds(10)),clock);assertTrue(v.accepts(ACCESS));
         time.set(FIXED.plusSeconds(10));assertFalse(v.active());assertFalse(v.accepts(ACCESS));
         assertFalse(HostedValidationGate.allowMethod(v,"PublicRepositoryEvidenceController","analyzePublic"));
+    }
+    private static String uri(String database){return "mongodb+srv://fixture:synthetic@cluster.example.mongodb.net/"+database+"?tls=true&timeoutms=5000";}
+    @Test void dedicatedHostedNamesFitAtlas38ByteLimitWithoutBroadeningModes(){
+        Instant expiry=Instant.now().truncatedTo(ChronoUnit.HOURS).plusSeconds(3600);
+        String integration="careeros_hosted_synthetic_v_",mail="careeros_mail_validation_hosted_";
+        for(String db:List.of(integration+"abc",integration+"smoke",integration+"1234567890",mail+"abc",mail+"smoke",mail+"123456")){
+            assertTrue(db.getBytes(StandardCharsets.UTF_8).length<=38);
+            var policy=HostedPilotPolicy.from(env(db.startsWith(mail)?"mail":"github",expiry).withProperty("spring.mongodb.uri",uri(db)));
+            assertTrue(policy.validation().enabled());
+        }
+        assertEquals(38,(integration+"1234567890").getBytes(StandardCharsets.UTF_8).length);
+        assertEquals(38,(mail+"123456").getBytes(StandardCharsets.UTF_8).length);
+        for(String db:List.of(integration+"ab",integration+"12345678901",integration+"ABC",integration+"éab",integration+"%61bc","careeros_hosted_synthetic_validation_smoke","careeros_hosted_synthetic_other","careeros_staging",mail+"smoke"))
+            assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(env("github",expiry).withProperty("spring.mongodb.uri",uri(db))),db);
+        for(String db:List.of(mail+"ab",mail+"1234567",mail+"ABC",mail+"éab",mail+"%61bc","careeros_mail_validation_other","careeros_staging",integration+"smoke"))
+            assertThrows(IllegalStateException.class,()->HostedPilotPolicy.from(env("mail",expiry).withProperty("spring.mongodb.uri",uri(db))),db);
+        // The ordinary closed synthetic pilot still permits the new isolated
+        // name for initial bootstrap, but has no temporary capability mode.
+        var pilot=env("github",expiry).withProperty("careeros.hosted-validation.mode","")
+            .withProperty("careeros.release.mode","hosted-synthetic").withProperty("spring.mongodb.uri",uri(integration+"smoke"));
+        pilot.setActiveProfiles("hosted-pilot");
+        var ordinary=HostedPilotPolicy.from(pilot);
+        assertTrue(ordinary.enabled());assertFalse(ordinary.validation().enabled());
     }
     @Test void configuredStartupRequiresExactHttpsRenderOriginAndFreshDedicatedDatabase(){
         Instant expiry=Instant.now().truncatedTo(ChronoUnit.HOURS).plusSeconds(3600);

@@ -59,7 +59,7 @@ public record MailValidationPolicy(boolean enabled, Set<String> recipients) {
             String user=db.getRawUserInfo(),host=db.getHost(),path=db.getRawPath();
             if(!"mongodb+srv".equals(db.getScheme())||host==null||!host.matches("[a-z0-9][a-z0-9.-]*\\.mongodb\\.net")||
                     user==null||user.indexOf(':')<=0||user.endsWith(":")||db.getPort()!=-1||db.getRawFragment()!=null||
-                    path==null||!path.matches(HostedValidationPolicy.profile(env,"hosted-mail-validation")?"/careeros_mail_validation_hosted_[a-z0-9_]{3,25}":"/careeros_mail_validation_[a-z0-9_]{3,35}"))throw invalid();
+                    path==null||!path.matches(HostedValidationPolicy.profile(env,"hosted-mail-validation")?"/careeros_mail_validation_hosted_[a-z0-9_]{3,6}":"/careeros_mail_validation_[a-z0-9_]{3,35}"))throw invalid();
             Set<String> permissible=Set.of("retrywrites","w","authsource","appname","maxpoolsize","minpoolsize","serverselectiontimeoutms","connecttimeoutms","sockettimeoutms","timeoutms","tls","ssl");
             Set<String> seen=new HashSet<>();
             if(db.getRawQuery()!=null)for(String item:db.getRawQuery().split("&",-1)){

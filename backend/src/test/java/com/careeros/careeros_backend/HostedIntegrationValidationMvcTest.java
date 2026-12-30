@@ -34,8 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  "careeros.hosted-pilot.enabled=true","careeros.hosted-pilot.synthetic-ack=true","careeros.hosted-pilot.origin=https://validation-fixture.onrender.com","RENDER_EXTERNAL_URL=https://validation-fixture.onrender.com","careeros.hosted-pilot.emails=pilot@example.test",
  "careeros.hosted-validation.mode=integration","careeros.hosted-validation.provider=jsearch","careeros.hosted-validation.operator-ack=true","careeros.hosted-validation.exclusive-runtime-ack=true","careeros.hosted-validation.ledger-handover-ack=true","careeros.ops.admission-enabled=true",
  "careeros.release.mode=hosted-integration-validation","careeros.mail-validation.enabled=false",
- "spring.data.mongodb.uri=mongodb+srv://fixture:synthetic@cluster.example.mongodb.net/careeros_hosted_synthetic_validation_fixture?tls=true&timeoutms=5000",
- "spring.mongodb.uri=mongodb+srv://fixture:synthetic@cluster.example.mongodb.net/careeros_hosted_synthetic_validation_fixture?tls=true&timeoutms=5000"})
+ "spring.data.mongodb.uri=mongodb+srv://fixture:synthetic@cluster.example.mongodb.net/careeros_hosted_synthetic_v_fixture?tls=true&timeoutms=5000",
+ "spring.mongodb.uri=mongodb+srv://fixture:synthetic@cluster.example.mongodb.net/careeros_hosted_synthetic_v_fixture?tls=true&timeoutms=5000"})
 @ActiveProfiles({"hosted-pilot","hosted-integration-validation"})
 @Import({SecurityConfig.class,LocalApiReleaseGate.class,HostedPilotMethodGate.class,HostedValidationBodyGate.class,AuthService.class,AttemptLimiter.class,LocalAccountPolicy.class,AuthSessionGuard.class})
 class HostedIntegrationValidationMvcTest {
