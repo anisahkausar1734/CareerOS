@@ -66,4 +66,69 @@ class GroqAiProviderTest {
         var malformed=new GroqAiProvider((k,b)->new GroqAiProvider.HttpResult(200,"invalid JSON".getBytes(StandardCharsets.UTF_8)));
         assertEquals(CentralAiProvider.Failure.UNKNOWN,assertThrows(CentralAiProvider.Unavailable.class,()->malformed.call(CentralAiProtocolTest.config(),prompt())).failure());
     }
+    @Test void diagnosticsContainOnlyFixedCategoriesAndNeverPrivateDetails(){
+        var logger=(ch.qos.logback.classic.Logger)org.slf4j.LoggerFactory.getLogger(GroqAiProvider.class);
+        var sink=new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();sink.start();logger.addAppender(sink);
+        try{
+            var config=CentralAiProtocolTest.config();
+            var rejected=new GroqAiProvider((k,b)->new GroqAiProvider.HttpResult(400,mapper.writeValueAsBytes(Map.of("error",Map.of(
+                "code","json_validate_failed","param","response_format","message","PRIVATE_ERROR_MESSAGE","failed_generation","PRIVATE_GENERATED_BODY")))));
+            assertEquals(CentralAiProvider.Failure.REJECTED,assertThrows(CentralAiProvider.Unavailable.class,()->rejected.call(config,prompt())).failure());
+            var unknownCode=new GroqAiProvider((k,b)->new GroqAiProvider.HttpResult(403,mapper.writeValueAsBytes(Map.of("error",Map.of("code","PRIVATE_UNKNOWN_CODE","param","PRIVATE_UNKNOWN_PARAM")))));
+            assertEquals(CentralAiProvider.Failure.REJECTED,assertThrows(CentralAiProvider.Unavailable.class,()->unknownCode.call(config,prompt())).failure());
+            var length=(tools.jackson.databind.node.ObjectNode)mapper.readTree(response(Map.of(),CentralAiPolicy.MODEL,100));
+            ((tools.jackson.databind.node.ObjectNode)length.get("choices").get(0)).put("finish_reason","length");
+            var truncated=new GroqAiProvider((k,b)->new GroqAiProvider.HttpResult(200,mapper.writeValueAsBytes(length)));
+            assertEquals(CentralAiProvider.Failure.INVALID_OUTPUT,assertThrows(CentralAiProvider.Unavailable.class,()->truncated.call(config,prompt())).failure());
+            for(var entry:Map.of(
+                    AiCopilotProtocol.AnswerFailureReason.LIST_SHAPE_OR_LIMIT,Map.of("answer","Practice.","nextSteps",List.of("one","two","three","four"),"uncertainties",List.of()),
+                    AiCopilotProtocol.AnswerFailureReason.TEXT_LENGTH,Map.of("answer","x".repeat(1801),"nextSteps",List.of(),"uncertainties",List.of()),
+                    AiCopilotProtocol.AnswerFailureReason.DISALLOWED_TEXT,Map.of("answer","PRIVATE_OUTPUT private@example.test","nextSteps",List.of(),"uncertainties",List.of())).entrySet()){
+                var p=new GroqAiProvider((k,b)->new GroqAiProvider.HttpResult(200,response(Map.of("content",mapper.writeValueAsString(entry.getValue())),CentralAiPolicy.MODEL,100)));
+                assertEquals(CentralAiProvider.Failure.INVALID_OUTPUT,assertThrows(CentralAiProvider.Unavailable.class,()->p.call(config,prompt())).failure());
+                assertTrue(sink.list.get(sink.list.size()-1).getFormattedMessage().contains("answerReason="+entry.getKey().name()));
+            }
+            var transport=new GroqAiProvider((k,b)->{throw new java.io.IOException("PRIVATE_TRANSPORT_EXCEPTION");});
+            assertEquals(CentralAiProvider.Failure.UNKNOWN,assertThrows(CentralAiProvider.Unavailable.class,()->transport.call(config,prompt())).failure());
+            assertEquals(7,sink.list.size());
+            assertTrue(sink.list.get(0).getFormattedMessage().contains("stage=HTTP_REJECTED httpStatus=400 providerCode=json_validate_failed providerParam=response_format"));
+            assertTrue(sink.list.get(1).getFormattedMessage().contains("providerCode=OTHER_OR_ABSENT providerParam=OTHER_OR_ABSENT"));
+            assertTrue(sink.list.get(2).getFormattedMessage().contains("stage=FINISH_LENGTH httpStatus=200"));
+            for(var event:sink.list){String message=event.getFormattedMessage();assertFalse(message.contains("PRIVATE"));assertFalse(message.contains("private@example.test"));assertFalse(message.contains(config.key()));assertFalse(message.contains("Explain SQL"));assertNull(event.getThrowableProxy());}
+        }finally{logger.detachAppender(sink);sink.stop();}
+    }
+    @Test void conciseFictionalGuidanceUsesExactPreviewAndKeepsValidationLimits(){
+        var config=CentralAiProtocolTest.config();
+        var input=AiCopilotProtocol.input(new AiCopilotProtocol.PreviewRequest(UUID.randomUUID().toString(),
+            "A fictional third-year CSE student knows basic Python. What three steps should they take to prepare for a backend internship?","ENGLISH",false,false));
+        var preview=AiCopilotProtocol.prompt("fictional-owner",config.model(),input,null);
+        String exactWire=GroqAiProvider.requestBody(config,preview);
+        var valid=Map.of("answer","Start with Python and HTTP fundamentals, then build and test one small API.",
+            "nextSteps",List.of("Practice SQL queries, joins and basic database design.","Build a small CRUD API using Python and document how it works.","Write tests and practice explaining your own implementation."),"uncertainties",List.of());
+        var provider=new GroqAiProvider((k,b)->{
+            assertEquals(exactWire,b);var body=mapper.readTree(b);
+            assertEquals(preview.systemInstruction(),body.get("messages").get(0).get("content").asText());
+            assertEquals(preview.userPayload(),body.get("messages").get(1).get("content").asText());
+            assertTrue(b.getBytes(StandardCharsets.UTF_8).length<=4096);
+            return new GroqAiProvider.HttpResult(200,response(Map.of("content",mapper.writeValueAsString(valid)),config.model(),333));
+        });
+        assertEquals(valid.get("nextSteps"),provider.call(config,preview).answer().nextSteps());
+        var logger=(ch.qos.logback.classic.Logger)org.slf4j.LoggerFactory.getLogger(GroqAiProvider.class);
+        var sink=new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();sink.start();logger.addAppender(sink);
+        try{
+            var fixtures=List.of(
+                Map.of("answer","ok","nextSteps",List.of("x".repeat(201)),"uncertainties",List.of()),
+                Map.of("answer","ok","nextSteps",List.of(),"uncertainties",List.of("hidden"+(char)0x200B+"format")),
+                Map.of("answer","   ","nextSteps",List.of(),"uncertainties",List.of()));
+            var categories=List.of("answerReason=TEXT_LENGTH answerField=NEXT_STEPS","answerReason=TEXT_CONTROL answerField=UNCERTAINTIES","answerReason=TEXT_BLANK answerField=ANSWER");
+            for(int i=0;i<fixtures.size();i++){
+                var invalid=fixtures.get(i);
+                var fail=new GroqAiProvider((k,b)->new GroqAiProvider.HttpResult(200,response(Map.of("content",mapper.writeValueAsString(invalid)),config.model(),333)));
+                assertEquals(CentralAiProvider.Failure.INVALID_OUTPUT,assertThrows(CentralAiProvider.Unavailable.class,()->fail.call(config,preview)).failure());
+                assertTrue(sink.list.get(i).getFormattedMessage().contains(categories.get(i)));
+                assertFalse(sink.list.get(i).getFormattedMessage().contains("hidden"));assertNull(sink.list.get(i).getThrowableProxy());
+            }
+        }finally{logger.detachAppender(sink);sink.stop();}
+        assertEquals(7168,CentralAiPolicy.MINUTE_RESERVE);assertEquals(1024,CentralAiPolicy.MAX_COMPLETION);
+    }
 }

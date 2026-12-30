@@ -113,4 +113,18 @@ class CentralAiProtocolTest {
         assertEquals("copilot-safe-v4",prompt.input().version());
         assertTrue(GroqAiProvider.requestBody(config(),prompt).getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=4096);
     }
+    @Test void everyExternalFeatureAndLanguageGetsSharedConciseExactInstructions(){
+        for(var feature:AiCopilotProtocol.Feature.values())for(String language:AiCopilotProtocol.LANGUAGES){
+            var input=AiCopilotProtocol.input(new AiCopilotProtocol.PreviewRequest(UUID.randomUUID().toString(),"What should I practice next?",language,false,false,feature.name(),false,null,null,null,null,null));
+            var p=AiCopilotProtocol.prompt("fictional-owner",CentralAiPolicy.MODEL,input,null);
+            assertTrue(p.systemInstruction().contains("aim under 550 characters; hard limit 1800"));
+            assertTrue(p.systemInstruction().contains("nextSteps as 3 or fewer short, distinct points"));
+            assertTrue(p.systemInstruction().contains("hard limit 200"));
+            assertTrue(p.systemInstruction().contains("uncertainties only for relevant missing facts (0 to 3 points)"));
+            var wire=GroqAiProvider.requestBody(config(),p);
+            assertTrue(wire.getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=4096);
+            assertEquals(p.systemInstruction(),new ObjectMapper().readTree(wire).get("messages").get(0).get("content").asText());
+            assertEquals(p.userPayload(),new ObjectMapper().readTree(wire).get("messages").get(1).get("content").asText());
+        }
+    }
 }
