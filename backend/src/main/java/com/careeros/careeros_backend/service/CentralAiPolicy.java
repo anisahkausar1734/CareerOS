@@ -5,7 +5,7 @@ import java.util.*;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
-/** Local-only explicit operator verification. This is not a provider account
+/** Local or explicitly isolated hosted-smoke operator verification. This is not a provider account
  * lookup or billing guarantee: stale/unknown/missing attestations fail closed. */
 @Component
 public class CentralAiPolicy {
@@ -27,9 +27,18 @@ public class CentralAiPolicy {
         @Override public String toString(){return "CentralAiConfiguration[redacted]";}
     }
     public boolean hosted(){return "true".equalsIgnoreCase(env.getProperty("careeros.hosted-pilot.enabled","false"));}
+    private Optional<com.careeros.careeros_backend.config.HostedValidationPolicy> hostedSmoke(){
+        if(!hosted())return Optional.empty();
+        try{var v=com.careeros.careeros_backend.config.HostedPilotPolicy.from(env).validation();
+            return v.integration()&&v.active()&&"groq".equals(v.provider())?Optional.of(v):Optional.empty();
+        }catch(RuntimeException invalid){return Optional.empty();}
+    }
+    boolean hostedValidation(){return hostedSmoke().isPresent();}
+    boolean hostedValidationFor(String email){return hostedSmoke().filter(v->v.account().equals(email)).isPresent();}
+    boolean availableRelease(){return hostedValidation()||!hosted()&&localRelease()&&"local".equals(env.getProperty("careeros.release.mode","local"));}
     Optional<Configuration> current(){
         try{
-            if(hosted()||!localRelease()||!"local".equals(env.getProperty("careeros.release.mode","local"))||!yes("enabled")||!yes("free-account-verified")||
+            if(!availableRelease()||!yes("enabled")||!yes("free-account-verified")||
                 !yes("no-billing-verified")||!yes("zdr-verified")||!yes("terms-verified")||!yes("dedicated-org-verified")||!yes("window-safety-verified"))return Optional.empty();
             String model=required("model"),key=required("key");
             if(!MODEL.equals(model)||key.length()<12||key.length()>500||key.chars().anyMatch(c->c<33||c>126))return Optional.empty();

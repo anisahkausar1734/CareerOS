@@ -16,6 +16,7 @@ import java.util.Set;
 @Configuration
 public class LocalApiReleaseGate implements WebMvcConfigurer {
     private static final Map<String, Set<String>> LOCAL = Map.ofEntries(
+        Map.entry("HostedValidationController",Set.of("capabilities")),
         Map.entry("PrivacyController", Set.of("exportOwn","eraseOwn")),
         Map.entry("AuthController", Set.of("test","csrf","signup","login","me","requestVerification","confirmVerification","requestReset","confirmReset","changePassword")),
         Map.entry("StudentProfileController", Set.of("saveProfile","getProfile","updateProfile")),

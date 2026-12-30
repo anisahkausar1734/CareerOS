@@ -33,6 +33,7 @@ public class LocalAccountPolicy {
     public boolean permits(User user){
         if(!permitsMailValidationAddress(user.getEmail()))return false;
         if(sessionValidation.enabled())return Boolean.TRUE.equals(user.getIsEmailVerified())&&sessionValidation.permitsAddress(user.getEmail());
+        if(hostedPilot&&mailValidation.enabled())return Boolean.TRUE.equals(user.getIsEmailVerified())&&mailValidation.permitsAddress(user.getEmail());
         if(hostedPilot) {
             String email=AccountAccess.normalize(user.getEmail());
             return Boolean.TRUE.equals(user.getIsEmailVerified())&&isReserved(email)&&Arrays.stream(hostedEmails.split(",")).map(AccountAccess::normalize).anyMatch(email::equals);

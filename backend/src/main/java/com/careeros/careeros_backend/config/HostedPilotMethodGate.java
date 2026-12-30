@@ -18,11 +18,18 @@ import java.util.Set;
 public class HostedPilotMethodGate implements WebMvcConfigurer {
     private static final Set<String> AUTH_CLOSED=Set.of("signup","requestVerification","confirmVerification","requestReset","confirmReset");
     private static final Set<String> OUTBOUND_CLOSED=Set.of("JobRecommendationController","InternshipController","PublicRepositoryEvidenceController");
+    private final HostedValidationPolicy validation;
+    public HostedPilotMethodGate(){this.validation=HostedValidationPolicy.disabled();}
+    @org.springframework.beans.factory.annotation.Autowired public HostedPilotMethodGate(org.springframework.core.env.Environment environment){this.validation=HostedValidationPolicy.from(environment);}
     @Override public void addInterceptors(InterceptorRegistry registry){
         registry.addInterceptor(new HandlerInterceptor(){
             @Override public boolean preHandle(HttpServletRequest req,HttpServletResponse res,Object handler){
                 if(handler instanceof HandlerMethod m){
                     String controller=m.getBeanType().getSimpleName(),method=m.getMethod().getName();
+                    if(validation.enabled()){
+                        if(!validation.accepts(req.getHeader(HostedValidationPolicy.HEADER))||!HostedValidationGate.allowMethod(validation,controller,method))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Temporary validation method unavailable");
+                        return true;
+                    }
                     if("AuthController".equals(controller)&&AUTH_CLOSED.contains(method)||
                         OUTBOUND_CLOSED.contains(controller)||"HelpFeedbackController".equals(controller)||"NotificationController".equals(controller)||"ProfessionalRecordsController".equals(controller)||"CareerExplorerSavedController".equals(controller)||"LocalProgressObservationController".equals(controller)||"GuidedPlanController".equals(controller)||"PrivacyController".equals(controller)||"ResumePreviewController".equals(controller)||"ResumePortfolioController".equals(controller)||"ResumeBuilderController".equals(controller)||"ApplicationResumeAssociationController".equals(controller)||"InterviewPracticeController".equals(controller)&&!"bank".equals(method)||"CentralAiController".equals(controller)&&!"status".equals(method)||
                         "ResumeController".equals(controller)&&"uploadResume".equals(method))

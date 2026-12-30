@@ -50,8 +50,16 @@ public class CentralAiService {
     }
     private CentralAiPolicy.Configuration config(){return policy.current().orElseThrow(CentralAiQuota::unavailable);}
     private void localOnly(){if(policy.hosted()||!policy.localRelease())throw CentralAiQuota.unavailable();}
+    private void reviewRelease(OwnerScope.Identity owner){if(policy.hosted()){if(!policy.hostedValidationFor(owner.email()))throw CentralAiQuota.unavailable();}else localOnly();}
+    private void hostedFixture(Input input){
+        if(!policy.hosted())return;
+        if(!com.careeros.careeros_backend.config.HostedValidationPolicy.QUESTION.equals(input.question())||!"ENGLISH".equals(input.language())||input.includeProfile()||input.regenerate()||input.feature()!=Feature.COPILOT||input.includeFeatureContext()||
+            input.referenceId()!=null||input.referenceRevision()!=null||input.referenceVersion()!=null||input.priorResultId()!=null||input.priorRevision()!=null||input.priorSummary()!=null||input.threadId()!=null||input.threadRevision()!=null||input.threadSummary()!=null)
+            throw CentralAiQuota.unavailable();
+    }
     private void fresh(OwnerScope.Identity owner){if(users.findById(owner.accountId()).filter(owner::matches).isEmpty())throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Verified account changed. Sign in again.");}
     private Prompt build(OwnerScope.Identity owner,CentralAiPolicy.Configuration c,Input input){
+        reviewRelease(owner);hostedFixture(input);
         var profile=input.includeProfile()?OwnedStudentRecords.profile(profiles,owner.email()).orElse(null):null;
         Map<String,Object> context=input.includeFeatureContext()?featureContext.build(owner,input):Map.of();
         Map<String,Object> prior=Map.of();
@@ -114,14 +122,14 @@ public class CentralAiService {
         return new View(row.getResultId(),row.getRevision(),status,CentralAiPolicy.PROVIDER,row.getModel(),row.getGeneratedAt(),row.getUpdatedAt(),row.getAnswer(),hit,message,feature(row),row.getPromptVersion());
     }
     public Preview preview(String email,PreviewRequest request){
-        var owner=OwnerScope.require(email);localOnly();var c=config();integrity.require();var p=build(owner,c,input(request));
+        var owner=OwnerScope.require(email);reviewRelease(owner);var c=config();integrity.require();var p=build(owner,c,input(request));
         var previous=find(owner,p.fingerprint());Instant expiry=Instant.now().plusSeconds(300);
         return new Preview(p.input().operationId(),p.input().question(),p.input().language(),p.input().includeProfile(),p.input().regenerate(),p.systemInstruction(),p.userPayload(),
             token(previewSecret,p,expiry),expiry,CentralAiPolicy.PROVIDER,c.model(),previous!=null&&!Boolean.TRUE.equals(previous.getHidden())&&previous.getAnswer()!=null&&!p.input().regenerate(),
             p.input().feature().name(),p.input().includeFeatureContext(),p.input().referenceId(),p.input().referenceRevision(),p.input().priorResultId(),p.input().priorRevision(),p.input().priorSummary(),p.input().referenceVersion(),p.input().threadId(),p.input().threadRevision(),p.input().threadSummary());
     }
     public List<View> list(String email){
-        var owner=OwnerScope.require(email);localOnly();
+        var owner=OwnerScope.require(email);reviewRelease(owner);
         var rows=mongo.find(Query.query(scope(owner)).with(Sort.by(Sort.Direction.DESC,"updatedAt")).limit(MAX_RESULTS+1),AiCopilotRecord.class);
         if(rows.size()>MAX_RESULTS||rows.stream().map(AiCopilotRecord::getFingerprint).distinct().count()!=rows.size())throw CentralAiQuota.unavailable();
         return rows.stream().map(row->checked(owner,row)).filter(row->!Boolean.TRUE.equals(row.getHidden())).map(row->view(row,false)).toList();
@@ -161,7 +169,7 @@ public class CentralAiService {
         }
     }
     public View generate(String email,GenerateRequest request){
-        var owner=OwnerScope.require(email);localOnly();var c=config();integrity.require();var p=build(owner,c,input(request));
+        var owner=OwnerScope.require(email);reviewRelease(owner);var c=config();integrity.require();var p=build(owner,c,input(request));
         verifyToken(previewSecret,p,request.previewToken(),Instant.now());
         Lease lease=lease(owner,c,p);if(!lease.acquired())return view(lease.row(),lease.cacheHit());
         AiCopilotRecord row=lease.row();

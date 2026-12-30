@@ -16,7 +16,7 @@ public class AuthSessionGuard implements HandlerInterceptor,WebMvcConfigurer {
     public static final String ISSUED_AT_ATTRIBUTE="careeros.auth.issuedAtMillis";
     public static final long MAX_AUTH_AGE_MILLIS=java.time.Duration.ofHours(8).toMillis();
     private final UserRepository users;private final LocalAccountPolicy policy;
-    private static final Set<String> PUBLIC=Set.of("/api/auth/test","/api/auth/csrf","/api/auth/login","/api/auth/signup","/api/auth/verification/request","/api/auth/verification/confirm","/api/auth/password/reset/request","/api/auth/password/reset/confirm");
+    private static final Set<String> PUBLIC=Set.of("/api/hosted-validation/capabilities","/api/auth/test","/api/auth/csrf","/api/auth/login","/api/auth/signup","/api/auth/verification/request","/api/auth/verification/confirm","/api/auth/password/reset/request","/api/auth/password/reset/confirm");
     public AuthSessionGuard(UserRepository users,LocalAccountPolicy policy){this.users=users;this.policy=policy;}
     @Override public boolean preHandle(HttpServletRequest req,HttpServletResponse res,Object handler){
         if(PUBLIC.contains(req.getServletPath())||PUBLIC.contains(req.getRequestURI())||"OPTIONS".equals(req.getMethod()))return true;

@@ -23,6 +23,31 @@ class CentralAiProtocolTest {
         return env;
     }
     static CentralAiPolicy.Configuration config(){return new CentralAiPolicy(enabled(NOW),Clock.fixed(NOW,ZoneOffset.UTC)).current().orElseThrow();}
+    @Test void hostedGroqOnlyWorksWithTheFullyValidatedIsolatedProfile(){
+        Instant now=Instant.now(),expiry=now.truncatedTo(java.time.temporal.ChronoUnit.HOURS).plusSeconds(3600);
+        var e=enabled(now);
+        e.setActiveProfiles("hosted-pilot","hosted-integration-validation");
+        java.util.Map.ofEntries(
+            Map.entry("careeros.hosted-pilot.enabled","true"),Map.entry("careeros.hosted-pilot.synthetic-ack","true"),
+            Map.entry("careeros.hosted-pilot.origin","https://fixture-validation.onrender.com"),Map.entry("RENDER_EXTERNAL_URL","https://fixture-validation.onrender.com"),
+            Map.entry("careeros.hosted-pilot.emails","pilot@example.test"),Map.entry("careeros.release.mode","hosted-integration-validation"),
+            Map.entry("careeros.hosted-validation.mode","integration"),Map.entry("careeros.hosted-validation.provider","groq"),
+            Map.entry("careeros.hosted-validation.operator-ack","true"),Map.entry("careeros.hosted-validation.exclusive-runtime-ack","true"),
+            Map.entry("careeros.hosted-validation.ledger-handover-ack","true"),Map.entry("careeros.hosted-validation.access-sha256","a10b29cd".repeat(8)),
+            Map.entry("careeros.hosted-validation.expires-at",expiry.toString()),Map.entry("careeros.ops.admission-enabled","true"),
+            Map.entry("server.address","0.0.0.0"),Map.entry("server.forward-headers-strategy","none"),
+            Map.entry("server.servlet.session.cookie.secure","true"),Map.entry("server.servlet.session.cookie.http-only","true"),Map.entry("server.servlet.session.cookie.same-site","lax"),
+            Map.entry("spring.mongodb.uri","mongodb+srv://fixture:synthetic@cluster.example.mongodb.net/careeros_hosted_synthetic_validation_fixture?tls=true&timeoutms=5000")
+        ).forEach(e::setProperty);
+        e.setProperty("careeros.ai.verified-at",now.toString());
+        var policy=new CentralAiPolicy(e,Clock.fixed(now,ZoneOffset.UTC));
+        assertTrue(policy.current().isPresent());assertTrue(policy.hostedValidationFor("pilot@example.test"));assertFalse(policy.hostedValidationFor("wrong@example.test"));
+        e.setProperty("careeros.hosted-pilot.origin","https://unapproved.onrender.com");assertTrue(policy.current().isEmpty());
+        e.setProperty("careeros.hosted-pilot.origin","https://fixture-validation.onrender.com");
+        e.setProperty("careeros.ai.zdr-verified","false");assertTrue(policy.current().isEmpty());
+        e.setProperty("careeros.ai.zdr-verified","true");
+        e.setProperty("careeros.hosted-validation.provider","github");assertTrue(policy.current().isEmpty());
+    }
     @Test void defaultOffAndCurrentOperatorAttestationsOnly(){
         assertTrue(new CentralAiPolicy(new MockEnvironment(),Clock.fixed(NOW,ZoneOffset.UTC)).current().isEmpty());
         var e=enabled(NOW);assertTrue(new CentralAiPolicy(e,Clock.fixed(NOW,ZoneOffset.UTC)).current().isPresent());

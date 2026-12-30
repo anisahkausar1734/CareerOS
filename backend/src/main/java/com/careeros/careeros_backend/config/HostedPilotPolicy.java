@@ -13,13 +13,15 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Closed synthetic pilot, not production; all settings must opt in explicitly. */
-public record HostedPilotPolicy(boolean enabled, String origin, String host) {
+public record HostedPilotPolicy(boolean enabled, String origin, String host, HostedValidationPolicy validation) {
+    public HostedPilotPolicy(boolean enabled,String origin,String host){this(enabled,origin,host,HostedValidationPolicy.disabled());}
     public static HostedPilotPolicy from(Environment env) {
         boolean enabled=env.getProperty("careeros.hosted-pilot.enabled",Boolean.class,false);
+        HostedValidationPolicy validation=HostedValidationPolicy.from(env);
         ReleaseModePolicy.validate(env,enabled);
         if (!enabled) return new HostedPilotPolicy(false,"","");
         if (!Arrays.asList(env.getActiveProfiles()).contains("hosted-pilot") ||
-            !env.getProperty("careeros.hosted-pilot.synthetic-ack",Boolean.class,false) ||
+            (!validation.mail()&&!env.getProperty("careeros.hosted-pilot.synthetic-ack",Boolean.class,false)) ||
             !"0.0.0.0".equals(env.getProperty("server.address")) ||
             !env.getProperty("server.servlet.session.cookie.secure",Boolean.class,false) ||
             !env.getProperty("server.servlet.session.cookie.http-only",Boolean.class,false) ||
@@ -37,6 +39,7 @@ public record HostedPilotPolicy(boolean enabled, String origin, String host) {
         if (host==null||!"https".equals(uri.getScheme())||!host.matches("[a-z0-9][a-z0-9-]*\\.onrender\\.com")||
             !origin.equals("https://"+host)||!origin.equals(env.getProperty("RENDER_EXTERNAL_URL","")))
             throw new IllegalStateException("Hosted pilot origin must match Render's exact HTTPS URL");
+        if(validation.mail()){MailValidationPolicy.from(env);return new HostedPilotPolicy(true,origin,host,validation);}
         Set<String> emails=Arrays.stream(env.getProperty("careeros.hosted-pilot.emails","").split(",")).map(s->s.trim().toLowerCase(Locale.ROOT)).filter(s->!s.isEmpty()).collect(Collectors.toSet());
         if(emails.isEmpty()||emails.size()>10||emails.stream().anyMatch(e->e.length()>254||!e.matches("^[a-z0-9._+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,63}$")||!LocalAccountPolicy.isReserved(e)))
             throw new IllegalStateException("Hosted pilot requires 1–10 reserved fictional allowlisted accounts");
@@ -56,7 +59,7 @@ public record HostedPilotPolicy(boolean enabled, String origin, String host) {
             String dbHost=db.getHost(), userInfo=db.getRawUserInfo(), path=db.getRawPath();
             if(!"mongodb+srv".equals(db.getScheme())||dbHost==null||!dbHost.matches("[a-z0-9][a-z0-9.-]*\\.mongodb\\.net")||
                 userInfo==null||userInfo.indexOf(':')<=0||userInfo.endsWith(":")||db.getPort()!=-1||db.getRawFragment()!=null||
-                path==null||!path.matches("/careeros_hosted_synthetic_[a-z0-9_]{3,40}"))throw new IllegalArgumentException();
+                path==null||!path.matches(validation.integration()?"/careeros_hosted_synthetic_validation_[a-z0-9_]{3,25}":"/careeros_hosted_synthetic_[a-z0-9_]{3,40}"))throw new IllegalArgumentException();
             String query=db.getRawQuery();
             Set<String> allowedOptions=Set.of("retrywrites","w","authsource","appname","maxpoolsize","minpoolsize","serverselectiontimeoutms","connecttimeoutms","sockettimeoutms","timeoutms","tls","ssl");
             Set<String> seen=new HashSet<>();
@@ -72,6 +75,6 @@ public record HostedPilotPolicy(boolean enabled, String origin, String host) {
             if(env.getProperty("careeros.ops.admission-enabled",Boolean.class,false)&&!seen.contains("timeoutms"))
                 throw new IllegalArgumentException();
         } catch (RuntimeException ignored) { throw new IllegalStateException("Hosted pilot requires a dedicated authenticated TLS Atlas synthetic database"); }
-        return new HostedPilotPolicy(true,origin,host);
+        return new HostedPilotPolicy(true,origin,host,validation);
     }
 }

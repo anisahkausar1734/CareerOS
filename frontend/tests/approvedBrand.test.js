@@ -34,12 +34,14 @@ test("favicons keep approved artwork in a padded rounded square without harsh wh
  assert.match(text("public/favicon-dark.svg"),/viewBox="180 241 504 504"/);
  assert.match(text("public/favicon.svg"),/filter="url\(#soft-light\)"/);
 });
-test("account security is last in sidebar navigation and retains its original icon and route",()=>{
+test("Settings is last in approved sidebar, while Account Security remains available through its legacy route",()=>{
  const nav=text("src/components/Sidebar.jsx");
- const links=[...nav.matchAll(/<Link\s+to="([^"]+)"/g)].map(m=>m[1]);
- assert.equal(links.at(-1),"/account-security");
- assert.equal(links.filter(path=>path==="/account-security").length,1);
- assert.match(nav,/<Section title="ACCOUNT"\s*\/>\s*<Link to="\/account-security"[^\n]+<ShieldCheck size=\{16\} strokeWidth=\{1.8\}/);
+ const links=[...nav.matchAll(/<SidebarItem\s+to="([^"]+)"/g)].map(m=>m[1]);
+ assert.deepEqual(links.slice(-2),["/help-feedback","/settings"]);
+ assert.equal(links.filter(path=>path==="/settings").length,1);
+ assert.equal(links.filter(path=>path==="/account-security").length,0);
+ assert.match(nav,/<SidebarItem to="\/settings" icon=\{Settings\} active=\{pathname==="\/settings"\|\|pathname==="\/account-security"\}>Settings<\/SidebarItem>/);
+ assert.match(text("src/routes/AppRoutes.jsx"),/path="\/account-security" element=\{<ProtectedRoute><SettingsPage legacy/);
 });
 
 test("exact readable tagline appears once under auth-only logo, with no sidebar or setup clutter",()=>{

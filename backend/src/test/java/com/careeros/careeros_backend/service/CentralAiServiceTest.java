@@ -48,6 +48,22 @@ class CentralAiServiceTest {
     private AiCopilotProtocol.PreviewRequest request(String question,boolean regenerate){return new AiCopilotProtocol.PreviewRequest(UUID.randomUUID().toString(),question,"ENGLISH",false,regenerate);}
     private AiCopilotProtocol.GenerateRequest generate(AiCopilotProtocol.PreviewRequest request,CentralAiService.Preview preview){return new AiCopilotProtocol.GenerateRequest(request.operationId(),request.question(),request.language(),request.includeProfile(),request.regenerate(),preview.previewToken(),true,true);}
     private static CentralAiProvider.Result answer(){return new CentralAiProvider.Result(new AiCopilotProtocol.Answer("Practice SQL.",List.of("Try joins."),List.of()),100,20);}
+    @Test void hostedSmokeServiceIndependentlyRequiresExactOwnerAndFixture(){
+        when(policy.hosted()).thenReturn(true);when(policy.hostedValidationFor(EMAIL)).thenReturn(true);
+        when(provider.call(any(),any())).thenReturn(answer());
+        var bad=request("Private task",false);
+        assertThrows(ResponseStatusException.class,()->service.preview(EMAIL,bad));
+        verifyNoInteractions(provider,quota,profiles,threads,featureContext);
+        var q=request(com.careeros.careeros_backend.config.HostedValidationPolicy.QUESTION,false);
+        var preview=service.preview(EMAIL,q);assertFalse(preview.includeProfile());assertFalse(preview.includeFeatureContext());
+        verifyNoInteractions(provider,quota,profiles,threads,featureContext);
+        assertEquals("SUCCEEDED",service.generate(EMAIL,generate(q,preview)).status());
+        assertEquals("SUCCEEDED",service.list(EMAIL).get(0).status());
+        verify(provider,times(1)).call(any(),any());
+        assertThrows(ResponseStatusException.class,()->service.delete(EMAIL,UUID.randomUUID().toString(),1L));
+        when(policy.hostedValidationFor(EMAIL)).thenReturn(false);
+        assertThrows(ResponseStatusException.class,()->service.list(EMAIL));
+    }
     @Test void previewConsentThenCacheReuseNeverCallsTwice(){
         when(provider.call(any(),any())).thenReturn(answer());
         var request=request("Learn SQL",false);var preview=service.preview(EMAIL,request);

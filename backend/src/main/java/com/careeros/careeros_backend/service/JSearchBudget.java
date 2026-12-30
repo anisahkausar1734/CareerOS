@@ -25,6 +25,7 @@ public class JSearchBudget {
     private final MongoTemplate mongo;
     private final Policy policy;
     private final Clock clock;
+    private final HostedValidationLedger handover;
 
     record Policy(long dailyCap,long cycleCap,Instant start,Instant end,long baselineUsed){
         boolean active(Instant now){return !now.isBefore(start)&&now.isBefore(end);}
@@ -46,10 +47,11 @@ public class JSearchBudget {
             @Value("${careeros.jsearch.cycle-cap:180}") String cycle,
             @Value("${careeros.jsearch.cycle-start:}") String start,
             @Value("${careeros.jsearch.cycle-end:}") String end,
-            @Value("${careeros.jsearch.cycle-used:}") String used){
-        this(mongo,Policy.parse(daily,cycle,start,end,used),Clock.systemUTC());
+            @Value("${careeros.jsearch.cycle-used:}") String used,HostedValidationLedger handover){
+        this(mongo,Policy.parse(daily,cycle,start,end,used),Clock.systemUTC(),handover);
     }
-    JSearchBudget(MongoTemplate mongo,Policy policy,Clock clock){this.mongo=mongo;this.policy=policy;this.clock=clock;}
+    JSearchBudget(MongoTemplate mongo,Policy policy,Clock clock){this(mongo,policy,clock,null);}
+    JSearchBudget(MongoTemplate mongo,Policy policy,Clock clock,HostedValidationLedger handover){this.mongo=mongo;this.policy=policy;this.clock=clock;this.handover=handover;}
     public boolean configured(){return policy!=null&&policy.active(clock.instant());}
     int dailyCap(){return policy==null?(int)DAILY_CAP:(int)policy.dailyCap();}
     int cycleCap(){return policy==null?(int)CYCLE_CAP:(int)policy.cycleCap();}
@@ -120,28 +122,41 @@ public class JSearchBudget {
         Policy p=current();
         String day=LocalDate.now(clock.withZone(ZoneOffset.UTC)).toString();
         try{
-            var ledger=ensureCycle(p);
-            if(Boolean.TRUE.equals(ledger.get("blocked"))||validated(ledger,p)>=p.cycleCap())throw cycleUsed();
-            var init=mongo.upsert(byId(day),new Update().setOnInsert("count",0L),Document.class,COLLECTION);
-            if(!init.wasAcknowledged())throw unknown();
-            Document dayRow=mongo.findOne(byId(day),Document.class,COLLECTION);
+            boolean hosted=handover!=null&&handover.enabled();
+            long dayFloor=0,cycleFloor=0,dayCap=p.dailyCap(),cycleCap=p.cycleCap();
+            Document ledger,dayRow;
+            if(hosted){
+                handover.requireProvider("jsearch",clock.instant());
+                ledger=readCycle();dayRow=mongo.findOne(byId(day),Document.class,COLLECTION);
+                handover.requireJsearch(ledger,dayRow,p,clock.instant());
+                dayFloor=handover.jsearchDailyFloor();cycleFloor=handover.jsearchCycleFloor();
+                dayCap=handover.jsearchDailyCap(dayCap);cycleCap=handover.jsearchCycleCap(cycleCap);
+            }else{
+                ledger=ensureCycle(p);
+                if(Boolean.TRUE.equals(ledger.get("blocked"))||validated(ledger,p)>=p.cycleCap())throw cycleUsed();
+                var init=mongo.upsert(byId(day),new Update().setOnInsert("count",0L),Document.class,COLLECTION);
+                if(!init.wasAcknowledged())throw unknown();
+                dayRow=mongo.findOne(byId(day),Document.class,COLLECTION);
+            }
+            if(Boolean.TRUE.equals(ledger.get("blocked"))||validated(ledger,p)>=cycleCap)throw cycleUsed();
             if(dayRow==null||nonnegative(dayRow.get("count"),DAILY_CAP)==null)throw unknown();
-            Query daily=Query.query(Criteria.where("_id").is(day).and("count").gte(0L).lt(p.dailyCap()));
+            Query daily=Query.query(Criteria.where("_id").is(day).and("count").gte(dayFloor).lt(dayCap));
             var dayReserved=mongo.updateFirst(daily,new Update().inc("count",1L),Document.class,COLLECTION);
             if(!dayReserved.wasAcknowledged()||dayReserved.getModifiedCount()!=1L){
                 Document stored=mongo.findOne(byId(day),Document.class,COLLECTION);
                 Long used=stored==null?null:nonnegative(stored.get("count"),DAILY_CAP);
-                if(used!=null&&used>=p.dailyCap())throw new JSearchException(HttpStatus.TOO_MANY_REQUESTS,"Today's free search budget is used. Try again tomorrow UTC.");
+                if(used!=null&&used>=dayCap)throw new JSearchException(HttpStatus.TOO_MANY_REQUESTS,"Today's free search budget is used. Try again tomorrow UTC.");
                 throw unknown();
             }
-            Query available=cycleQuery(p).addCriteria(Criteria.where("count").gte(0L).lt(p.cycleCap()).and("blocked").is(false));
+            Query available=cycleQuery(p).addCriteria(Criteria.where("count").gte(cycleFloor).lt(cycleCap).and("blocked").is(false));
             var cycleReserved=mongo.updateFirst(available,new Update().inc("count",1L),Document.class,COLLECTION);
             if(!cycleReserved.wasAcknowledged()||cycleReserved.getModifiedCount()!=1L){
                 Document stored=readCycle();long count=validated(stored,p);
-                if(Boolean.TRUE.equals(stored.get("blocked"))||count>=p.cycleCap())throw cycleUsed();
+                if(Boolean.TRUE.equals(stored.get("blocked"))||count>=cycleCap)throw cycleUsed();
                 throw unknown();
             }
             if(!p.active(clock.instant())||!day.equals(LocalDate.now(clock.withZone(ZoneOffset.UTC)).toString()))throw unknown();
+            if(hosted)handover.requireProvider("jsearch",clock.instant());
         }catch(JSearchException known){throw known;}
         catch(RuntimeException failure){throw unknown();}
     }

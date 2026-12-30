@@ -14,7 +14,8 @@ COPY backend/pom.xml ./
 COPY backend/src/main/java ./src/main/java
 COPY backend/src/main/resources/application.yml backend/src/main/resources/application-hosted-pilot.yml backend/src/main/resources/github-analysis.yml backend/src/main/resources/technology-registry.json backend/src/main/resources/interview-practice-bank.json ./src/main/resources/
 COPY --from=frontend-build /src/dist ./src/main/resources/static
-RUN mvn --batch-mode -DskipTests package && cp target/careeros-backend-*.jar /build/careeros.jar
+RUN mvn --batch-mode -DskipTests package && cp target/careeros-backend-*.jar /build/careeros.jar \
+    && jar tf /build/careeros.jar | grep -Fx "BOOT-INF/classes/interview-practice-bank.json"
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app

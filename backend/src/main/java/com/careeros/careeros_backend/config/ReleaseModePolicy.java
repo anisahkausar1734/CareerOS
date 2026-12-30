@@ -23,11 +23,12 @@ final class ReleaseModePolicy {
             env.getProperty("server.error.include-exception",Boolean.class,false)||
             java.util.List.of("message","stacktrace","binding-errors").stream().anyMatch(key->!"never".equalsIgnoreCase(env.getProperty("server.error.include-"+key,"never"))))
             throw new IllegalStateException("Request payload/error logging is not released");
-        boolean mailProfile=java.util.Arrays.asList(env.getActiveProfiles()).contains("mail-validation");
+        HostedValidationPolicy validation=HostedValidationPolicy.from(env);
+        boolean mailProfile=java.util.Arrays.asList(env.getActiveProfiles()).contains("mail-validation")||validation.mail();
         boolean mailValidation=env.getProperty("careeros.mail-validation.enabled",Boolean.class,false);
         if(env.getProperty("careeros.auth.mail-validation.enabled",Boolean.class,false))throw new IllegalStateException("Use the dedicated mail-validation release configuration");
         String bind=env.getProperty("server.address","127.0.0.1").toLowerCase(Locale.ROOT);
-        if(mailProfile!=mailValidation||(mailValidation&&hosted))
+        if(mailProfile!=mailValidation||(mailValidation&&hosted&&!validation.mail()))
             throw new IllegalStateException("Mail validation requires its dedicated local-only profile and explicit opt-in");
         if(!hosted&&!Set.of("127.0.0.1","localhost","::1","[::1]").contains(bind))
             throw new IllegalStateException("Non-hosted release modes must bind to loopback");
@@ -38,7 +39,7 @@ final class ReleaseModePolicy {
             SessionValidationPolicy.requireValidationBuild();
         }
         SyntheticErasurePolicy privacyValidation=SyntheticErasurePolicy.from(env);
-        String expected=hosted?"hosted-synthetic":mailValidation?"mail-validation":sessionValidation.enabled()?"session-validation":privacyValidation.enabled()?"privacy-validation":"local";
+        String expected=validation.integration()?"hosted-integration-validation":validation.mail()?"hosted-mail-validation":hosted?"hosted-synthetic":mailValidation?"mail-validation":sessionValidation.enabled()?"session-validation":privacyValidation.enabled()?"privacy-validation":"local";
         String requested=env.getProperty("careeros.release.mode",expected).strip().toLowerCase(Locale.ROOT);
         if(!expected.equals(requested))throw new IllegalStateException("CareerOS supports only local, isolated validation, or closed hosted-synthetic release modes");
         if(!hosted&&java.util.Arrays.asList(env.getActiveProfiles()).contains("hosted-pilot"))

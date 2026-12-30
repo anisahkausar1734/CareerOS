@@ -21,10 +21,13 @@ public class CentralAiQuota {
     private final MongoTemplate mongo;
     private final AuthRateStore userLimits;
     private final Clock clock;
+    private final HostedValidationLedger handover;
     private volatile boolean localFault;
     @org.springframework.beans.factory.annotation.Autowired
-    public CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits){this(mongo,userLimits,Clock.systemUTC());}
-    CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits,Clock clock){this.mongo=mongo;this.userLimits=userLimits;this.clock=clock;}
+    public CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits,HostedValidationLedger handover){this(mongo,userLimits,Clock.systemUTC(),handover);}
+    public CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits){this(mongo,userLimits,Clock.systemUTC(),null);}
+    CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits,Clock clock){this(mongo,userLimits,clock,null);}
+    CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits,Clock clock,HostedValidationLedger handover){this.mongo=mongo;this.userLimits=userLimits;this.clock=clock;this.handover=handover;}
     private static Query byId(){return Query.query(Criteria.where("_id").is(ID));}
     private static long count(Document r,String key,long max){
         Object value=r.get(key);if(!(value instanceof Integer||value instanceof Long))throw unavailable();
@@ -43,6 +46,8 @@ public class CentralAiQuota {
     }
     public String reserve(String account,CentralAiPolicy.Configuration c){
         if(localFault)throw unavailable();
+        boolean hosted=handover!=null&&handover.enabled();
+        if(hosted)handover.requireProvider("groq",clock.instant());
         // Existing atomic hashed account window, no raw question or identifiers stored.
         userLimits.reserve("central-ai-copilot:"+account,c.userDailyRequests(),Duration.ofDays(1));
         try{
@@ -50,7 +55,8 @@ public class CentralAiQuota {
                 Instant now=clock.instant();LocalDate today=day(now);YearMonth currentMonth=month(now);
                 if(!day(c.verifiedAt()).equals(today)||c.verifiedAt().isAfter(now))throw unavailable();
                 Document row=mongo.findOne(byId(),Document.class,COLLECTION);
-                if(row==null){try{mongo.insert(initial(c,now),COLLECTION);}catch(DuplicateKeyException concurrent){}row=mongo.findOne(byId(),Document.class,COLLECTION);}
+                if(hosted)handover.requireGroq(row,c,now);
+                if(!hosted&&row==null){try{mongo.insert(initial(c,now),COLLECTION);}catch(DuplicateKeyException concurrent){}row=mongo.findOne(byId(),Document.class,COLLECTION);}
                 if(row==null||!ID.equals(row.get("_id")))throw unavailable();
                 long revision=count(row,"revision",1_000_000_000L);
                 if(revision>=1_000_000_000L)throw unavailable();
@@ -82,7 +88,9 @@ public class CentralAiQuota {
                     .set("nextAllowedAt",Date.from(now.plusSeconds(SPACING))).set("spacingSeconds",SPACING).set("pendingId",reservation).set("pendingAt",Date.from(now)),Document.class,COLLECTION);
                 if(!result.wasAcknowledged())throw unavailable();
                 if(result.getModifiedCount()==1){
-                    if(!day(clock.instant()).equals(today))throw unavailable();return reservation;
+                    if(!day(clock.instant()).equals(today))throw unavailable();
+                    if(hosted)handover.requireProvider("groq",clock.instant());
+                    return reservation;
                 }
             }
             throw unavailable();

@@ -23,6 +23,10 @@ final class HostedPilotRequestFilter extends OncePerRequestFilter {
         if("cross-site".equalsIgnoreCase(request.getHeader("Sec-Fetch-Site"))&&path.startsWith("/api/")){response.setStatus(403);return;}
         // Origin validation applies to every unsafe method, even an encoded route alias.
         if(!Set.of("GET","HEAD","OPTIONS").contains(method)&&!policy.origin().equals(origin)){response.setStatus(403);return;}
+        if(policy.validation().enabled()){
+            if(!HostedValidationGate.allowRequest(policy.validation(),request,response))return;
+            next.doFilter(request,response);return;
+        }
         if(path.startsWith("/api/")) {
             response.setHeader("Cache-Control","no-store");
             if(path.equals("/api/help-feedback/me")||path.startsWith("/api/help-feedback/me/")||path.equals("/api/notifications/me")||path.startsWith("/api/notifications/me/")||path.equals("/api/professional-records/me")||path.startsWith("/api/professional-records/me/")||path.equals("/api/career-explorer/saved")||path.startsWith("/api/career-explorer/saved/")||path.equals("/api/career-progress/current")||path.equals("/api/career-progress/snapshots")||path.startsWith("/api/career-progress/snapshots/")||path.equals("/api/copilot/plans")||path.startsWith("/api/copilot/plans/")||(path.startsWith("/api/ai/copilot/")&&!path.equals("/api/ai/copilot/status"))||path.equals("/api/interview-practice/sessions")||path.startsWith("/api/interview-practice/sessions/")||(path.startsWith("/api/applications/")&&(path.contains("/resume-association")||path.endsWith("/requirements")))||CLOSED_AUTH.contains(path)||path.startsWith("/api/jobs/")||path.startsWith("/api/internships/")||

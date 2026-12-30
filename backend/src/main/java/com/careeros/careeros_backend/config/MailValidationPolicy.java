@@ -15,13 +15,13 @@ public record MailValidationPolicy(boolean enabled, Set<String> recipients) {
     private static boolean flag(Environment env,String suffix){return env.getProperty(suffix,Boolean.class,false);}
     public static MailValidationPolicy from(Environment env){
         boolean enabled=flag(env,"careeros.mail-validation.enabled");
-        boolean profile=Arrays.asList(env.getActiveProfiles()).contains("mail-validation");
+        HostedValidationPolicy validation=HostedValidationPolicy.from(env);
+        boolean profile=Arrays.asList(env.getActiveProfiles()).contains("mail-validation")||validation.mail();
         if(!enabled&&!profile)return new MailValidationPolicy(false,Set.of());
         if(!enabled||!profile||
-                Arrays.asList(env.getActiveProfiles()).contains("hosted-pilot")||
-                flag(env,"careeros.hosted-pilot.enabled")||flag(env,"careeros.auth.mailpit-enabled")||
+                (!validation.mail()&&(Arrays.asList(env.getActiveProfiles()).contains("hosted-pilot")||flag(env,"careeros.hosted-pilot.enabled")))||flag(env,"careeros.auth.mailpit-enabled")||
                 flag(env,"careeros.auth.allow-unverified-local")||flag(env,"careeros.privacy.single-instance-erase")||
-                !Set.of("127.0.0.1","localhost","::1").contains(env.getProperty("server.address","127.0.0.1"))||
+                !(validation.mail()?Set.of("0.0.0.0"):Set.of("127.0.0.1","localhost","::1")).contains(env.getProperty("server.address","127.0.0.1"))||
                 !"none".equalsIgnoreCase(env.getProperty("server.forward-headers-strategy","none"))||
                 !"none".equalsIgnoreCase(env.getProperty("server.request.header.forwarded.strategy","none"))||
                 !flag(env,"careeros.mail-validation.controlled-recipient-ack")||
@@ -59,16 +59,18 @@ public record MailValidationPolicy(boolean enabled, Set<String> recipients) {
             String user=db.getRawUserInfo(),host=db.getHost(),path=db.getRawPath();
             if(!"mongodb+srv".equals(db.getScheme())||host==null||!host.matches("[a-z0-9][a-z0-9.-]*\\.mongodb\\.net")||
                     user==null||user.indexOf(':')<=0||user.endsWith(":")||db.getPort()!=-1||db.getRawFragment()!=null||
-                    path==null||!path.matches("/careeros_mail_validation_[a-z0-9_]{3,35}"))throw invalid();
-            Set<String> permissible=Set.of("retrywrites","w","authsource","appname","maxpoolsize","minpoolsize","serverselectiontimeoutms","connecttimeoutms","sockettimeoutms","tls","ssl");
+                    path==null||!path.matches(HostedValidationPolicy.profile(env,"hosted-mail-validation")?"/careeros_mail_validation_hosted_[a-z0-9_]{3,25}":"/careeros_mail_validation_[a-z0-9_]{3,35}"))throw invalid();
+            Set<String> permissible=Set.of("retrywrites","w","authsource","appname","maxpoolsize","minpoolsize","serverselectiontimeoutms","connecttimeoutms","sockettimeoutms","timeoutms","tls","ssl");
             Set<String> seen=new HashSet<>();
             if(db.getRawQuery()!=null)for(String item:db.getRawQuery().split("&",-1)){
                 int split=item.indexOf('=');if(split<1)throw invalid();
                 String name=URLDecoder.decode(item.substring(0,split),StandardCharsets.UTF_8).toLowerCase(Locale.ROOT);
                 String value=URLDecoder.decode(item.substring(split+1),StandardCharsets.UTF_8);
-                if(!permissible.contains(name)||!seen.add(name)||value.isBlank()||
+                if(!permissible.contains(name)||("timeoutms".equals(name)&&!HostedValidationPolicy.profile(env,"hosted-mail-validation"))||!seen.add(name)||value.isBlank()||
+                        ("timeoutms".equals(name)&&(Integer.parseInt(value)<1000||Integer.parseInt(value)>10000))||
                         (Set.of("ssl","tls").contains(name)&&!"true".equalsIgnoreCase(value)))throw invalid();
             }
+            if(HostedValidationPolicy.profile(env,"hosted-mail-validation")&&!seen.contains("timeoutms"))throw invalid();
         }catch(RuntimeException ignored){throw new IllegalStateException("Mail validation requires a dedicated authenticated TLS Atlas database");}
     }
 }
