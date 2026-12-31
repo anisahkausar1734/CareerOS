@@ -133,7 +133,7 @@ for(const [n,k] of [["users","email"],["student_profiles","email"],["account_tok
 for(const n of ["account_tokens","auth_rate_windows"])assert(db.getCollection(n).getIndexes().some(i=>i.key.expiresAt===1&&i.expireAfterSeconds===0));
 print("PASS encrypted archive restore, actual indexes and historical active-account resurrection risk");'
 inventory(){ "$mongosh" "$1" --norc --quiet --eval 'load("scripts/hosted_beta_inventory.js")'; }
-refuse(){ local log="$temp/refusal.log"; if inventory "$1" > "$log" 2>&1; then echo 'Expected inventory refusal'; exit 1; fi; grep -q "BETA_CLEANUP_REFUSED:$2" "$log"; }
+refuse(){ local log="$temp/refusal.log"; echo "Checking expected refusal: $2"; if inventory "$1" > "$log" 2>&1; then echo 'Expected inventory refusal'; cat "$log"; exit 1; fi; if ! grep -q "BETA_CLEANUP_REFUSED:$2" "$log"; then cat "$log"; exit 1; fi; echo "PASS refusal: $2"; }
 refuse "$restored" TARGET_CONFIG
 CAREEROS_BETA_PENDING_VERSION=2 refuse "$uri" PENDING_ACCOUNT_MISMATCH
 "$mongosh" "$uri" --norc --quiet --eval 'db.createCollection("unreviewed_fixture")' >/dev/null
