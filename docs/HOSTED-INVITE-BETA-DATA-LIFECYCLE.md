@@ -22,12 +22,12 @@ Before withdrawal, encourage a user who wants an export to use it. Withdrawal af
 
 ## Read-only removal inventory (must be independently drilled)
 
-The scripts `scripts/hosted_beta_cleanup_plan.cjs` and `scripts/hosted_beta_inventory.js` do not delete or write database records. The pure planner has synthetic Node tests:
+The read-only Java-driver operator test invokes `scripts/hosted_beta_cleanup_plan.cjs` through `scripts/hosted_beta_inventory_node.cjs`; neither has database write methods. The pure planner has synthetic Node tests:
 ```sh
 node --test scripts/test_hosted_beta_cleanup_plan.cjs
 ```
 
-The mongosh adapter is a separately reviewable **read-only** shell integration; it has not been executed against a MongoDB server during this implementation. Use only after a disposable synthetic drill. Never supply a credential or real identifier in chat, Git, a report, terminal recording or shared screenshot. Use an authorized read-only Mongo identity scoped to the exact beta database, with sufficient list/find permissions; no broad cluster admin. A permission or unexpected collection error is a hard stop.
+The earlier mongosh adapter failed in mongosh 2.14.4 script transformation and is not the approved operator path. The replacement uses the same ordinary Mongo driver as the service, projected bounded inventory, and the existing pure planner. Use only after the new disposable synthetic drill passes. Never supply a credential or real identifier in chat, Git, a report, terminal recording or shared screenshot. Use an authorized read-only Mongo identity scoped to the exact beta database, with sufficient list/find permissions; no broad cluster admin. A permission or unexpected collection error is a hard stop.
 
 1. Independently confirm a specific withdrawn account's immutable 24-hex ID and fresh post-withdrawal revision through an authorized private operational record. Confirm the actual dedicated database (not a guessed name).
 2. Suspend/stop the hosted application, disable all application writers and wait for in-flight requests to drain; revoke runtime write access for the maintenance interval. Ensure there is no other app, cron, retry worker or concurrent operator writer. TTL expiry may change token/rate counts; an inconsistency means stop/re-inventory, not ignore it. Take and verify a quiesced encrypted backup as below. Explicit attestation is an operator assertion, **not** an automated proof that the DB is quiet.
@@ -36,15 +36,16 @@ The mongosh adapter is a separately reviewable **read-only** shell integration; 
    - CAREEROS_BETA_PENDING_OWNER = exact withdrawn immutable ObjectId hex
    - CAREEROS_BETA_PENDING_VERSION = exact current integer authVersion
    - CAREEROS_BETA_MAINTENANCE = APP_STOPPED_WRITERS_REVOKED_BACKUP_VERIFIED (only after steps actually verified)
-4. Connect privately to the exact database using approved TLS/auth and a read-only principal. Run:
-```js
-load("scripts/hosted_beta_inventory.js")
+4. Use a dedicated read-only Atlas identity, privately set `CAREEROS_BETA_INVENTORY_URI` (never in Git, shell command arguments, or a screenshot), with `tls=true&timeoutMS=5000&serverSelectionTimeoutMS=5000&connectTimeoutMS=5000&socketTimeoutMS=5000`, exact dedicated database path and no unsafe TLS overrides. Set `CAREEROS_BETA_INVENTORY_OPERATOR=READ_ONLY_AUTHORIZED_BETA_INVENTORY`. From `backend` run:
+```powershell
+.\mvnw.cmd test "-Dtest=HostedBetaInventoryOperatorTest"
 ```
-The script checks actual selected DB name; never changes to a different DB. It validates all at-most-five invited users are beta-v1 Student accounts with consent and distinct IDs/email, exact inactive pending target and version, owner binding of profile/milestone/token rows, bounded counts, no unknown collection, and excluded collections empty. It prints only counts and readiness for separate manual review, no personal data. Any refusal, nonempty disallowed data, unmatched owner, unknown collection or cap is a hard stop. Escalate privately to investigate; do not broaden a filter.
+Requires Node on PATH. Ordinary tests skip this entry unless explicitly opted in. Clear private URI and operator environment variables immediately after.
+The driver adapter checks actual selected DB name; never changes to a different DB. It validates all at-most-five invited users are beta-v1 Student accounts with consent and distinct IDs/email, exact inactive pending target and version, owner binding of profile/milestone/token rows, bounded counts, no unknown collection, and excluded collections empty. It prints only counts and readiness for separate manual review, no personal data. Any refusal, nonempty disallowed data, unmatched owner, unknown collection or cap is a hard stop. Escalate privately to investigate; do not broaden a filter.
 
 ## Manual, exact-owner physical removal (operator-only, after specific authorization)
 
-**Do not run as part of startup, deployment, API, migration, or background service. Do not execute just because this document exists.** The inventory script is read-only. A separately authorized operator may perform the following sequence in a private, isolated maintenance shell only after the synthetic drill and a real, verified withdrawal/deletion request. Keep a minimal restricted audit ledger of request approval/time, maintenance verification, result counts and failure status; avoid raw account identifiers in routine logs. If required, keep the mapping separately protected until backups and pending deletion are reconciled.
+**Do not run as part of startup, deployment, API, migration, or background service. Do not execute just because this document exists.** The inventory tool is read-only. The synthetic Java fixture tests exact owner deletion semantics; no automated operator deletion utility is exposed. The following manual commands still require a separate actual authorized operator procedure; do not use the previous mongosh load adapter. A separately authorized operator may perform the following sequence in a private, isolated maintenance shell only after the synthetic drill and a real, verified withdrawal/deletion request. Keep a minimal restricted audit ledger of request approval/time, maintenance verification, result counts and failure status; avoid raw account identifiers in routine logs. If required, keep the mapping separately protected until backups and pending deletion are reconciled.
 
 - Rerun the read-only inventory with the maintenance attestation and require `manualDeletionEligible:true`. Retain its exact expected per-collection counts privately. Use a dedicated, narrowly scoped maintenance-writer identity (not app credentials), selected exact beta DB and fresh read-only preflight immediately before removal.
 - Reacquire the target with the exact immutable ID, revision and pending consent state, and require exactly one result. Prefer using in-memory `target` and never print it. Check its verified identity privately; never substitute an email search for the immutable ID.

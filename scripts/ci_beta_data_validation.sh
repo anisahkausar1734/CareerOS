@@ -15,7 +15,7 @@ source /etc/os-release
 [[ "$ID" == ubuntu && "$VERSION_ID" == 24.04 && -r /sys/devices/system/cpu/possible ]] ||
   { echo "Supported Ubuntu 24.04 host with readable CPU topology is required"; exit 1; }
 test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-test -f scripts/hosted_beta_inventory.js
+test -f scripts/hosted_beta_inventory_node.cjs
 test -f scripts/hosted_beta_cleanup_plan.cjs
 test -f backend/src/test/java/com/careeros/careeros_backend/service/HostedBetaMongoDrillTest.java
 
@@ -102,12 +102,13 @@ done
 # No actual hosted capability is enabled. Build/test only the real service on loopback.
 jdk="${JAVA_HOME_17_X64:?Runner JDK 17 unavailable}"
 mvn="$(command -v mvn)"
-build_path="$jdk/bin:$(dirname "$mvn"):/usr/bin:/bin"
+node_dir="$(dirname "$(command -v node)")"
+build_path="$jdk/bin:$(dirname "$mvn"):$node_dir:/usr/bin:/bin"
 printf '<settings/>\n' > "$temp/maven-settings.xml"
 phase(){ (
   cd backend
   env -i PATH="$build_path" HOME="$temp/home" JAVA_HOME="$jdk" LANG=C.UTF-8 GITHUB_ACTIONS=true GITHUB_REF="$GITHUB_REF" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" CAREEROS_BETA_DRILL_PHASE="$1" CAREEROS_BETA_DRILL_PORT="$port" \
-  "$mvn" -B -ntp -s "$temp/maven-settings.xml" "-Dmaven.repo.local=$temp/maven-repo" -Dtest=HostedBetaMongoDrillTest test
+  "$mvn" -B -ntp -s "$temp/maven-settings.xml" "-Dmaven.repo.local=$temp/maven-repo" "-Dtest=${2:-HostedBetaMongoDrillTest}" test
 ); }
 phase seed
 "$mongosh" "$uri" --norc --quiet --eval '
@@ -132,27 +133,7 @@ assert.equal(db.users.countDocuments(),2); assert.equal(db.student_profiles.coun
 for(const [n,k] of [["users","email"],["student_profiles","email"],["account_tokens","digest"],["resumes","email"],["skill_gap_analysis","email"]])assert(db.getCollection(n).getIndexes().some(i=>i.key[k]===1&&i.unique===true));
 for(const n of ["account_tokens","auth_rate_windows"])assert(db.getCollection(n).getIndexes().some(i=>i.key.expiresAt===1&&i.expireAfterSeconds===0));
 print("PASS encrypted archive restore, actual indexes and historical active-account resurrection risk");'
-inventory(){ "$mongosh" "$1" --norc --quiet --eval 'load("scripts/hosted_beta_inventory.js")'; }
-refuse(){ local log="$temp/refusal.log"; echo "Checking expected refusal: $2"; if inventory "$1" > "$log" 2>&1; then echo 'Expected inventory refusal'; cat "$log"; exit 1; fi; if ! grep -q "BETA_CLEANUP_REFUSED:$2" "$log"; then cat "$log"; exit 1; fi; echo "PASS refusal: $2"; }
-refuse "$restored" TARGET_CONFIG
-CAREEROS_BETA_PENDING_VERSION=2 refuse "$uri" PENDING_ACCOUNT_MISMATCH
-"$mongosh" "$uri" --norc --quiet --eval 'db.createCollection("unreviewed_fixture")' >/dev/null
-refuse "$uri" UNKNOWN_COLLECTION
-"$mongosh" "$uri" --norc --quiet --eval 'db.unreviewed_fixture.drop()' >/dev/null
-"$mongosh" "$uri" --norc --quiet --eval 'db.local_roadmap_completions.insertOne({_id:"unbound",email:"nobody@example.test",ownerAccountId:"0123456789abcdef01234567"})' >/dev/null
-refuse "$uri" UNBOUND_OR_MISMATCHED_ROW
-"$mongosh" "$uri" --norc --quiet --eval 'assert.equal(db.local_roadmap_completions.deleteOne({_id:"unbound"}).deletedCount,1);assert.equal(db.auth_rate_windows.updateOne({_id:"fixture-mail-period",count:5},{$inc:{count:1}}).modifiedCount,1)' >/dev/null
-inventory "$uri" | tee "$temp/inventory.log"
-grep -q '"manualDeletionEligible":true' "$temp/inventory.log"
-# Actual exact scoped synthetic deletion; source and restore names cannot be changed.
-"$mongosh" "$uri" --norc --quiet --file scripts/beta_fixture_exact_delete.js
-# Independent protected fixture ledger: source withdrawal at version 3, consumed claims, count 6.
-# Never attach an app to historical restore. Remove resurrected token(s), reconcile pending version,
-# preserve claim rows and monotonic counters, then run same exact-owner cleanup.
-"$mongosh" "$restored" --norc --quiet --eval '
-assert.equal(db.getName(),"careeros_hosted_beta_restore");assert.equal(db.users.updateOne({_id:ObjectId("0123456789abcdef01234567"),authVersion:2,isActive:true},{$set:{isActive:false,deletionPending:true},$inc:{authVersion:1}}).modifiedCount,1);
-assert.equal(db.account_tokens.deleteMany({}).acknowledged,true);assert.equal(db.auth_rate_windows.updateOne({_id:"fixture-mail-period",count:5},{$set:{count:6}}).modifiedCount,1);'
-CAREEROS_BETA_EXPECTED_DB="$restore_db" inventory "$restored" | grep -q '"manualDeletionEligible":true'
-CAREEROS_BETA_EXPECTED_DB="$restore_db" "$mongosh" "$restored" --norc --quiet --file scripts/beta_fixture_exact_delete.js
+# Avoid mongosh's script transformation entirely for the bounded inventory and deletion.
+phase finalize HostedBetaInventoryFixtureTest
 sha256sum -c "$temp/archive.sha256"
 echo 'PASS actual beta data drill: synthetic owner isolation, withdrawal, encrypted restore, scoped deletion, reconciliation; no provider or live data'
