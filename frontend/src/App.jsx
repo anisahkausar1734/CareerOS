@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AppRoutes from "./routes/AppRoutes";
+import BetaWorkspace from "./pages/BetaWorkspace.jsx";
 import HostedValidationConsole from "./pages/HostedValidationConsole.jsx";
 import { bootstrapSession } from "./services/session.js";
 import { IS_HOSTED_BUILD } from "./config/apiOrigin.js";
@@ -13,6 +14,7 @@ function OrdinaryApp() {
 // Only the dedicated console bypasses the ordinary account bootstrap. Its own
 // capabilities and every operation require the server validation credential.
 function App() {
+  if(window.location.pathname === "/beta")return <BetaWorkspace/>;
   return window.location.pathname === "/hosted-validation" ? <HostedValidationConsole/> : <OrdinaryApp/>;
 }
 export default App;

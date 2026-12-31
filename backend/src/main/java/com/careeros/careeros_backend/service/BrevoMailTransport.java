@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 /**
  * Only constructed by the closed loopback mail validation configuration.
  * Production student email delivery requires a separate release review.
- * Closed hosted pilot never invokes this transport.
+ * Reviewed invite-only beta also uses this transport with exactly its configured recipients.
  */
 final class BrevoMailTransport implements AccountMailDelivery {
     private static final URI ENDPOINT=URI.create("https://api.brevo.com/v3/smtp/email");
@@ -27,15 +27,17 @@ final class BrevoMailTransport implements AccountMailDelivery {
     private final RequestSender requests;
     @FunctionalInterface interface RequestSender {int send(HttpRequest req)throws IOException,InterruptedException;}
     BrevoMailTransport(String sender,String key,Set<String> allowed,AuthRateStore rate) {
-        this(sender,key,allowed,rate,httpSender());
+        this(sender,key,allowed,rate,httpSender(),3);
     }
-    BrevoMailTransport(String sender,String key,Set<String> allowed,AuthRateStore rate,RequestSender transport) {
+    BrevoMailTransport(String sender,String key,Set<String> allowed,AuthRateStore rate,int maxRecipients){this(sender,key,allowed,rate,httpSender(),maxRecipients);}
+    BrevoMailTransport(String sender,String key,Set<String> allowed,AuthRateStore rate,RequestSender transport) {this(sender,key,allowed,rate,transport,3);}
+    BrevoMailTransport(String sender,String key,Set<String> allowed,AuthRateStore rate,RequestSender transport,int maxRecipients) {
         this.sender=AccountAccess.normalize(sender);
         this.key=key;
         this.recipients=allowed.stream().map(AccountAccess::normalize).collect(Collectors.toUnmodifiableSet());
         this.rate=rate;this.requests=transport;
         if (!AuthService.validEmail(this.sender)||key==null||key.isBlank()||key.length()>500||key.chars().anyMatch(c->c<33||c>126)||
-            this.recipients.size()>3||this.recipients.isEmpty()||this.recipients.stream().anyMatch(e->!AuthService.validEmail(e))) throw new IllegalArgumentException("Mail transport configuration invalid");
+            (maxRecipients!=3&&maxRecipients!=5)||this.recipients.size()>maxRecipients||this.recipients.isEmpty()||this.recipients.stream().anyMatch(e->!AuthService.validEmail(e))) throw new IllegalArgumentException("Mail transport configuration invalid");
     }
     private static RequestSender httpSender(){
         HttpClient client=HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(5)).build();

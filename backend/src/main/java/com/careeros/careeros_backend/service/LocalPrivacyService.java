@@ -60,6 +60,7 @@ public class LocalPrivacyService {
         this.mongo=mongo;this.users=users;this.passwords=passwords;this.enabled=enabled;
     }
     private static Query own(String email){return Query.query(Criteria.where("email").is(email));}
+    public Map<String,Object> exportBeta(String email){return HostedBetaDataLifecycle.export(mongo,OwnerScope.require(email));}
     public Map<String,Object> export(String email){
         var owner=OwnerScope.require(email);
         Map<String,Object> result=new LinkedHashMap<>();

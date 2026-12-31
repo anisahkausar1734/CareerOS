@@ -13,15 +13,17 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Closed synthetic pilot, not production; all settings must opt in explicitly. */
-public record HostedPilotPolicy(boolean enabled, String origin, String host, HostedValidationPolicy validation) {
-    public HostedPilotPolicy(boolean enabled,String origin,String host){this(enabled,origin,host,HostedValidationPolicy.disabled());}
+public record HostedPilotPolicy(boolean enabled, String origin, String host, HostedValidationPolicy validation, HostedBetaPolicy beta) {
+    public HostedPilotPolicy(boolean enabled,String origin,String host){this(enabled,origin,host,HostedValidationPolicy.disabled(),HostedBetaPolicy.disabled());}
+    public HostedPilotPolicy(boolean enabled,String origin,String host,HostedValidationPolicy validation){this(enabled,origin,host,validation,HostedBetaPolicy.disabled());}
     public static HostedPilotPolicy from(Environment env) {
         boolean enabled=env.getProperty("careeros.hosted-pilot.enabled",Boolean.class,false);
         HostedValidationPolicy validation=HostedValidationPolicy.from(env);
+        HostedBetaPolicy beta=HostedBetaPolicy.from(env);
         ReleaseModePolicy.validate(env,enabled);
         if (!enabled) return new HostedPilotPolicy(false,"","");
         if (!Arrays.asList(env.getActiveProfiles()).contains("hosted-pilot") ||
-            (!validation.mail()&&!env.getProperty("careeros.hosted-pilot.synthetic-ack",Boolean.class,false)) ||
+            (!beta.enabled()&&!validation.mail()&&!env.getProperty("careeros.hosted-pilot.synthetic-ack",Boolean.class,false)) ||
             !"0.0.0.0".equals(env.getProperty("server.address")) ||
             !env.getProperty("server.servlet.session.cookie.secure",Boolean.class,false) ||
             !env.getProperty("server.servlet.session.cookie.http-only",Boolean.class,false) ||
@@ -41,7 +43,7 @@ public record HostedPilotPolicy(boolean enabled, String origin, String host, Hos
             throw new IllegalStateException("Hosted pilot origin must match Render's exact HTTPS URL");
         if(validation.mail()){MailValidationPolicy.from(env);return new HostedPilotPolicy(true,origin,host,validation);}
         Set<String> emails=Arrays.stream(env.getProperty("careeros.hosted-pilot.emails","").split(",")).map(s->s.trim().toLowerCase(Locale.ROOT)).filter(s->!s.isEmpty()).collect(Collectors.toSet());
-        if(emails.isEmpty()||emails.size()>10||emails.stream().anyMatch(e->e.length()>254||!e.matches("^[a-z0-9._+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,63}$")||!LocalAccountPolicy.isReserved(e)))
+        if(!beta.enabled()&&(emails.isEmpty()||emails.size()>10||emails.stream().anyMatch(e->e.length()>254||!e.matches("^[a-z0-9._+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,63}$")||!LocalAccountPolicy.isReserved(e))))
             throw new IllegalStateException("Hosted pilot requires 1–10 reserved fictional allowlisted accounts");
         // Parse the config only: no DNS or remote connection in this gate or its tests.
         // The Mongo driver independently validates and establishes TLS at runtime.
@@ -59,7 +61,7 @@ public record HostedPilotPolicy(boolean enabled, String origin, String host, Hos
             String dbHost=db.getHost(), userInfo=db.getRawUserInfo(), path=db.getRawPath();
             if(!"mongodb+srv".equals(db.getScheme())||dbHost==null||!dbHost.matches("[a-z0-9][a-z0-9.-]*\\.mongodb\\.net")||
                 userInfo==null||userInfo.indexOf(':')<=0||userInfo.endsWith(":")||db.getPort()!=-1||db.getRawFragment()!=null||
-                path==null||!path.matches(validation.integration()?"/careeros_hosted_synthetic_v_[a-z0-9_]{3,10}":"/careeros_hosted_synthetic_[a-z0-9_]{3,40}"))throw new IllegalArgumentException();
+                path==null||!path.matches(beta.enabled()?HostedBetaPolicy.DATABASE_PATTERN:validation.integration()?"/careeros_hosted_synthetic_v_[a-z0-9_]{3,10}":"/careeros_hosted_synthetic_[a-z0-9_]{3,40}"))throw new IllegalArgumentException();
             String query=db.getRawQuery();
             Set<String> allowedOptions=Set.of("retrywrites","w","authsource","appname","maxpoolsize","minpoolsize","serverselectiontimeoutms","connecttimeoutms","sockettimeoutms","timeoutms","tls","ssl");
             Set<String> seen=new HashSet<>();
@@ -70,11 +72,13 @@ public record HostedPilotPolicy(boolean enabled, String origin, String host, Hos
                 String value=URLDecoder.decode(item.substring(split+1),StandardCharsets.UTF_8);
                 if(!allowedOptions.contains(option)||!seen.add(option)||value.isBlank()||
                     ("timeoutms".equals(option)&&(Integer.parseInt(value)<1000||Integer.parseInt(value)>10000))||
-                    (("tls".equals(option)||"ssl".equals(option))&&!"true".equalsIgnoreCase(value)))throw new IllegalArgumentException();
+                    (("tls".equals(option)||"ssl".equals(option))&&!"true".equalsIgnoreCase(value))||
+                    (beta.enabled()&&"w".equals(option)&&!"majority".equals(value)))throw new IllegalArgumentException();
             }
+            if(beta.enabled()&&!seen.containsAll(Set.of("tls","w","timeoutms","serverselectiontimeoutms","connecttimeoutms","sockettimeoutms")))throw new IllegalArgumentException();
             if(env.getProperty("careeros.ops.admission-enabled",Boolean.class,false)&&!seen.contains("timeoutms"))
                 throw new IllegalArgumentException();
         } catch (RuntimeException ignored) { throw new IllegalStateException("Hosted pilot requires a dedicated authenticated TLS Atlas synthetic database"); }
-        return new HostedPilotPolicy(true,origin,host,validation);
+        return new HostedPilotPolicy(true,origin,host,validation,beta);
     }
 }

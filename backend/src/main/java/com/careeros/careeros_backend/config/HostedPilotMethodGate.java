@@ -19,13 +19,18 @@ public class HostedPilotMethodGate implements WebMvcConfigurer {
     private static final Set<String> AUTH_CLOSED=Set.of("signup","requestVerification","confirmVerification","requestReset","confirmReset");
     private static final Set<String> OUTBOUND_CLOSED=Set.of("JobRecommendationController","InternshipController","PublicRepositoryEvidenceController");
     private final HostedValidationPolicy validation;
-    public HostedPilotMethodGate(){this.validation=HostedValidationPolicy.disabled();}
-    @org.springframework.beans.factory.annotation.Autowired public HostedPilotMethodGate(org.springframework.core.env.Environment environment){this.validation=HostedValidationPolicy.from(environment);}
+    private final HostedBetaPolicy beta;
+    public HostedPilotMethodGate(){this.validation=HostedValidationPolicy.disabled();this.beta=HostedBetaPolicy.disabled();}
+    @org.springframework.beans.factory.annotation.Autowired public HostedPilotMethodGate(org.springframework.core.env.Environment environment){this.validation=HostedValidationPolicy.from(environment);this.beta=HostedBetaPolicy.from(environment);}
     @Override public void addInterceptors(InterceptorRegistry registry){
         registry.addInterceptor(new HandlerInterceptor(){
             @Override public boolean preHandle(HttpServletRequest req,HttpServletResponse res,Object handler){
                 if(handler instanceof HandlerMethod m){
                     String controller=m.getBeanType().getSimpleName(),method=m.getMethod().getName();
+                    if(beta.enabled()){
+                        if(!HostedBetaGate.allowMethod(beta,controller,method))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Invite-only beta method unavailable");
+                        return true;
+                    }
                     if(validation.enabled()){
                         if(!validation.accepts(req.getHeader(HostedValidationPolicy.HEADER))||!HostedValidationGate.allowMethod(validation,controller,method))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Temporary validation method unavailable");
                         return true;

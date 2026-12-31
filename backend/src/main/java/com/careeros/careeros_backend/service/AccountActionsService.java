@@ -29,7 +29,7 @@ public class AccountActionsService {
         if(!AuthService.validEmail(email)||!policy.permitsMailValidationAddress(email))return;
         try{
             User user=users.findByEmail(email).orElse(null);
-            if(!OwnerScope.supported(user)||!Boolean.TRUE.equals(user.getIsActive())||!mail.availableFor(email))return;
+            if(!OwnerScope.supported(user)||!Boolean.TRUE.equals(user.getIsActive())||!policy.permitsPending(user)||!mail.availableFor(email))return;
             boolean verified=Boolean.TRUE.equals(user.getIsEmailVerified());
             if((VERIFY.equals(purpose)&&verified)||(RESET.equals(purpose)&&!verified))return;
             byte[] bytes=new byte[32];random.nextBytes(bytes);
@@ -51,7 +51,7 @@ public class AccountActionsService {
         if(!policy.permitsMailValidationAddress(consumed.email()))throw invalid();
         User user=users.findByEmail(consumed.email()).orElseThrow(AccountActionsService::invalid);
         boolean verified=Boolean.TRUE.equals(user.getIsEmailVerified());
-        if(!OwnerScope.supported(user)||user.getId()==null||!user.getId().equals(consumed.accountId())||!Boolean.TRUE.equals(user.getIsActive())||AccountCredentialStore.version(user)!=consumed.authVersion()||
+        if(!OwnerScope.supported(user)||!policy.permitsPending(user)||user.getId()==null||!user.getId().equals(consumed.accountId())||!Boolean.TRUE.equals(user.getIsActive())||AccountCredentialStore.version(user)!=consumed.authVersion()||
            (VERIFY.equals(purpose)&&verified)||(RESET.equals(purpose)&&!verified))throw invalid();
         if(!credentials.replace(user.getId(),consumed.authVersion(),encoder.encode(newPassword),VERIFY.equals(purpose)))throw invalid();
     }

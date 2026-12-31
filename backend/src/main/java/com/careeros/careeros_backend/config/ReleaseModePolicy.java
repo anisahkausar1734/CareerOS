@@ -24,6 +24,7 @@ final class ReleaseModePolicy {
             java.util.List.of("message","stacktrace","binding-errors").stream().anyMatch(key->!"never".equalsIgnoreCase(env.getProperty("server.error.include-"+key,"never"))))
             throw new IllegalStateException("Request payload/error logging is not released");
         HostedValidationPolicy validation=HostedValidationPolicy.from(env);
+        HostedBetaPolicy beta=HostedBetaPolicy.from(env);
         boolean mailProfile=java.util.Arrays.asList(env.getActiveProfiles()).contains("mail-validation")||validation.mail();
         boolean mailValidation=env.getProperty("careeros.mail-validation.enabled",Boolean.class,false);
         if(env.getProperty("careeros.auth.mail-validation.enabled",Boolean.class,false))throw new IllegalStateException("Use the dedicated mail-validation release configuration");
@@ -39,7 +40,7 @@ final class ReleaseModePolicy {
             SessionValidationPolicy.requireValidationBuild();
         }
         SyntheticErasurePolicy privacyValidation=SyntheticErasurePolicy.from(env);
-        String expected=validation.integration()?"hosted-integration-validation":validation.mail()?"hosted-mail-validation":hosted?"hosted-synthetic":mailValidation?"mail-validation":sessionValidation.enabled()?"session-validation":privacyValidation.enabled()?"privacy-validation":"local";
+        String expected=beta.enabled()?"hosted-invite-beta":validation.integration()?"hosted-integration-validation":validation.mail()?"hosted-mail-validation":hosted?"hosted-synthetic":mailValidation?"mail-validation":sessionValidation.enabled()?"session-validation":privacyValidation.enabled()?"privacy-validation":"local";
         String requested=env.getProperty("careeros.release.mode",expected).strip().toLowerCase(Locale.ROOT);
         if(!expected.equals(requested))throw new IllegalStateException("CareerOS supports only local, isolated validation, or closed hosted-synthetic release modes");
         if(!hosted&&java.util.Arrays.asList(env.getActiveProfiles()).contains("hosted-pilot"))

@@ -28,6 +28,7 @@ public class AuthService {
     }
     public String testConnection() { return "Auth Service Working!"; }
     public AuthResponse signup(SignupRequest request) {
+        if(policy.betaEnabled())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Invite-only beta registration requires the reviewed invitation form.");
         String email = AccountAccess.normalize(request.getEmail());
         String fullName = AuthInputPolicy.signupName(request.getFullName());
         String password = request.getPassword();

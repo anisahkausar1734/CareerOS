@@ -62,6 +62,10 @@ public class User {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Integer ownershipSchema;
     private Boolean deletionPending;
+    // Invite-only beta consent; not client writable and not used by ordinary local accounts.
+    @com.fasterxml.jackson.annotation.JsonIgnore private String betaPrivacyVersion;
+    @com.fasterxml.jackson.annotation.JsonIgnore private java.time.Instant betaAdultAcceptedAt;
+    @com.fasterxml.jackson.annotation.JsonIgnore private java.time.Instant betaConsentAt;
 
     // Timestamps
     private LocalDateTime createdAt;

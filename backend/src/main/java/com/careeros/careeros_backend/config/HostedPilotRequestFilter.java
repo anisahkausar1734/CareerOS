@@ -23,6 +23,10 @@ final class HostedPilotRequestFilter extends OncePerRequestFilter {
         if("cross-site".equalsIgnoreCase(request.getHeader("Sec-Fetch-Site"))&&path.startsWith("/api/")){response.setStatus(403);return;}
         // Origin validation applies to every unsafe method, even an encoded route alias.
         if(!Set.of("GET","HEAD","OPTIONS").contains(method)&&!policy.origin().equals(origin)){response.setStatus(403);return;}
+        if(policy.beta().enabled()){
+            if(!HostedBetaGate.allowRequest(policy.beta(),request,response))return;
+            next.doFilter(request,response);return;
+        }
         if(policy.validation().enabled()){
             if(!HostedValidationGate.allowRequest(policy.validation(),request,response))return;
             next.doFilter(request,response);return;

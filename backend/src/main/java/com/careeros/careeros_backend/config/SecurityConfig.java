@@ -80,6 +80,8 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.GET, hosted.beta().enabled()?new String[]{"/api/beta/status","/beta","/favicon-dark.svg"}:new String[]{"/api/auth/test"}).permitAll()
+                .requestMatchers(HttpMethod.POST, hosted.beta().enabled()?new String[]{"/api/beta/signup"}:new String[]{"/api/auth/login"}).permitAll()
                 .requestMatchers(HttpMethod.GET, hosted.validation().enabled()?new String[]{"/api/hosted-validation/capabilities","/hosted-validation"}:new String[]{"/api/auth/test"}).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/auth/test", "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login", "/api/auth/verification/request", "/api/auth/verification/confirm", "/api/auth/password/reset/request", "/api/auth/password/reset/confirm").permitAll()
