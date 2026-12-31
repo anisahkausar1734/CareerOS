@@ -20,7 +20,7 @@ public class HelpFeedbackService {
     private final CentralAiPolicy policy;
     private final MongoTemplate mongo;
     private final UserRepository users;
-    private void localOnly(){if(policy.hosted()||!policy.localRelease())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Private unsent help log is only available in the reviewed local workspace.");}
+    private void privateWorkspace(OwnerScope.Identity owner){if(!policy.privateWorkspaceRelease(owner.email()))throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Private unsent help log is only available in a reviewed private workspace.");}
     private static ResponseStatusException conflict(){return new ResponseStatusException(HttpStatus.CONFLICT,"Saved help log changed or limit reached. Refresh before editing.");}
     private static ResponseStatusException missing(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"Help log entry unavailable.");}
     private void fresh(OwnerScope.Identity owner){if(users.findById(owner.accountId()).filter(owner::matches).isEmpty())throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Verified account changed. Sign in again.");}
@@ -48,16 +48,16 @@ public class HelpFeedbackService {
         if(result.revision()!=next||!result.entries().equals(entries))throw unavailable();
         return result;
     }
-    public View get(String email){var owner=OwnerScope.require(email);localOnly();return view(owner,load(owner));}
+    public View get(String email){var owner=OwnerScope.require(email);privateWorkspace(owner);return view(owner,load(owner));}
     public View create(String email,CreateRequest request){
-        var owner=OwnerScope.require(email);localOnly();if(request==null)throw invalid();revision(request.expectedRevision());var candidate=newEntry(request,Instant.now().toString());fresh(owner);
+        var owner=OwnerScope.require(email);privateWorkspace(owner);if(request==null)throw invalid();revision(request.expectedRevision());var candidate=newEntry(request,Instant.now().toString());fresh(owner);
         View old=view(owner,load(owner));
         for(Entry entry:old.entries())if(entry.id().equals(candidate.id())){if(sameInput(entry,candidate))return old;throw conflict();}
         if(old.revision()!=request.expectedRevision()||old.entries().size()>=MAX_ENTRIES)throw conflict();
         List<Entry> next=new ArrayList<>(old.entries());next.add(0,candidate);return replace(owner,old,next);
     }
     public View edit(String email,String entryId,EditRequest request){
-        var owner=OwnerScope.require(email);localOnly();id(entryId);if(request==null)throw invalid();revision(request.expectedRevision());String follow=plain(request.followUp(),500,true,false);
+        var owner=OwnerScope.require(email);privateWorkspace(owner);id(entryId);if(request==null)throw invalid();revision(request.expectedRevision());String follow=plain(request.followUp(),500,true,false);
         if(request.closed()==null&&follow.isEmpty())throw invalid();fresh(owner);View old=view(owner,load(owner));if(old.revision()!=request.expectedRevision())throw conflict();
         List<Entry> next=new ArrayList<>(old.entries());
         for(int i=0;i<next.size();i++){Entry e=next.get(i);if(!e.id().equals(entryId))continue;
@@ -71,7 +71,7 @@ public class HelpFeedbackService {
         throw missing();
     }
     public View delete(String email,String entryId,Long expectedRevision){
-        var owner=OwnerScope.require(email);localOnly();id(entryId);revision(expectedRevision);fresh(owner);View old=view(owner,load(owner));if(old.revision()!=expectedRevision)throw conflict();
+        var owner=OwnerScope.require(email);privateWorkspace(owner);id(entryId);revision(expectedRevision);fresh(owner);View old=view(owner,load(owner));if(old.revision()!=expectedRevision)throw conflict();
         var next=old.entries().stream().filter(e->!e.id().equals(entryId)).toList();if(next.size()==old.entries().size())throw missing();return replace(owner,old,next);
     }
 }

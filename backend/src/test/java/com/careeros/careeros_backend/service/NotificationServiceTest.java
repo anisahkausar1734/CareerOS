@@ -28,7 +28,7 @@ class NotificationServiceTest {
     NotificationStateRecord state;
     final LocalDate today=LocalDate.now(ZoneId.of("Asia/Kolkata"));
     @BeforeEach void bind(){
-        OwnerTestContext.bind(owner);when(policy.localRelease()).thenReturn(true);when(users.findById("owner")).thenReturn(Optional.of(owner));
+        OwnerTestContext.bind(owner);when(policy.localRelease()).thenReturn(true);when(policy.privateWorkspaceRelease(anyString())).thenCallRealMethod();when(users.findById("owner")).thenReturn(Optional.of(owner));
         when(credentials.get(EMAIL)).thenReturn(new ProfessionalRecordsData.View(0,List.of()));
         when(mongo.findOne(any(Query.class),eq(NotificationStateRecord.class))).thenAnswer(i->{var q=i.<Query>getArgument(0).getQueryObject();return state!=null&&state.getId().equals(q.get("_id"))&&state.getEmail().equals(q.get("email"))&&state.getOwnerAccountId().equals(q.get("ownerAccountId"))?state:null;});
         when(mongo.insert(any(NotificationStateRecord.class))).thenAnswer(i->{if(state!=null)throw new org.springframework.dao.DuplicateKeyException("fixture");state=i.getArgument(0);return state;});
@@ -94,5 +94,14 @@ class NotificationServiceTest {
         assertThrows(ResponseStatusException.class,()->svc.update(EMAIL,new Mutation(0L,"DELETE",List.of(old),null)));
         assertThrows(ResponseStatusException.class,()->preferences(new Preferences(true,true,true,true,true,2,"invalid")));
         var mapper=new tools.jackson.databind.ObjectMapper();assertThrows(ResponseStatusException.class,()->validateRequest(mapper.readTree("{\"expectedRevision\":0,\"action\":\"READ_ALL\",\"ids\":[],\"preferences\":null,\"hidden\":true}")));
+    }
+
+    @Test void fullInvitePrivateWorkspaceStillRequiresExactCurrentOwnerAndActiveInvite(){
+        when(policy.hosted()).thenReturn(true);
+        when(policy.fullInviteFor(EMAIL)).thenReturn(true);
+        assertDoesNotThrow(()->svc.get(EMAIL));
+        assertEquals(401,assertThrows(ResponseStatusException.class,()->svc.get(EMAIL+"-other")).getStatusCode().value());
+        when(policy.fullInviteFor(EMAIL)).thenReturn(false);
+        assertEquals(503,assertThrows(ResponseStatusException.class,()->svc.get(EMAIL)).getStatusCode().value());
     }
 }

@@ -52,6 +52,8 @@ public class LocalPrivacyService {
         Map.entry("interview_practice_sessions",List.of("sessionId","revision","createdAt","updatedAt","completedAt","sessionJson")),
         Map.entry("interview_sessions",List.of("company","role","interviewType","questionCount","createdAt","endedAt","finalScore","finalRecommendation","finalStrengths","finalImprovements"))
     );
+    static final Set<String> FULL_PRIVATE=Set.of("users","student_profiles","resumes","resume_portfolio","resume_builder_drafts","skill_gap_analysis","local_roadmap_completions","projects","applications","interview_practice_sessions","career_guided_plans","career_progress_snapshots","career_explorer_saved","professional_records","help_feedback_logs","career_notification_state","beta_owned_creation_limits","career_ai_copilot_results");
+    private static final List<String> FULL_CONSENT=List.of("betaPrivacyVersion","betaAdultAcceptedAt","betaConsentAt");
     private final MongoTemplate mongo;
     private final UserRepository users;
     private final PasswordEncoder passwords;
@@ -61,20 +63,30 @@ public class LocalPrivacyService {
     }
     private static Query own(String email){return Query.query(Criteria.where("email").is(email));}
     public Map<String,Object> exportBeta(String email){return HostedBetaDataLifecycle.export(mongo,OwnerScope.require(email));}
-    public Map<String,Object> export(String email){
+    public Map<String,Object> export(String email){return export(email,false);}
+    public Map<String,Object> exportFull(String email){return export(email,true);}
+    private Map<String,Object> export(String email,boolean full){
         var owner=OwnerScope.require(email);
+        if(full&&owner.legacyUnboundAllowed())throw fullUnavailable();
         Map<String,Object> result=new LinkedHashMap<>();
         long outputChars=0;
         // Confirm this exact user incarnation before reading any child collection.
         List<Map.Entry<String,List<String>>> entries=new ArrayList<>(FIELDS.entrySet());
+        if(full)entries.add(Map.entry("beta_owned_creation_limits",List.of("resource","count")));
         entries.sort(Comparator.comparingInt(e->"users".equals(e.getKey())?0:1));
         for(var entry:entries){
+            if(full&&!FULL_PRIVATE.contains(entry.getKey()))continue;
             boolean account="users".equals(entry.getKey());
+            List<String> fields=new ArrayList<>(entry.getValue());
+            if(full&&account)fields.addAll(FULL_CONSENT);
+            if(full&&entry.getKey().equals("student_profiles"))fields.addAll(List.of("hasResume","latestMissingSkills","latestPrioritySkills","skillGapCompleted","roadmapCompleted","resumeAnalysisCompleted","interviewCompleted","applicationsStarted"));
+            if(full&&entry.getKey().equals("users"))fields.add("lastLoginAt");
             Object storedId=ObjectId.isValid(owner.accountId())?new ObjectId(owner.accountId()):owner.accountId();
-            Query q=Query.query(account?Criteria.where("_id").is(storedId).and("email").is(owner.email()):Set.of("resume_portfolio","resume_builder_drafts","interview_practice_sessions","career_ai_copilot_results","career_ai_conversations","career_guided_plans","career_progress_snapshots","career_explorer_saved","professional_records","help_feedback_logs","career_notification_state").contains(entry.getKey())?Criteria.where("email").is(owner.email()).and("ownerAccountId").is(owner.accountId()):OwnedStudentRecords.criteria(owner)).limit(501);
-            q.fields().include("email");entry.getValue().forEach(q.fields()::include);
+            Query q=Query.query(account?Criteria.where("_id").is(storedId).and("email").is(owner.email()):(full||Set.of("resume_portfolio","resume_builder_drafts","interview_practice_sessions","career_ai_copilot_results","career_ai_conversations","career_guided_plans","career_progress_snapshots","career_explorer_saved","professional_records","help_feedback_logs","career_notification_state").contains(entry.getKey()))?Criteria.where("email").is(owner.email()).and("ownerAccountId").is(owner.accountId()):OwnedStudentRecords.criteria(owner)).limit(501);
+            q.fields().include("email");fields.forEach(q.fields()::include);
             if(account)q.fields().include("_id").include("authVersion").include("isActive").include("ownershipSchema");
             else q.fields().exclude("_id").include("ownerAccountId");
+            if(full&&account)q.fields().include("deletionPending");
             List<Map<String,Object>> sanitized=new ArrayList<>();
             q.cursorBatchSize(5);
             try(var rows=mongo.stream(q,Document.class,entry.getKey())){
@@ -86,12 +98,13 @@ public class LocalPrivacyService {
                     if(!owner.email().equals(row.get("email"))||!(account?accountRow(owner,row):childRow(owner,row))||
                         (Set.of("resume_portfolio","resume_builder_drafts","interview_practice_sessions","career_ai_copilot_results","career_ai_conversations","career_guided_plans","career_progress_snapshots","career_explorer_saved","professional_records","help_feedback_logs","career_notification_state").contains(entry.getKey())&&!owner.accountId().equals(row.get("ownerAccountId"))))
                         throw new ResponseStatusException(HttpStatus.CONFLICT,"Private export ownership could not be confirmed");
+                    if(full&&!(account?validFullConsent(row):owner.accountId().equals(row.get("ownerAccountId"))))throw fullUnavailable();
                     if(entry.getKey().equals("career_ai_copilot_results")&&(Boolean.TRUE.equals(row.get("hidden"))||row.get("answer")==null))continue;
                     if(entry.getKey().equals("professional_records")&&row.get("entries") instanceof List<?> records&&records.isEmpty())continue;
                     if(entry.getKey().equals("help_feedback_logs")&&HelpFeedbackData.decode(row.get("entriesJson")).isEmpty())continue;
                     if(entry.getKey().equals("career_explorer_saved")&&row.get("entries") instanceof List<?> es&&es.isEmpty()&&row.get("preferences") instanceof List<?> ps&&ps.isEmpty())continue;
                     Map<String,Object> safe=new LinkedHashMap<>();
-                    for(String field:entry.getValue()){
+                    for(String field:fields){
                         Object v=row.get(field);
                         if(entry.getKey().equals("applications")&&Set.of("statusHistory","tasks","rounds","offer").contains(field)){
                             Object nested=ApplicationLifecycle.exportNested(field,v);if(nested!=null)safe.put(field,nested);
@@ -151,7 +164,7 @@ public class LocalPrivacyService {
                         else if(entry.getKey().equals("resumes")&&field.equals("resumeFileName")||entry.getKey().equals("resume_portfolio")&&field.equals("fileName")){
                             if(v instanceof String name)safe.put(field,ResumeFileNames.safe(name));
                         }
-                        else if(v instanceof String || v instanceof Number || v instanceof Boolean || v instanceof Date) safe.put(field,v);
+                        else if(v instanceof String || v instanceof Number || v instanceof Boolean || v instanceof Date || v instanceof java.time.Instant) safe.put(field,v);
                         else if(v instanceof List<?> list && list.stream().allMatch(x->x instanceof String || x instanceof Number || x instanceof Boolean))safe.put(field,list);
                         else if(entry.getKey().equals("projects")&&v instanceof Document nested&&Set.of("publicArchiveCoverage","previousPublicReview").contains(field)){
                             Map<String,Object> aggregate=new LinkedHashMap<>();
@@ -182,8 +195,20 @@ public class LocalPrivacyService {
             if(account&&sanitized.size()!=1)throw new ResponseStatusException(HttpStatus.CONFLICT,"Verified account no longer available");
             result.put(entry.getKey(),sanitized);
         }
+        if(full){
+            Object id=ObjectId.isValid(owner.accountId())?new ObjectId(owner.accountId()):owner.accountId();
+            Query fresh=Query.query(Criteria.where("_id").is(id).and("email").is(owner.email()).and("isActive").is(true).and("authVersion").is(owner.authVersion()).and("ownershipSchema").is(OwnerScope.CURRENT_SCHEMA).and("deletionPending").ne(true).and("isEmailVerified").is(true).and("betaPrivacyVersion").is("full-v1"));
+            if(!mongo.exists(fresh,"users"))throw fullUnavailable();
+            result.put("scope","Selected fields for this exact active full-invite account, with consent evidence. Saved private PDF files are separately downloadable. Not a complete backup: credentials, authentication tokens, private security identifiers, disabled legacy/external AI conversation records, shared caches, quota ledgers, and backup/provider copies are excluded.");
+            return result;
+        }
         result.put("scope","Selected active-database account/profile/record fields for this account incarnation, including unbound legacy fields only for preexisting-account compatibility. Private PDF is separately downloadable. Legacy nested/raw provider payloads, other-owner records, credentials, tokens, security metadata, shared caches, and backup/provider copies are omitted. Not a complete operator backup or historical vendor data statement.");
         return result;
+    }
+    private static ResponseStatusException fullUnavailable(){return new ResponseStatusException(HttpStatus.CONFLICT,"Full invite export ownership or consent could not be confirmed.");}
+    static boolean validFullConsent(Document row){
+        Object adult=row.get("betaAdultAcceptedAt");
+        return Boolean.TRUE.equals(row.get("isEmailVerified"))&&!Boolean.TRUE.equals(row.get("deletionPending"))&&"full-v1".equals(row.get("betaPrivacyVersion"))&&(adult instanceof Date||adult instanceof java.time.Instant)&&adult.equals(row.get("betaConsentAt"));
     }
     private static boolean accountRow(OwnerScope.Identity owner,Document row){
         Object id=row.get("_id"),version=row.get("authVersion"),schema=row.get("ownershipSchema");

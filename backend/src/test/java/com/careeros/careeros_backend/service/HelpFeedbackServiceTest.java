@@ -22,7 +22,7 @@ class HelpFeedbackServiceTest {
     final HelpFeedbackService svc=new HelpFeedbackService(policy,mongo,users);
     HelpFeedbackRecord stored;
     @BeforeEach void bind(){
-        OwnerTestContext.bind(owner);when(policy.localRelease()).thenReturn(true);when(users.findById("owner")).thenReturn(Optional.of(owner));
+        OwnerTestContext.bind(owner);when(policy.localRelease()).thenReturn(true);when(policy.privateWorkspaceRelease(anyString())).thenCallRealMethod();when(users.findById("owner")).thenReturn(Optional.of(owner));
         when(mongo.findOne(any(Query.class),eq(HelpFeedbackRecord.class))).thenAnswer(i->{var q=i.<Query>getArgument(0).getQueryObject();return scoped(q)?stored:null;});
         when(mongo.insert(any(HelpFeedbackRecord.class))).thenAnswer(i->{if(stored!=null)throw new org.springframework.dao.DuplicateKeyException("fixture");stored=i.getArgument(0);return stored;});
         when(mongo.findAndModify(any(Query.class),any(Update.class),any(FindAndModifyOptions.class),eq(HelpFeedbackRecord.class))).thenAnswer(i->{
@@ -63,5 +63,14 @@ class HelpFeedbackServiceTest {
         assertEquals(409,assertThrows(ResponseStatusException.class,()->svc.edit(EMAIL,ID,new EditRequest(6L,null,"One too many"))).getStatusCode().value());
         assertEquals(5,view.entries().get(0).followUps().size());
         assertEquals(view.entries(),decode(stored.getEntriesJson()));assertTrue(LocalPrivacyService.OWNED.contains("help_feedback_logs"));assertFalse(new tools.jackson.databind.ObjectMapper().writeValueAsString(view).contains("ownerAccountId"));assertFalse(view.toString().contains("Fictional note"));
+    }
+
+    @Test void fullInvitePrivateWorkspaceStillRequiresExactCurrentOwnerAndActiveInvite(){
+        when(policy.hosted()).thenReturn(true);
+        when(policy.fullInviteFor(EMAIL)).thenReturn(true);
+        assertDoesNotThrow(()->svc.get(EMAIL));
+        assertEquals(401,assertThrows(ResponseStatusException.class,()->svc.get(EMAIL+"-other")).getStatusCode().value());
+        when(policy.fullInviteFor(EMAIL)).thenReturn(false);
+        assertEquals(503,assertThrows(ResponseStatusException.class,()->svc.get(EMAIL)).getStatusCode().value());
     }
 }

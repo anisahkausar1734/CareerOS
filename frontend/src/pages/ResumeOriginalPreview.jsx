@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import axios from "axios";
 import {FileText,X} from "lucide-react";
-import {API_ORIGIN,IS_HOSTED_BUILD} from "../config/apiOrigin.js";
+import {API_ORIGIN,hostedFeatureUnavailable,isFullInvite} from "../config/apiOrigin.js";
 import {getAccount} from "../services/session.js";
 import {portfolioRecordPath} from "../utils/resumePortfolio.js";
 const btn="resume-review-button";
@@ -15,7 +15,7 @@ export default function ResumeOriginalPreview({account,primary=false,recordId,fi
  const [url,setUrl]=useState(""),[loading,setLoading]=useState(false),[error,setError]=useState("");
  const path=primary?"/api/resumes/file":recordId?portfolioRecordPath(recordId)+"/file":null;
  const local=!primary&&!recordId&&permitted&&file instanceof Blob;
- const allowed=!IS_HOSTED_BUILD&&(primary||recordId&&portfolioRecordPath(recordId)||local);
+ const allowed=!hostedFeatureUnavailable("resume-private")&&(primary||recordId&&portfolioRecordPath(recordId)||local);
  const active=()=>alive.current&&getAccount()===account;
  useEffect(()=>{
   alive.current=true;
@@ -45,12 +45,12 @@ export default function ResumeOriginalPreview({account,primary=false,recordId,fi
  }
  if(!allowed)return null;
  return <>
-  <button ref={trigger} type="button" className={btn} disabled={disabled} onClick={open}><FileText size={16} aria-hidden="true"/>View Original Resume</button>
+  <button ref={trigger} type="button" className={btn} disabled={disabled} onClick={open}><FileText size={16} aria-hidden="true"/>{isFullInvite()?"Download original Resume":"View Original Resume"}</button>
   <dialog ref={dialog} className="resume-original-dialog" aria-labelledby="resume-original-title" onClose={closed}>
     <header className="resume-review-row"><h2 id="resume-original-title">Original PDF</h2><button type="button" className={btn} onClick={()=>dialog.current?.close()}><X size={16} aria-hidden="true"/>Close preview</button></header>
-    <p className="resume-review-muted">{primary?"This is the current saved private PDF and may have changed since the review; re-run the review if it was replaced.":local?"This is the temporary file selected for this review; it is not saved or uploaded again.":"This is the selected additional private PDF."} Preview depends on your browser's local PDF viewer. No visual or ATS layout grading is performed.</p>
+    <p className="resume-review-muted">{primary?"This is the current saved private PDF and may have changed since the review; re-run the review if it was replaced.":local?"This is the temporary file selected for this review; it is not saved or uploaded again.":"This is the selected additional private PDF."} {isFullInvite()?"Use the private download; embedded preview is unavailable.":"Preview depends on your browser's local PDF viewer."} No visual or ATS layout grading is performed.</p>
     {loading&&<p role="status">Opening authorized PDF…</p>}{error&&<p role="alert" className="resume-review-error">{error}</p>}
-    {url&&<><iframe title="Original Resume PDF" sandbox="" src={url}/><a className={btn} href={url} target="_blank" rel="noopener noreferrer">Open in browser PDF viewer</a>{!local&&<a className={btn} href={url} download="resume.pdf">Download this private PDF</a>}<p className="resume-review-muted">If the embedded viewer is unavailable, use your original file or private download. Close the preview to revoke its temporary browser URL.</p></>}
+    {url&&<>{!isFullInvite()&&<><iframe title="Original Resume PDF" sandbox="" src={url}/><a className={btn} href={url} target="_blank" rel="noopener noreferrer">Open in browser PDF viewer</a></>}{!local&&<a className={btn} href={url} download="resume.pdf">Download this private PDF</a>}<p className="resume-review-muted">If the embedded viewer is unavailable, use your original file or private download. Close the preview to revoke its temporary browser URL.</p></>}
   </dialog>
  </>;
 }

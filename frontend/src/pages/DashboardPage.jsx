@@ -10,18 +10,18 @@ import {hasInitialHomeWelcome,consumeInitialHomeWelcome} from "../utils/initialH
 import {getOpportunitySessionRevision} from "../utils/opportunityHandoff.js";
 import {questionInputError} from "../utils/journeyInputs.js";
 import {stageHomeCopilotQuestion} from "../utils/homeCopilotHandoff.js";
-import {IS_HOSTED_BUILD} from "../config/apiOrigin.js";
+import {IS_HOSTED_BUILD,hostedFeatureUnavailable} from "../config/apiOrigin.js";
 import {usePlanEvidence} from "../hooks/usePlanEvidence.js";
 import {yearAwarePlan,resumePresence} from "../utils/yearAwarePlan.js";
 import {dashboardJourney} from "../utils/dashboardPresentation.js";
 import {trackerReminderEvents} from "../utils/applicationTracker.js";
 import "./DashboardHome.css";
 
-const groups=[
+const groups=()=>[
  ["My Plan",Map,"purple","Turn your career goal into a practical learning plan.",[["Career Explorer","/career-explorer"],["Skill Gap","/skill-gap"],["Roadmap","/roadmap"],["Learning resources","/resources"]]],
- ["Portfolio",FolderGit2,"blue","Document projects and explore public repository evidence.",[["My projects","/projects"],[IS_HOSTED_BUILD?"GitHub evidence (disabled)":"GitHub evidence","/project-intelligence"]]],
- ["Resume Studio",FileText,"amber","Review your resume and prepare with a document checklist.",[[IS_HOSTED_BUILD?"Resume Center (upload disabled)":"Resume Center","/resume-center"],["Resume Refinement","/resume-refinement"]]],
- ["Opportunities",Briefcase,"green","Explore openings and track your applications privately.",[[IS_HOSTED_BUILD?"Internships (search disabled)":"Internships","/internships"],[IS_HOSTED_BUILD?"Jobs (search disabled)":"Jobs","/jobs"],["Analyze an opportunity","/internships?mode=analyze"],["Application tracker","/application-tracker"]]],
+ ["Portfolio",FolderGit2,"blue","Document projects and explore public repository evidence.",[["My projects","/projects"],[hostedFeatureUnavailable("provider-github")?"GitHub evidence (disabled)":"GitHub evidence","/project-intelligence"]]],
+ ["Resume Studio",FileText,"amber","Review your resume and prepare with a document checklist.",[[hostedFeatureUnavailable("resume-private")?"Resume Center (upload disabled)":"Resume Center","/resume-center"],["Resume Refinement","/resume-refinement"]]],
+ ["Opportunities",Briefcase,"green","Explore openings and track your applications privately.",[[hostedFeatureUnavailable("provider-jsearch")?"Internships (search disabled)":"Internships","/internships"],[hostedFeatureUnavailable("provider-jsearch")?"Jobs (search disabled)":"Jobs","/jobs"],["Analyze an opportunity","/internships?mode=analyze"],["Application tracker","/application-tracker"]]],
  ["Prepare",Mic,"teal","Practice real, role-specific interview questions.",[["Interview practice","/interview-prep"]]],
  ["Guidance",Brain,"purple","Get practical guidance and review your career evidence.",[["Career Copilot","/copilot"],["Career Progress","/progress"]]]
 ];
@@ -88,7 +88,7 @@ function DashboardWorkspace(){
  <section className="home-section"><div className="home-section-header"><div><h2 className="home-heading">Where are you in your career journey?</h2><p className="home-subtitle">Explore any stage. Your year guides suggestions, not access.</p></div></div>
  <div className="home-journey-grid">{journey.map((s,i)=><article key={s.title} className={"home-journey home-panel"+(s.suggested?" home-priority":"")}><span className={"home-number home-"+s.tone}>{i+1}</span><IconBadge Icon={journeyIcons[i]} tone={s.tone} size={21}/><h3>{s.title}</h3><p>{s.description}</p><span className={"home-journey-status home-"+s.tone}>{s.status}</span><Link to={(!profile&&i===0)?"/profile-setup":s.path} className={"home-journey-link "+(s.suggested?"home-journey-active":"")}>{s.suggested?"Suggested":"Explore"} <ArrowRight size={12}/></Link></article>)}</div></section>
  <section id="home-workspace" className="home-section"><div className="home-section-header"><div><h2 className="home-heading">What CareerOS can do for you</h2><p className="home-subtitle">Your workspace, organized around the next steps in your journey.</p></div><Link className="home-text-link" to="/copilot?tab=insights">Copilot insights <ArrowRight size={15}/></Link></div>
- <div className="home-feature-grid">{groups.map(([name,Icon,tone,description,links])=><article className="home-panel home-feature" key={name}><div><IconBadge Icon={Icon} tone={tone}/><h3>{name}</h3></div><p>{description}</p><ul>{links.map(([label,path])=><li key={path}><Link to={path}>{label} <ArrowUpRight size={12}/></Link></li>)}</ul></article>)}</div></section>
+ <div className="home-feature-grid">{groups().map(([name,Icon,tone,description,links])=><article className="home-panel home-feature" key={name}><div><IconBadge Icon={Icon} tone={tone}/><h3>{name}</h3></div><p>{description}</p><ul>{links.map(([label,path])=><li key={path}><Link to={path}>{label} <ArrowUpRight size={12}/></Link></li>)}</ul></article>)}</div></section>
  {plan&&<section className="home-section"><div className="home-section-header"><div><h2 className="home-heading">Your Career Snapshot</h2><p className="home-subtitle">Your own records and self-reported progress, not hiring predictions.</p></div><Link className="home-text-link" to="/copilot?tab=insights">View detailed evidence <ArrowRight size={15}/></Link></div>
  <div className="home-evidence-grid">
  <article className="home-panel home-evidence"><IconBadge Icon={Map}/><h3>Roadmap progress</h3>{readyRoadmap?<><b>{roadmap.completedCount} / {roadmap.milestones.length}</b><progress aria-label="Checked roadmap milestones" value={roadmap.completedCount} max={roadmap.milestones.length||1}/><p>Self-reported milestones, not verified skills.</p></>:<><b className="home-evidence-small">{plan.exploring?"Exploring":state.roadmap?.error?"Not loaded":roadmap?"Role plan not ready":"Loading…"}</b><p>Choose a supported role when ready.</p></>}<Link className="home-text-link" to={plan.exploring?"/career-explorer":"/roadmap"}>{plan.exploring?"Explore roles":"Open roadmap"} <ArrowRight size={13}/></Link></article>

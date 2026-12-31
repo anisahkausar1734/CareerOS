@@ -29,7 +29,7 @@ public class LocalProgressObservationService {
     public record View(String id,long revision,Observation observation){}
     private static ResponseStatusException missing(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"Private progress observation not found.");}
     private static ResponseStatusException conflict(){return new ResponseStatusException(HttpStatus.CONFLICT,"Progress observation changed or the private limit was reached. Refresh or delete an old observation first.");}
-    private void localOnly(){if(policy.hosted()||!policy.localRelease())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Private progress snapshots are only available in the reviewed local workspace.");}
+    private void privateWorkspace(OwnerScope.Identity owner){if(!policy.privateWorkspaceRelease(owner.email()))throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Private progress snapshots are only available in a reviewed private workspace.");}
     private void fresh(OwnerScope.Identity owner){if(users.findById(owner.accountId()).filter(owner::matches).isEmpty())throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Verified account changed. Sign in again.");}
     private static void requireId(String id){if(!InterviewPracticeState.validUuid(id))throw invalid();}
     private static String id(OwnerScope.Identity owner){return "progress-snapshots:"+owner.accountId();}
@@ -50,13 +50,13 @@ public class LocalProgressObservationService {
         var updated=mongo.findAndModify(cas(owner,row),new Update().set("snapshots",List.copyOf(snapshots)).set("revision",row.getRevision()+1),FindAndModifyOptions.options().returnNew(true).upsert(false),CareerProgressSnapshotRecord.class);
         if(updated==null)throw conflict();checked(owner,updated);if(updated.getRevision()!=row.getRevision()+1||!updated.getSnapshots().equals(snapshots))throw inconsistent();
     }
-    public Observation current(String email,String purpose){var owner=OwnerScope.require(email);localOnly();return metrics.current(owner,purpose);}
+    public Observation current(String email,String purpose){var owner=OwnerScope.require(email);privateWorkspace(owner);return metrics.current(owner,purpose);}
     public List<View> list(String email){
-        var owner=OwnerScope.require(email);localOnly();var row=load(owner);
+        var owner=OwnerScope.require(email);privateWorkspace(owner);var row=load(owner);
         return row==null?List.of():row.getSnapshots().stream().map(LocalProgressObservationService::view).sorted(Comparator.comparing((View v)->java.time.Instant.parse(v.observation().observedAt())).reversed()).toList();
     }
     public View create(String email,CreateRequest input){
-        var owner=OwnerScope.require(email);localOnly();if(input==null)throw invalid();requireId(input.operationId());String purpose=purpose(input.purpose());fresh(owner);
+        var owner=OwnerScope.require(email);privateWorkspace(owner);if(input==null)throw invalid();requireId(input.operationId());String purpose=purpose(input.purpose());fresh(owner);
         var row=load(owner);
         if(row!=null){
             var previous=row.getSnapshots().stream().filter(x->x.operationId().equals(input.operationId())).findFirst();
@@ -76,7 +76,7 @@ public class LocalProgressObservationService {
         var next=new ArrayList<>(row.getSnapshots());next.add(saved);replace(owner,row,next);return view(saved);
     }
     public void delete(String email,String id,Long expectedRevision){
-        var owner=OwnerScope.require(email);localOnly();requireId(id);if(expectedRevision==null||expectedRevision<1||expectedRevision>MAX_REVISION)throw invalid();fresh(owner);
+        var owner=OwnerScope.require(email);privateWorkspace(owner);requireId(id);if(expectedRevision==null||expectedRevision<1||expectedRevision>MAX_REVISION)throw invalid();fresh(owner);
         var row=load(owner);if(row==null)throw missing();var old=row.getSnapshots().stream().filter(x->id.equals(x.id())).findFirst().orElseThrow(LocalProgressObservationService::missing);
         if(old.revision()!=expectedRevision)throw conflict();var next=new ArrayList<>(row.getSnapshots());next.remove(old);replace(owner,row,next);
     }

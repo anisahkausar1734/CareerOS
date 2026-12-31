@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 public class LocalPortfolioService {
     private final ProjectRepository projects;
     private final MongoTemplate mongo;
+    @org.springframework.beans.factory.annotation.Autowired private CentralAiPolicy workspacePolicy;
     private static final Set<String> STATUSES=Set.of("PLANNED","IN_PROGRESS","COMPLETED","ARCHIVED");
     private static final Set<String> IMPROVEMENTS=Set.of("contribution","readme","tests","architecture","deployment","outcome","quality","security");
     public record Request(String projectName,String description,List<String> techStack,String status,String githubUrl,String liveUrl,String individualContribution,String achievements){
@@ -31,15 +32,22 @@ public class LocalPortfolioService {
     public record Entry(String id,String projectName,String description,List<String> techStack,String status,String githubUrl,String liveUrl,LocalDateTime createdAt,LocalDateTime updatedAt,String individualContribution,String achievements,List<String> completedImprovements,SavedEvidence publicEvidence){}
     public List<Entry> list(String email){
         OwnerScope.Identity scope=OwnerScope.require(email);
-        return projects.findAllOwned(scope.email(),ScopedPortfolioApplicationQueries.owners(scope)).stream()
-                .filter(p->scope.email().equals(p.getEmail())&&scope.canAccess(p.getOwnerAccountId()))
-                .map(LocalPortfolioService::entry).sorted(Comparator.comparing(Entry::updatedAt,Comparator.nullsLast(Comparator.reverseOrder()))).toList();
+        return ownedList(scope).stream().map(LocalPortfolioService::entry).sorted(Comparator.comparing(Entry::updatedAt,Comparator.nullsLast(Comparator.reverseOrder()))).toList();
+    }
+    private List<Project> ownedList(OwnerScope.Identity scope){
+        boolean full=FullInviteCreationBudget.active(workspacePolicy,scope);
+        List<Project> rows=full?FullInviteCreationBudget.boundedList(mongo,scope,Project.class,FullInviteCreationBudget.PROJECTS):
+            projects.findAllOwned(scope.email(),ScopedPortfolioApplicationQueries.owners(scope));
+        if(full&&rows.stream().anyMatch(p->p==null||!scope.email().equals(p.getEmail())||!scope.accountId().equals(p.getOwnerAccountId())))throw FullInviteCreationBudget.unavailable();
+        return rows.stream().filter(p->scope.email().equals(p.getEmail())&&scope.canAccess(p.getOwnerAccountId())).toList();
     }
     public Entry get(String email,String id){return entry(own(OwnerScope.require(email),id));}
     public Entry create(String email,Request request){
         OwnerScope.Identity scope=OwnerScope.require(email);
         Project p=Project.builder().email(scope.email()).ownerAccountId(scope.accountId()).createdAt(LocalDateTime.now()).build();
-        apply(p,request);p.setCompletedImprovements(List.of());return entry(projects.insert(p));
+        apply(p,request);p.setCompletedImprovements(List.of());
+        if(FullInviteCreationBudget.active(workspacePolicy,scope))FullInviteCreationBudget.reserve(mongo,scope,FullInviteCreationBudget.PROJECTS,ownedList(scope).size());
+        return entry(projects.insert(p));
     }
     public Entry update(String email,String id,Request request){
         OwnerScope.Identity scope=OwnerScope.require(email);
@@ -113,6 +121,7 @@ public class LocalPortfolioService {
         return report.assessments().stream().filter(x->status.equals(x.status())).map(PublicRepositoryEvidenceService.Signal::category).toList();
     }
     private Project own(OwnerScope.Identity scope,String id){
+        FullInviteCreationBudget.active(workspacePolicy,scope);
         PrivateRecordValidation.identifier(id);
         return projects.findOwnedById(scope.email(),id,ScopedPortfolioApplicationQueries.owners(scope))
                 .filter(p->id.equals(p.getId())&&scope.email().equals(p.getEmail())&&scope.canAccess(p.getOwnerAccountId())).orElseThrow(LocalPortfolioService::missing);

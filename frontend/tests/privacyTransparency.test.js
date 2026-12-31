@@ -21,7 +21,7 @@ test("owned PDF save, delete and legacy-only cleanup explain active database sco
  assert.match(page,/Save it privately in my portfolio when I review it/);
  assert.match(page,/form.append\("initialOnly","true"\)/);
  assert.match(page,/if\(!window.confirm\(hasResume\?/);
- assert.match(page,/!IS_HOSTED_BUILD&&!hasResume&&data\?\.status==="RESUME_REQUIRED"/);
+ assert.match(page,/!hostedFeatureUnavailable\("resume-private"\)&&!hasResume&&data\?\.status==="RESUME_REQUIRED"/);
  assert.match(page,/Clear old resume-related records/);
  assert.match(page,/PDF and its extracted text are stored in the configured CareerOS database/);
  assert.match(page,/Previously downloaded files, older backups, and prior third-party copies cannot be erased/);

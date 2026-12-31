@@ -111,3 +111,10 @@ export function aiErrorMessage(error){
   503:'External AI is temporarily unavailable. Your saved results remain available.'
  })[status]||'Could not complete this AI request. Your saved results remain available.';
 }
+
+// Reject unexpected context even when the server's echo is valid. The exact
+// legacy system instruction + context-free user payload are displayed verbatim.
+export function contextFreePreview(value,request){
+ if(!validAiPreview(value,request))return false;
+ try{const p=JSON.parse(value.userPayload);return p&&Object.keys(p).length===3&&p.question===request.question&&p.language===request.language&&p.context&&typeof p.context==="object"&&!Array.isArray(p.context)&&Object.keys(p.context).length===0;}catch{return false;}
+}

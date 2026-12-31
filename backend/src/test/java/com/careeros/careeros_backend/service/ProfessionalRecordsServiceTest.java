@@ -21,7 +21,7 @@ class ProfessionalRecordsServiceTest {
     final ProfessionalRecordsService svc=new ProfessionalRecordsService(policy,mongo,users);
     ProfessionalRecordsRecord state;
     @BeforeEach void bind(){
-        OwnerTestContext.bind(owner);when(policy.localRelease()).thenReturn(true);when(users.findById("owner")).thenReturn(Optional.of(owner));
+        OwnerTestContext.bind(owner);when(policy.localRelease()).thenReturn(true);when(policy.privateWorkspaceRelease(anyString())).thenCallRealMethod();when(users.findById("owner")).thenReturn(Optional.of(owner));
         when(mongo.findOne(any(Query.class),eq(ProfessionalRecordsRecord.class))).thenAnswer(i->{var q=i.<Query>getArgument(0).getQueryObject();return state!=null&&state.getId().equals(q.get("_id"))&&state.getEmail().equals(q.get("email"))&&state.getOwnerAccountId().equals(q.get("ownerAccountId"))?state:null;});
         when(mongo.insert(any(ProfessionalRecordsRecord.class))).thenAnswer(i->{if(state!=null)throw new org.springframework.dao.DuplicateKeyException("fixture");state=i.getArgument(0);return state;});
         when(mongo.findAndModify(any(Query.class),any(Update.class),any(FindAndModifyOptions.class),eq(ProfessionalRecordsRecord.class))).thenAnswer(i->{
@@ -64,5 +64,14 @@ class ProfessionalRecordsServiceTest {
         var view=svc.save(EMAIL,new SaveRequest(0L,List.of(sample(null,null,"https://example.test/credential",List.of("SQL")))));
         Document raw=new Document();converter.write(state,raw);assertEquals(view.entries(),converter.read(ProfessionalRecordsRecord.class,raw).getEntries());assertEquals(view.entries(),exportEntries(raw.get("entries")));
         assertTrue(LocalPrivacyService.OWNED.contains("professional_records"));assertFalse(new tools.jackson.databind.ObjectMapper().writeValueAsString(view).contains("ownerAccountId"));assertFalse(view.toString().contains("private ID"));
+    }
+
+    @Test void fullInvitePrivateWorkspaceStillRequiresExactCurrentOwnerAndActiveInvite(){
+        when(policy.hosted()).thenReturn(true);
+        when(policy.fullInviteFor(EMAIL)).thenReturn(true);
+        assertDoesNotThrow(()->svc.get(EMAIL));
+        assertEquals(401,assertThrows(ResponseStatusException.class,()->svc.get(EMAIL+"-other")).getStatusCode().value());
+        when(policy.fullInviteFor(EMAIL)).thenReturn(false);
+        assertEquals(503,assertThrows(ResponseStatusException.class,()->svc.get(EMAIL)).getStatusCode().value());
     }
 }

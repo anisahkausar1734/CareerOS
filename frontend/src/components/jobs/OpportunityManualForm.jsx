@@ -1,7 +1,7 @@
 import {useState,useRef} from "react";
 import axios from "axios";
 import {ClipboardList,FileText,Link2,Paperclip,Search,X} from "lucide-react";
-import {API_ORIGIN,IS_HOSTED_BUILD} from "../../config/apiOrigin.js";
+import {API_ORIGIN,IS_HOSTED_BUILD,hostedFeatureUnavailable} from "../../config/apiOrigin.js";
 import {getAccount} from "../../services/session.js";
 import {pdfSourceError,safeEditableSource,EDITABLE_ENDPOINT} from "../../utils/refinementPdf.js";
 import {trackedManualValues} from "../../utils/trackedOpportunityHandoff.js";
@@ -40,6 +40,6 @@ export default function OpportunityManualForm({account,internship,onAnalyze,onMa
  <label className={label}>Opportunity requirements<textarea className={field+" resize-y min-h-24"} rows={4} maxLength={5000} placeholder="Paste the job description, eligibility, responsibilities or placement circular…" value={values.description} onChange={e=>change("description",e.target.value)}/></label>
  <div className="border rounded-xl p-3 space-y-2"><label className="flex gap-2 items-center text-sm font-semibold"><Paperclip size={16}/> Attach a document (optional)<input className="max-w-full text-xs" ref={input} type="file" accept={IS_HOSTED_BUILD?".txt":".pdf,.txt"} onChange={choose}/></label>{file&&<div className="flex flex-wrap items-center gap-2 text-sm"><FileText size={16}/><span className="break-all">{file.name}</span><button type="button" className="resume-review-button" onClick={read} disabled={busy||!!doc}>{busy?"Reading…":"Read document"}</button><button type="button" className="resume-review-button" onClick={remove} aria-label="Remove document"><X size={16}/></button></div>}{notice&&<p role="status" className="text-sm">{notice}</p>}{doc&&<label className={label}>Review extracted requirements<textarea className={field+" resize-y"} rows={4} maxLength={5000} value={doc} onChange={e=>setDoc(e.target.value)}/></label>}<p className="text-xs text-slate-500">Use only information you may share. {IS_HOSTED_BUILD?"Paste or TXT only in the closed pilot.":"Text PDF or TXT. PDF is processed privately, not stored."} The link is a reference, not automatically fetched.</p></div>
  {error&&<p role="alert" className="text-red-700">{error}</p>}
- <div className="flex flex-wrap items-center gap-3"><button className="resume-review-button resume-review-primary" disabled={busy}><Search size={17}/> Analyze opportunity</button>{!IS_HOSTED_BUILD&&onMatchOptions&&<button type="button" className="text-sm font-semibold text-[#7367F0] underline-offset-2 hover:underline" onClick={onMatchOptions}>{hasMatchingResume?"Change matching Resume":"Choose matching Resume (optional)"}</button>}<span className="text-xs text-slate-500">No search credits used.</span></div>
+ <div className="flex flex-wrap items-center gap-3"><button className="resume-review-button resume-review-primary" disabled={busy}><Search size={17}/> Analyze opportunity</button>{!hostedFeatureUnavailable("opportunity-manual")&&onMatchOptions&&<button type="button" className="text-sm font-semibold text-[#7367F0] underline-offset-2 hover:underline" onClick={onMatchOptions}>{hasMatchingResume?"Change matching Resume":"Choose matching Resume (optional)"}</button>}<span className="text-xs text-slate-500">No search credits used.</span></div>
  </form>
 }

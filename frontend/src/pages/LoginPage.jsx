@@ -4,7 +4,7 @@ import { useNavigate, useLocation, Link } from "react-router-dom";
 import {emailError,fieldErrorProps,normalizeEmail,passwordError} from "../utils/inputValidation.js";
 import FormFieldError from "../components/FormFieldError.jsx";
 import PasswordField from "../components/PasswordField.jsx";
-import { IS_HOSTED_BUILD } from "../config/apiOrigin.js";
+import { IS_HOSTED_BUILD,isFullInvite } from "../config/apiOrigin.js";
 import { loginUser } from "../services/authservice";
 import backgroundImage from "../assets/login-bg1.jpg";
 import { getStudentProfile } from "../services/studentProfileService";
@@ -234,7 +234,7 @@ return (
 
     </form>
 {error&&<p role="alert" className="mt-3 bg-red-100 text-red-900 p-3 rounded-xl">{error}</p>}
-{IS_HOSTED_BUILD?<p className="mt-4 text-sm text-white/90">Closed pilot: use your approved synthetic account. New registration, verification and password recovery are unavailable here.</p>:<>
+{IS_HOSTED_BUILD&&!isFullInvite()?<p className="mt-4 text-sm text-white/90">Closed pilot: use your approved synthetic account. New registration, verification and password recovery are unavailable here.</p>:<>
 <div className="flex flex-wrap justify-between gap-3 mt-4 text-sm"><Link to="/verify-email" className="underline">Verify email / resend code</Link><Link to="/reset-password" className="underline">Forgot password?</Link></div>
 
     <p
@@ -244,7 +244,7 @@ return (
         text-white/80
       "
     >
-      Don't have an account?
+      {isFullInvite()?"Have a private invitation?":"Don't have an account?"}
 
       <Link
         to="/register"

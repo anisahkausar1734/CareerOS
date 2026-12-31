@@ -21,7 +21,7 @@ public class CareerExplorerSavedService {
     private final CentralAiPolicy policy;
     private final MongoTemplate mongo;
     private final UserRepository users;
-    private void localOnly(){if(policy.hosted()||!policy.localRelease())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Private saved exploration is only available in the reviewed local workspace.");}
+    private void privateWorkspace(OwnerScope.Identity owner){if(!policy.privateWorkspaceRelease(owner.email()))throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Private saved exploration is only available in a reviewed private workspace.");}
     private static ResponseStatusException conflict(){return new ResponseStatusException(HttpStatus.CONFLICT,"Saved career exploration changed. Refresh before editing.");}
     private void fresh(OwnerScope.Identity owner){if(users.findById(owner.accountId()).filter(owner::matches).isEmpty())throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Verified account changed. Sign in again.");}
     private static void requireRevision(Long revision){if(revision==null||revision<0||revision>MAX_REVISION)throw invalid();}
@@ -45,9 +45,9 @@ public class CareerExplorerSavedService {
         if(updated.getRevision()!=revision||!updated.getEntries().equals(entries)||!updated.getPreferences().equals(preferences))throw unavailable();
         return view(updated);
     }
-    public View get(String email){var owner=OwnerScope.require(email);localOnly();return view(load(owner));}
+    public View get(String email){var owner=OwnerScope.require(email);privateWorkspace(owner);return view(load(owner));}
     public View save(String email,SaveRequest request){
-        var owner=OwnerScope.require(email);localOnly();if(request==null)throw invalid();requireRevision(request.expectedRevision());
+        var owner=OwnerScope.require(email);privateWorkspace(owner);if(request==null)throw invalid();requireRevision(request.expectedRevision());
         var entries=entries(request.entries());var preferences=preferences(request.preferences());fresh(owner);var row=load(owner);
         if(row==null){
             if(request.expectedRevision()!=0)throw conflict();
@@ -60,7 +60,7 @@ public class CareerExplorerSavedService {
         return replace(owner,row,entries,preferences);
     }
     public View delete(String email,Long expectedRevision){
-        var owner=OwnerScope.require(email);localOnly();requireRevision(expectedRevision);fresh(owner);var row=load(owner);
+        var owner=OwnerScope.require(email);privateWorkspace(owner);requireRevision(expectedRevision);fresh(owner);var row=load(owner);
         if(row==null){if(expectedRevision!=0)throw conflict();return view(null);}
         if(!row.getRevision().equals(expectedRevision))throw conflict();
         // Drop ALL private content but retain the same owner-scoped fence and

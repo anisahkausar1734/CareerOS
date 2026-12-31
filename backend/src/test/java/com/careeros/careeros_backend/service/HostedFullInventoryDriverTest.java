@@ -1,0 +1,31 @@
+package com.careeros.careeros_backend.service;
+import com.mongodb.client.*;
+import com.mongodb.client.model.CountOptions;
+import org.bson.Document;
+import org.bson.conversions.Bson;
+import org.bson.types.ObjectId;
+import org.junit.jupiter.api.Test;
+import java.time.Instant;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+
+class HostedFullInventoryDriverTest {
+ static final String DB="careeros_hosted_full_fixture",A="0123456789abcdef01234567",B="0123456789abcdef01234568";
+ @SuppressWarnings("unchecked") static MongoCursor<Document> cursor(List<Document> docs){var cursor=(MongoCursor<Document>)mock(MongoCursor.class);var iter=docs.iterator();when(cursor.hasNext()).thenAnswer(x->iter.hasNext());when(cursor.next()).thenAnswer(x->iter.next());return cursor;}
+ static Document user(String id,String email,boolean active,long version){var at=Date.from(Instant.parse("2026-12-30T09:00:00Z"));return new Document("_id",new ObjectId(id)).append("email",email).append("role","STUDENT").append("ownershipSchema",1).append("authVersion",version).append("isActive",active).append("deletionPending",!active).append("betaPrivacyVersion","full-v1").append("betaAdultAcceptedAt",at).append("betaConsentAt",at).append("password","NEVER_PRINT");}
+ @SuppressWarnings("unchecked") MongoDatabase fixture(boolean unknown,boolean mismatch){
+  var db=mock(MongoDatabase.class);when(db.getName()).thenReturn(DB);var names=new LinkedHashMap<String,List<Document>>();names.put("users",List.of(user(A,"a@example.test",false,3),user(B,"b@example.test",true,2)));names.put("student_profiles",List.of(new Document("_id","a").append("email",mismatch?"foreign@example.test":"a@example.test").append("ownerAccountId",A),new Document("_id","b").append("email","b@example.test").append("ownerAccountId",B)));names.put("local_roadmap_completions",List.of());names.put("account_tokens",List.of());names.put("beta_invitation_claims",List.of(new Document("_id","dummy")));names.put("auth_rate_windows",List.of());if(unknown)names.put("unreviewed",List.of());
+  for(String name:List.of("resumes","resume_portfolio","resume_builder_drafts","skill_gap_analysis","projects","applications","interview_practice_sessions","career_ai_copilot_results","career_guided_plans","career_progress_snapshots","career_explorer_saved","professional_records","help_feedback_logs","career_notification_state"))
+      names.put(name,List.of(new Document("_id","fixture").append("email","a@example.test").append("ownerAccountId",A).append("pdfBytes","NEVER_PRINT")));
+  names.put("beta_owned_creation_limits",List.of(new Document("_id","beta-create:projects:"+A).append("email","a@example.test").append("ownerAccountId",A).append("resource","projects").append("count",1)));
+  names.put("jsearch_request_budget",List.of(new Document("_id","2026-12-30").append("count",1),new Document("_id","billing-cycle").append("start",Date.from(Instant.parse("2026-12-22T11:10:00Z"))).append("end",Date.from(Instant.parse("2027-01-22T11:10:00Z"))).append("count",4).append("blocked",true).append("pendingId","a1234567-1234-4234-8234-123456789abc").append("pendingAt",Date.from(Instant.parse("2026-12-30T09:02:03Z")))));
+  names.put("github_evidence_request_budget",List.of(new Document("_id","2026-12-30T09:00:00Z").append("count",2).append("blocked",false)));
+  names.put("career_ai_quota",List.of(new Document("_id","groq-copilot-v1").append("revision",2L).append("day","2026-12-30").append("month","2026-12").append("dailyRequests",1).append("monthlyRequests",2).append("dailyTokens",7168).append("monthlyTokens",14336).append("nextAllowedAt",Date.from(Instant.parse("2026-12-30T09:03:33Z"))).append("spacingSeconds",90)));
+  var list=(ListCollectionsIterable<Document>)mock(ListCollectionsIterable.class);when(db.listCollections()).thenReturn(list);when(list.batchSize(20)).thenReturn(list);when(list.iterator()).thenAnswer(x->cursor(names.keySet().stream().map(n->new Document("name",n).append("type","collection")).toList()));
+  names.forEach((name,docs)->{var c=(MongoCollection<Document>)mock(MongoCollection.class);when(db.getCollection(name)).thenReturn(c);when(c.countDocuments(any(Bson.class),any(CountOptions.class))).thenReturn((long)docs.size());var f=(FindIterable<Document>)mock(FindIterable.class);when(c.find()).thenReturn(f);when(f.projection(any(Bson.class))).thenReturn(f);when(f.limit(anyInt())).thenReturn(f);when(f.batchSize(anyInt())).thenReturn(f);when(f.iterator()).thenAnswer(x->cursor(docs));});return db;
+ }
+ @Test void actualNodeBridgeFromDriverProjection(){var plan=HostedFullInventoryDriver.inspect(fixture(false,false),DB,A,3,true);assertEquals(true,plan.get("manualDeletionEligible"));assertFalse(plan.toString().contains("NEVER_PRINT"));assertFalse(plan.toString().contains("example.test"));assertEquals(1,((Number)((Map<?,?>)plan.get("deleteCounts")).get("student_profiles")).intValue());assertEquals(1,((Number)((Map<?,?>)plan.get("deleteCounts")).get("resume_portfolio")).intValue());assertEquals(1,((Number)((Map<?,?>)plan.get("deleteCounts")).get("applications")).intValue());assertEquals(1,((Number)((Map<?,?>)plan.get("deleteCounts")).get("career_ai_copilot_results")).intValue());assertEquals(2,((Number)((Map<?,?>)plan.get("retainCounts")).get("jsearch_request_budget")).intValue());assertEquals(1,((Number)((Map<?,?>)plan.get("retainCounts")).get("career_ai_quota")).intValue());}
+ @Test void actualNodeBridgeRefusals(){assertEquals("FULL_CLEANUP_REFUSED:PENDING_ACCOUNT_MISMATCH",assertThrows(IllegalStateException.class,()->HostedFullInventoryDriver.inspect(fixture(false,false),DB,A,2,true)).getMessage());assertEquals("FULL_CLEANUP_REFUSED:UNKNOWN_COLLECTION",assertThrows(IllegalStateException.class,()->HostedFullInventoryDriver.inspect(fixture(true,false),DB,A,3,true)).getMessage());assertEquals("FULL_CLEANUP_REFUSED:UNBOUND_OR_MISMATCHED_ROW",assertThrows(IllegalStateException.class,()->HostedFullInventoryDriver.inspect(fixture(false,true),DB,A,3,true)).getMessage());assertEquals("FULL_CLEANUP_REFUSED:TARGET_CONFIG",assertThrows(IllegalStateException.class,()->HostedFullInventoryDriver.inspect(fixture(false,false),"careeros_staging",A,3,true)).getMessage());}
+}

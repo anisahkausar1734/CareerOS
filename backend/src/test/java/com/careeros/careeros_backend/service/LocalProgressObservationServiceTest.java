@@ -28,7 +28,7 @@ class LocalProgressObservationServiceTest {
         return new CareerProgressMetrics.Observation("2026-12-28T10:00:00Z",CareerProgressMetrics.VERSION,c,values,CareerProgressMetrics.compareKey(c),null);
     }
     @BeforeEach void bind(){
-        OwnerTestContext.bind(owner);when(policy.localRelease()).thenReturn(true);when(users.findById("owner")).thenReturn(Optional.of(owner));when(metrics.current(any(),anyString())).thenAnswer(i->observed(i.getArgument(1),2));
+        OwnerTestContext.bind(owner);when(policy.localRelease()).thenReturn(true);when(policy.privateWorkspaceRelease(anyString())).thenCallRealMethod();when(users.findById("owner")).thenReturn(Optional.of(owner));when(metrics.current(any(),anyString())).thenAnswer(i->observed(i.getArgument(1),2));
         when(mongo.findOne(any(Query.class),eq(CareerProgressSnapshotRecord.class))).thenAnswer(i->{var q=i.<Query>getArgument(0).getQueryObject();return state!=null&&state.getEmail().equals(q.get("email"))&&state.getOwnerAccountId().equals(q.get("ownerAccountId"))&&state.getId().equals(q.get("_id"))?state:null;});
         when(mongo.insert(any(CareerProgressSnapshotRecord.class))).thenAnswer(i->{if(state!=null)throw new org.springframework.dao.DuplicateKeyException("fixture");state=i.getArgument(0);return state;});
         when(mongo.findAndModify(any(Query.class),any(Update.class),any(FindAndModifyOptions.class),eq(CareerProgressSnapshotRecord.class))).thenAnswer(i->{
@@ -66,5 +66,14 @@ class LocalProgressObservationServiceTest {
         var node=new tools.jackson.databind.ObjectMapper().readTree("{\"operationId\":\"fixture\",\"purpose\":\"GENERAL\",\"observedAt\":\"1990-01-01T00:00:00Z\"}");
         assertThrows(ResponseStatusException.class,()->LocalProgressObservationService.validateRequest(node));
         when(metrics.current(any(),eq("GENERAL"))).thenReturn(observed("GENERAL",null));assertEquals(503,assertThrows(ResponseStatusException.class,()->svc.create(EMAIL,new LocalProgressObservationService.CreateRequest(UUID.randomUUID().toString(),"GENERAL"))).getStatusCode().value());
+    }
+
+    @Test void fullInvitePrivateWorkspaceStillRequiresExactCurrentOwnerAndActiveInvite(){
+        when(policy.hosted()).thenReturn(true);
+        when(policy.fullInviteFor(EMAIL)).thenReturn(true);
+        assertDoesNotThrow(()->svc.current(EMAIL,"GENERAL"));
+        assertEquals(401,assertThrows(ResponseStatusException.class,()->svc.current(EMAIL+"-other","GENERAL")).getStatusCode().value());
+        when(policy.fullInviteFor(EMAIL)).thenReturn(false);
+        assertEquals(503,assertThrows(ResponseStatusException.class,()->svc.current(EMAIL,"GENERAL")).getStatusCode().value());
     }
 }

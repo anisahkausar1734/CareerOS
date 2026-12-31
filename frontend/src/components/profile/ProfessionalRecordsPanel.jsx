@@ -2,7 +2,7 @@ import {Link} from "react-router-dom";
 import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {Award,ExternalLink,Plus,Pencil,Trash2,RefreshCw} from "lucide-react";
 import axios from "axios";
-import {IS_HOSTED_BUILD} from "../../config/apiOrigin.js";
+import {hostedFeatureUnavailable} from "../../config/apiOrigin.js";
 import {getAccount,subscribeAccount} from "../../services/session.js";
 import {getOpportunitySessionRevision} from "../../utils/opportunityHandoff.js";
 import {PROFESSIONAL_RECORD_TYPES,professionalRecordsEndpoint,newProfessionalEntry,professionalEntryErrors,normalizeProfessionalEntry,validateProfessionalRecordsView,fetchProfessionalRecords} from "../../utils/professionalRecords.js";
@@ -45,14 +45,14 @@ function RecordsWorkspace({account,sessionRevision}){
  const active=()=>mounted.current&&getAccount()===account&&getOpportunitySessionRevision()===sessionRevision;
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;}},[]);
  useEffect(()=>{
-  if(IS_HOSTED_BUILD)return;
+  if(hostedFeatureUnavailable("professional-records"))return;
   const controller=new AbortController();
   fetchProfessionalRecords({signal:controller.signal}).then(next=>{if(!controller.signal.aborted&&getAccount()===account&&getOpportunitySessionRevision()===sessionRevision){setView(next);setBlocked(false);setLoading(false);}}).catch(()=>{if(!controller.signal.aborted&&getAccount()===account&&getOpportunitySessionRevision()===sessionRevision){setError("Professional records could not be loaded. Nothing was changed.");setLoading(false);setBlocked(true);}});
   return()=>controller.abort();
  },[account,sessionRevision,attempt]);
  function reload(){if(pending.current||draft&&!window.confirm("Discard unsaved edits and reload your saved records?"))return;setDraft(null);setLoading(true);setNotice("");setError("");setAttempt(n=>n+1);}
  async function mutate(entries,clear=false){
-  if(!active()||IS_HOSTED_BUILD||!view||blocked||pending.current)return;
+  if(!active()||hostedFeatureUnavailable("professional-records")||!view||blocked||pending.current)return;
   pending.current=true;setBusy(true);setError("");setNotice("");
   try{
    const response=clear?await axios.delete(professionalRecordsEndpoint,{params:{expectedRevision:view.revision},timeout:8000}):await axios.put(professionalRecordsEndpoint,{expectedRevision:view.revision,entries},{timeout:8000});
@@ -69,7 +69,7 @@ function RecordsWorkspace({account,sessionRevision}){
  function clear(){if(window.confirm("Clear all saved certificates and achievements? This cannot be undone."))mutate([],true);}
  return <section id="professional-records" className="career-panel professional-panel" aria-label="Certificates and Achievements">
   <div className="professional-heading"><span className="professional-icon"><Award size={22}/></span><div><h2>Certificates and Achievements</h2><p className="professional-muted">Record courses, awards, competitions, publications and other professional evidence. Student-reported, not independently verified.</p><Link className="professional-button inline-flex mt-2" to="/project-intelligence?view=professional-portfolio">Build professional portfolio</Link></div></div>
-  {IS_HOSTED_BUILD?<p className="professional-notice">Private professional records are unavailable in the closed hosted pilot. Use the local workspace for your own records.</p>:<>
+  {hostedFeatureUnavailable("professional-records")?<p className="professional-notice">Private professional records are unavailable in the closed hosted pilot. Use the local workspace for your own records.</p>:<>
    {notice&&<p className="professional-notice" role="status">{notice}</p>}{error&&<p className="professional-error" role="alert">{error}</p>}
    {loading?<p role="status">Loading private professional records…</p>:view&&<><div className="professional-actions"><span className="professional-muted">{view.entries.length} / 20 saved records</span><button type="button" className="professional-primary" disabled={busy||blocked||!!draft||view.entries.length>=20} onClick={()=>setDraft(newProfessionalEntry())}><Plus size={16}/> Add record</button><button type="button" className="professional-button" disabled={busy||blocked||!view.entries.length} onClick={clear}>Clear all records</button></div><RecordsList view={view} onEdit={entry=>{if(!draft||window.confirm("Discard unsaved record edits?"))setDraft({...entry,skills:[...entry.skills]});}} onDelete={remove} busy={busy} blocked={blocked}/></>}
    {!loading&&<button type="button" className="professional-button self-start" disabled={busy} onClick={reload}><RefreshCw size={15}/> Reload records</button>}

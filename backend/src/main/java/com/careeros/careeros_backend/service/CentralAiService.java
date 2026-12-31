@@ -50,16 +50,21 @@ public class CentralAiService {
     }
     private CentralAiPolicy.Configuration config(){return policy.current().orElseThrow(CentralAiQuota::unavailable);}
     private void localOnly(){if(policy.hosted()||!policy.localRelease())throw CentralAiQuota.unavailable();}
-    private void reviewRelease(OwnerScope.Identity owner){if(policy.hosted()){if(!policy.hostedValidationFor(owner.email()))throw CentralAiQuota.unavailable();}else localOnly();}
+    private void reviewRelease(OwnerScope.Identity owner){if(policy.hosted()){if(policy.fullInviteConfigured()){if(owner.legacyUnboundAllowed()||!policy.fullInviteFor(owner.email())||!policy.fullInviteOwner(fresh(owner)))throw CentralAiQuota.unavailable();}else if(!policy.hostedValidationFor(owner.email()))throw CentralAiQuota.unavailable();}else localOnly();}
+    private void dispatchRelease(OwnerScope.Identity owner){reviewRelease(owner);if(policy.fullInviteConfigured()&&!policy.fullGroqFor(owner.email()))throw CentralAiQuota.unavailable();}
     private void hostedFixture(Input input){
         if(!policy.hosted())return;
+        if(policy.fullInviteConfigured()){
+            if(input.includeProfile()||input.regenerate()||input.feature()!=Feature.COPILOT||input.includeFeatureContext()||input.referenceId()!=null||input.referenceRevision()!=null||input.referenceVersion()!=null||input.priorResultId()!=null||input.priorRevision()!=null||input.priorSummary()!=null||input.threadId()!=null||input.threadRevision()!=null||input.threadSummary()!=null)throw CentralAiQuota.unavailable();
+            return;
+        }
         if(!com.careeros.careeros_backend.config.HostedValidationPolicy.QUESTION.equals(input.question())||!"ENGLISH".equals(input.language())||input.includeProfile()||input.regenerate()||input.feature()!=Feature.COPILOT||input.includeFeatureContext()||
             input.referenceId()!=null||input.referenceRevision()!=null||input.referenceVersion()!=null||input.priorResultId()!=null||input.priorRevision()!=null||input.priorSummary()!=null||input.threadId()!=null||input.threadRevision()!=null||input.threadSummary()!=null)
             throw CentralAiQuota.unavailable();
     }
-    private void fresh(OwnerScope.Identity owner){if(users.findById(owner.accountId()).filter(owner::matches).isEmpty())throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Verified account changed. Sign in again.");}
+    private com.careeros.careeros_backend.model.User fresh(OwnerScope.Identity owner){return users.findById(owner.accountId()).filter(owner::matches).orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Verified account changed. Sign in again."));}
     private Prompt build(OwnerScope.Identity owner,CentralAiPolicy.Configuration c,Input input){
-        reviewRelease(owner);hostedFixture(input);
+        dispatchRelease(owner);hostedFixture(input);
         var profile=input.includeProfile()?OwnedStudentRecords.profile(profiles,owner.email()).orElse(null):null;
         Map<String,Object> context=input.includeFeatureContext()?featureContext.build(owner,input):Map.of();
         Map<String,Object> prior=Map.of();
@@ -122,7 +127,7 @@ public class CentralAiService {
         return new View(row.getResultId(),row.getRevision(),status,CentralAiPolicy.PROVIDER,row.getModel(),row.getGeneratedAt(),row.getUpdatedAt(),row.getAnswer(),hit,message,feature(row),row.getPromptVersion());
     }
     public Preview preview(String email,PreviewRequest request){
-        var owner=OwnerScope.require(email);reviewRelease(owner);var c=config();integrity.require();var p=build(owner,c,input(request));
+        var owner=OwnerScope.require(email);dispatchRelease(owner);var c=config();integrity.require();var p=build(owner,c,input(request));
         var previous=find(owner,p.fingerprint());Instant expiry=Instant.now().plusSeconds(300);
         return new Preview(p.input().operationId(),p.input().question(),p.input().language(),p.input().includeProfile(),p.input().regenerate(),p.systemInstruction(),p.userPayload(),
             token(previewSecret,p,expiry),expiry,CentralAiPolicy.PROVIDER,c.model(),previous!=null&&!Boolean.TRUE.equals(previous.getHidden())&&previous.getAnswer()!=null&&!p.input().regenerate(),
@@ -131,7 +136,7 @@ public class CentralAiService {
     public List<View> list(String email){
         var owner=OwnerScope.require(email);reviewRelease(owner);
         var rows=mongo.find(Query.query(scope(owner)).with(Sort.by(Sort.Direction.DESC,"updatedAt")).limit(MAX_RESULTS+1),AiCopilotRecord.class);
-        if(rows.size()>MAX_RESULTS||rows.stream().map(AiCopilotRecord::getFingerprint).distinct().count()!=rows.size())throw CentralAiQuota.unavailable();
+        if(rows.size()>MAX_RESULTS||rows.stream().map(AiCopilotRecord::getFingerprint).distinct().count()!=rows.size()||policy.fullInviteConfigured()&&rows.stream().anyMatch(row->!Feature.COPILOT.name().equals(feature(row))))throw CentralAiQuota.unavailable();
         return rows.stream().map(row->checked(owner,row)).filter(row->!Boolean.TRUE.equals(row.getHidden())).map(row->view(row,false)).toList();
     }
     private Lease lease(OwnerScope.Identity owner,CentralAiPolicy.Configuration c,Prompt p){
@@ -169,7 +174,7 @@ public class CentralAiService {
         }
     }
     public View generate(String email,GenerateRequest request){
-        var owner=OwnerScope.require(email);reviewRelease(owner);var c=config();integrity.require();var p=build(owner,c,input(request));
+        var owner=OwnerScope.require(email);dispatchRelease(owner);var c=config();integrity.require();var p=build(owner,c,input(request));
         verifyToken(previewSecret,p,request.previewToken(),Instant.now());
         Lease lease=lease(owner,c,p);if(!lease.acquired())return view(lease.row(),lease.cacheHit());
         AiCopilotRecord row=lease.row();
@@ -202,10 +207,10 @@ public class CentralAiService {
         return view(changed,false);
     }
     public void delete(String email,String id,Long expectedRevision){
-        var owner=OwnerScope.require(email);localOnly();if(!InterviewPracticeState.validUuid(id)||expectedRevision==null||expectedRevision<1||expectedRevision>MAX_REVISION)throw invalid();
+        var owner=OwnerScope.require(email);if(policy.fullInviteConfigured())reviewRelease(owner);else localOnly();if(!InterviewPracticeState.validUuid(id)||expectedRevision==null||expectedRevision<1||expectedRevision>MAX_REVISION)throw invalid();
         synchronized(lock(owner)){
             fresh(owner);var row=mongo.findOne(byResult(owner,id),AiCopilotRecord.class);
-            if(row==null||!valid(owner,row)||!id.equals(row.getResultId())||Boolean.TRUE.equals(row.getHidden()))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Private AI result not found.");
+            if(row==null||!valid(owner,row)||!id.equals(row.getResultId())||Boolean.TRUE.equals(row.getHidden())||policy.fullInviteConfigured()&&!Feature.COPILOT.name().equals(feature(row)))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Private AI result not found.");
             if(!expectedRevision.equals(row.getRevision()))throw new ResponseStatusException(HttpStatus.CONFLICT,"AI result changed; refresh first.");
             String status=displayed(row);
             if("IN_PROGRESS".equals(status))throw new ResponseStatusException(HttpStatus.CONFLICT,"Wait until the active generation is resolved.");

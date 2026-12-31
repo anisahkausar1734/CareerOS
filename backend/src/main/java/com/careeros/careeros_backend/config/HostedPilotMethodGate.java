@@ -28,7 +28,7 @@ public class HostedPilotMethodGate implements WebMvcConfigurer {
                 if(handler instanceof HandlerMethod m){
                     String controller=m.getBeanType().getSimpleName(),method=m.getMethod().getName();
                     if(beta.enabled()){
-                        if(!HostedBetaGate.allowMethod(beta,controller,method))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Invite-only beta method unavailable");
+                        if(!(beta.full()?HostedFullInviteGate.allowMethod(beta,controller,method):HostedBetaGate.allowMethod(beta,controller,method)))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Invite-only beta method unavailable");
                         return true;
                     }
                     if(validation.enabled()){

@@ -40,7 +40,7 @@ final class ReleaseModePolicy {
             SessionValidationPolicy.requireValidationBuild();
         }
         SyntheticErasurePolicy privacyValidation=SyntheticErasurePolicy.from(env);
-        String expected=beta.enabled()?"hosted-invite-beta":validation.integration()?"hosted-integration-validation":validation.mail()?"hosted-mail-validation":hosted?"hosted-synthetic":mailValidation?"mail-validation":sessionValidation.enabled()?"session-validation":privacyValidation.enabled()?"privacy-validation":"local";
+        String expected=beta.enabled()?(beta.full()?"hosted-invite-full":"hosted-invite-beta"):validation.integration()?"hosted-integration-validation":validation.mail()?"hosted-mail-validation":hosted?"hosted-synthetic":mailValidation?"mail-validation":sessionValidation.enabled()?"session-validation":privacyValidation.enabled()?"privacy-validation":"local";
         String requested=env.getProperty("careeros.release.mode",expected).strip().toLowerCase(Locale.ROOT);
         if(!expected.equals(requested))throw new IllegalStateException("CareerOS supports only local, isolated validation, or closed hosted-synthetic release modes");
         if(!hosted&&java.util.Arrays.asList(env.getActiveProfiles()).contains("hosted-pilot"))

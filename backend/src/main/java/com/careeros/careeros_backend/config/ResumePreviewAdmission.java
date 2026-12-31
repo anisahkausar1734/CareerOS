@@ -22,15 +22,19 @@ final class ResumePreviewAdmission {
         return "POST".equals(r.getMethod())&&(PATH.equals(r.getRequestURI())||PATH.equals(r.getServletPath())||editable(r.getRequestURI())||editable(r.getServletPath())||additional(r)||primary(r));
     }
     static final class Early extends OncePerRequestFilter {
-        private final boolean closed,primaryClosed;
+        private final boolean closed,primaryClosed,fullInvite;
         Early(boolean closed){this(closed,closed);}
-        Early(boolean closed,boolean primaryClosed){this.closed=closed;this.primaryClosed=primaryClosed;}
+        Early(boolean closed,boolean primaryClosed){this(closed,primaryClosed,false);}
+        Early(boolean closed,boolean primaryClosed,boolean fullInvite){this.closed=closed;this.primaryClosed=primaryClosed;this.fullInvite=fullInvite;}
         @Override protected boolean shouldNotFilter(HttpServletRequest r){return !preview(r);}
         @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)throws IOException,ServletException{
             res.setHeader("Cache-Control","no-store");
             // Deny isolated/hosted modes and missing header BEFORE multipart parameter
             // resolution. Spring Security still verifies the actual CSRF token.
-            if((primary(req)?primaryClosed:closed)||req.getHeader("X-CSRF-TOKEN")==null||req.getHeader("X-CSRF-TOKEN").isBlank()){res.setStatus(403);return;}
+            boolean ownUpload=primary(req)||additional(req);
+            boolean saved= (PATH+"/editable-saved").equals(req.getRequestURI()) || (PATH+"/editable-saved").equals(req.getServletPath());
+            boolean allowedFull=fullInvite&&(saved||(ownUpload&&HostedFullInviteGate.consent(req)));
+            if(((primary(req)?primaryClosed:closed)&&!allowedFull)||req.getHeader("X-CSRF-TOKEN")==null||req.getHeader("X-CSRF-TOKEN").isBlank()){res.setStatus(403);return;}
             if(req.getContentLengthLong()>3L*1024*1024){res.setStatus(400);return;}
             chain.doFilter(req,res);
         }

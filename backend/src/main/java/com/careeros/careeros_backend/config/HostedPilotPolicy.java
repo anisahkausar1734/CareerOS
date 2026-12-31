@@ -61,7 +61,7 @@ public record HostedPilotPolicy(boolean enabled, String origin, String host, Hos
             String dbHost=db.getHost(), userInfo=db.getRawUserInfo(), path=db.getRawPath();
             if(!"mongodb+srv".equals(db.getScheme())||dbHost==null||!dbHost.matches("[a-z0-9][a-z0-9.-]*\\.mongodb\\.net")||
                 userInfo==null||userInfo.indexOf(':')<=0||userInfo.endsWith(":")||db.getPort()!=-1||db.getRawFragment()!=null||
-                path==null||!path.matches(beta.enabled()?HostedBetaPolicy.DATABASE_PATTERN:validation.integration()?"/careeros_hosted_synthetic_v_[a-z0-9_]{3,10}":"/careeros_hosted_synthetic_[a-z0-9_]{3,40}"))throw new IllegalArgumentException();
+                path==null||!path.matches(beta.enabled()?beta.databasePattern():validation.integration()?"/careeros_hosted_synthetic_v_[a-z0-9_]{3,10}":"/careeros_hosted_synthetic_[a-z0-9_]{3,40}"))throw new IllegalArgumentException();
             String query=db.getRawQuery();
             Set<String> allowedOptions=Set.of("retrywrites","w","authsource","appname","maxpoolsize","minpoolsize","serverselectiontimeoutms","connecttimeoutms","sockettimeoutms","timeoutms","tls","ssl");
             Set<String> seen=new HashSet<>();

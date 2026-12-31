@@ -18,8 +18,9 @@ public class PrivacyController {
     private final Environment env;
     public PrivacyController(LocalPrivacyService privacy,AttemptLimiter limiter,Environment env){this.privacy=privacy;this.limiter=limiter;this.env=env;}
     @GetMapping("/export") public ResponseEntity<Map<String,Object>> exportOwn(){
-        boolean beta=HostedBetaPolicy.from(env).enabled();
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("Content-Disposition","attachment; filename="+(beta?"careeros-beta-data.json":"careeros-local-data.json")).body(beta?privacy.exportBeta(AccountAccess.currentEmail()):privacy.export(AccountAccess.currentEmail()));
+        var beta=HostedBetaPolicy.from(env);
+        boolean full=beta.full();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("Content-Disposition","attachment; filename="+(full?"careeros-full-data.json":beta.enabled()?"careeros-beta-data.json":"careeros-local-data.json")).body(full?privacy.exportFull(AccountAccess.currentEmail()):beta.enabled()?privacy.exportBeta(AccountAccess.currentEmail()):privacy.export(AccountAccess.currentEmail()));
     }
     public record EraseRequest(String currentPassword,String confirmation){@Override public String toString(){return "EraseRequest[redacted]";}}
     @PostMapping("/erase") public ResponseEntity<Map<String,String>> eraseOwn(@RequestBody EraseRequest req,HttpServletRequest request,HttpServletResponse response){

@@ -35,7 +35,30 @@ public class CentralAiPolicy {
     }
     boolean hostedValidation(){return hostedSmoke().isPresent();}
     boolean hostedValidationFor(String email){return hostedSmoke().filter(v->v.account().equals(email)).isPresent();}
-    boolean availableRelease(){return hostedValidation()||!hosted()&&localRelease()&&"local".equals(env.getProperty("careeros.release.mode","local"));}
+    /** The private deterministic workspace is intentionally distinct from all
+     * external provider release decisions. Never use this for AI or provider
+     * transport, preview, generation, or hosted synthetic fixtures. */
+    private Optional<com.careeros.careeros_backend.config.HostedBetaPolicy> fullInvitePolicy(){
+        if(!hosted())return Optional.empty();
+        try{var beta=com.careeros.careeros_backend.config.HostedPilotPolicy.from(env).beta();
+            return beta.enabled()&&beta.full()&&beta.active()?Optional.of(beta):Optional.empty();
+        }catch(RuntimeException invalid){return Optional.empty();}
+    }
+    boolean fullInvite(){return fullInvitePolicy().isPresent();}
+    // Unlike active capability, a configured full profile remains identifiable
+    // after expiry or invalidation and must never fall back to closed pilot.
+    boolean fullInviteConfigured(){
+        try{return env.getProperty("careeros.full-invite.enabled",Boolean.class,false)||
+            Arrays.asList(env.getActiveProfiles()).contains("hosted-invite-full")||
+            "hosted-invite-full".equals(env.getProperty("careeros.release.mode",""));}
+        catch(RuntimeException invalid){return true;}
+    }
+    boolean fullInviteFor(String email){return fullInvitePolicy().filter(beta->beta.permitsAddress(email)).isPresent();}
+    boolean privateWorkspaceRelease(String email){return hosted()?fullInviteFor(email):localRelease();}
+    boolean fullInviteOwner(com.careeros.careeros_backend.model.User user){return fullInvitePolicy().filter(beta->beta.permitsFullAccount(user)).isPresent();}
+    boolean fullGroq(){return fullInvitePolicy().filter(beta->beta.providerActive("groq")).isPresent();}
+    boolean fullGroqFor(String email){return fullInvitePolicy().filter(beta->beta.providerActive("groq")&&beta.permitsAddress(email)).isPresent();}
+    boolean availableRelease(){return hostedValidation()||fullGroq()||!hosted()&&localRelease()&&"local".equals(env.getProperty("careeros.release.mode","local"));}
     Optional<Configuration> current(){
         try{
             if(!availableRelease()||!yes("enabled")||!yes("free-account-verified")||
@@ -45,6 +68,7 @@ public class CentralAiPolicy {
             Instant now=clock.instant(),verified=Instant.parse(required("verified-at"));
             if(verified.isAfter(now)||!verified.atOffset(ZoneOffset.UTC).toLocalDate().equals(now.atOffset(ZoneOffset.UTC).toLocalDate())||verified.plus(Duration.ofHours(24)).isBefore(now))return Optional.empty();
             String reviewed=env.getProperty(PREFIX+"unblock-reviewed-at","");
+            if(fullGroq()&&!reviewed.isBlank())return Optional.empty();
             Instant unblock=reviewed.isBlank()?null:Instant.parse(reviewed);
             if(unblock!=null&&(unblock.isAfter(now)||verified.isBefore(unblock)))return Optional.empty();
             int daily=(int)number("daily-request-cap",1,10),monthly=(int)number("monthly-request-cap",1,100),user=(int)number("user-daily-request-cap",1,2);

@@ -26,6 +26,8 @@ public class JSearchBudget {
     private final Policy policy;
     private final Clock clock;
     private final HostedValidationLedger handover;
+    private final HostedFullProviderLedgers fullLedgers;
+    private volatile boolean localFault;
 
     record Policy(long dailyCap,long cycleCap,Instant start,Instant end,long baselineUsed){
         boolean active(Instant now){return !now.isBefore(start)&&now.isBefore(end);}
@@ -47,15 +49,22 @@ public class JSearchBudget {
             @Value("${careeros.jsearch.cycle-cap:180}") String cycle,
             @Value("${careeros.jsearch.cycle-start:}") String start,
             @Value("${careeros.jsearch.cycle-end:}") String end,
-            @Value("${careeros.jsearch.cycle-used:}") String used,HostedValidationLedger handover){
-        this(mongo,Policy.parse(daily,cycle,start,end,used),Clock.systemUTC(),handover);
+            @Value("${careeros.jsearch.cycle-used:}") String used,HostedValidationLedger handover,HostedFullProviderLedgers fullLedgers){
+        this(mongo,Policy.parse(daily,cycle,start,end,used),Clock.systemUTC(),handover,fullLedgers);
     }
     JSearchBudget(MongoTemplate mongo,Policy policy,Clock clock){this(mongo,policy,clock,null);}
-    JSearchBudget(MongoTemplate mongo,Policy policy,Clock clock,HostedValidationLedger handover){this.mongo=mongo;this.policy=policy;this.clock=clock;this.handover=handover;}
-    public boolean configured(){return policy!=null&&policy.active(clock.instant());}
+    JSearchBudget(MongoTemplate mongo,Policy policy,Clock clock,HostedValidationLedger handover){this(mongo,policy,clock,handover,null);}
+    JSearchBudget(MongoTemplate mongo,Policy policy,Clock clock,HostedValidationLedger handover,HostedFullProviderLedgers fullLedgers){this.mongo=mongo;this.policy=policy;this.clock=clock;this.handover=handover;this.fullLedgers=fullLedgers;}
+    public boolean fullInviteConfigured(){return fullLedgers!=null&&fullLedgers.fullConfigured();}
+    private HostedValidationLedger selected(){return fullLedgers==null?handover:fullLedgers.select("jsearch",handover);}
+    public boolean configured(){
+        if(policy==null||!policy.active(clock.instant()))return false;
+        if(fullLedgers!=null&&fullLedgers.fullConfigured())try{selected().requireProvider("jsearch",clock.instant());}catch(RuntimeException unavailable){return false;}
+        return true;
+    }
     int dailyCap(){return policy==null?(int)DAILY_CAP:(int)policy.dailyCap();}
     int cycleCap(){return policy==null?(int)CYCLE_CAP:(int)policy.cycleCap();}
-    private Policy current(){if(!configured())throw unknown();return policy;}
+    private Policy current(){if(policy==null||!policy.active(clock.instant()))throw unknown();return policy;}
     private static Query byId(String id){return Query.query(Criteria.where("_id").is(id));}
     private static Query cycleQuery(Policy p){return Query.query(Criteria.where("_id").is(LEDGER).and("start").is(Date.from(p.start())).and("end").is(Date.from(p.end())));}
     private static Long nonnegative(Object value,long max){
@@ -67,7 +76,7 @@ public class JSearchBudget {
             &&Date.from(p.end()).equals(row.get("end"));
     }
     private static long validated(Document row,Policy p){
-        if(!exact(row,p)||!(row.get("blocked") instanceof Boolean))throw unknown();
+        if(!exact(row,p)||!(row.get("blocked") instanceof Boolean)||row.get("pendingId")!=null||row.get("pendingAt")!=null)throw unknown();
         Long count=nonnegative(row.get("count"),200);
         if(count==null)throw unknown();
         return count;
@@ -101,8 +110,8 @@ public class JSearchBudget {
             // Never allow a changed/overlapping anchor to reset a live ledger.
             if(row==null||!LEDGER.equals(row.get("_id"))||!(row.get("start") instanceof Date oldStart)||!(row.get("end") instanceof Date oldEnd)
                 ||!oldStart.before(oldEnd)||oldEnd.toInstant().isAfter(p.start())||clock.instant().isBefore(oldEnd.toInstant())
-                ||nonnegative(row.get("count"),200)==null||!(row.get("blocked") instanceof Boolean))throw unknown();
-            Query previous=Query.query(Criteria.where("_id").is(LEDGER).and("start").is(oldStart).and("end").is(oldEnd));
+                ||nonnegative(row.get("count"),200)==null||!(row.get("blocked") instanceof Boolean)||row.get("pendingId")!=null||row.get("pendingAt")!=null)throw unknown();
+            Query previous=Query.query(Criteria.where("_id").is(LEDGER).and("start").is(oldStart).and("end").is(oldEnd).and("pendingId").is(null).and("pendingAt").is(null));
             var result=mongo.updateFirst(previous,new Update().set("start",Date.from(p.start())).set("end",Date.from(p.end()))
                 .set("count",historical(p)).set("blocked",false),Document.class,COLLECTION);
             if(!result.wasAcknowledged())throw unknown();
@@ -118,19 +127,25 @@ public class JSearchBudget {
         }
         return row;
     }
-    public void reserve(){
+    /** Existing reviewed local/synthetic path. Full invite must use the
+     * pending lifecycle so an omitted completion cannot authorize a call. */
+    public void reserve(){reserveInternal(false);}
+    public String reserveForRequest(){return reserveInternal(true);}
+    private String reserveInternal(boolean durable){
+        if(localFault||fullInviteConfigured()!=durable)throw unknown();
         Policy p=current();
         String day=LocalDate.now(clock.withZone(ZoneOffset.UTC)).toString();
         try{
-            boolean hosted=handover!=null&&handover.enabled();
+            HostedValidationLedger ledgerScope=selected();
+            boolean hosted=ledgerScope!=null&&ledgerScope.enabled();
             long dayFloor=0,cycleFloor=0,dayCap=p.dailyCap(),cycleCap=p.cycleCap();
             Document ledger,dayRow;
             if(hosted){
-                handover.requireProvider("jsearch",clock.instant());
+                ledgerScope.requireProvider("jsearch",clock.instant());
                 ledger=readCycle();dayRow=mongo.findOne(byId(day),Document.class,COLLECTION);
-                handover.requireJsearch(ledger,dayRow,p,clock.instant());
-                dayFloor=handover.jsearchDailyFloor();cycleFloor=handover.jsearchCycleFloor();
-                dayCap=handover.jsearchDailyCap(dayCap);cycleCap=handover.jsearchCycleCap(cycleCap);
+                ledgerScope.requireJsearch(ledger,dayRow,p,clock.instant());
+                dayFloor=ledgerScope.jsearchDailyFloor();cycleFloor=ledgerScope.jsearchCycleFloor();
+                dayCap=ledgerScope.jsearchDailyCap(dayCap);cycleCap=ledgerScope.jsearchCycleCap(cycleCap);
             }else{
                 ledger=ensureCycle(p);
                 if(Boolean.TRUE.equals(ledger.get("blocked"))||validated(ledger,p)>=p.cycleCap())throw cycleUsed();
@@ -148,22 +163,41 @@ public class JSearchBudget {
                 if(used!=null&&used>=dayCap)throw new JSearchException(HttpStatus.TOO_MANY_REQUESTS,"Today's free search budget is used. Try again tomorrow UTC.");
                 throw unknown();
             }
-            Query available=cycleQuery(p).addCriteria(Criteria.where("count").gte(cycleFloor).lt(cycleCap).and("blocked").is(false));
-            var cycleReserved=mongo.updateFirst(available,new Update().inc("count",1L),Document.class,COLLECTION);
+            Query available=cycleQuery(p).addCriteria(Criteria.where("count").gte(cycleFloor).lt(cycleCap).and("blocked").is(false)
+                .and("pendingId").is(null).and("pendingAt").is(null));
+            String reservation=durable?java.util.UUID.randomUUID().toString():null;
+            Update charge=new Update().inc("count",1L);
+            if(durable)charge.set("pendingId",reservation).set("pendingAt",Date.from(clock.instant()));
+            var cycleReserved=mongo.updateFirst(available,charge,Document.class,COLLECTION);
             if(!cycleReserved.wasAcknowledged()||cycleReserved.getModifiedCount()!=1L){
                 Document stored=readCycle();long count=validated(stored,p);
                 if(Boolean.TRUE.equals(stored.get("blocked"))||count>=cycleCap)throw cycleUsed();
                 throw unknown();
             }
             if(!p.active(clock.instant())||!day.equals(LocalDate.now(clock.withZone(ZoneOffset.UTC)).toString()))throw unknown();
-            if(hosted)handover.requireProvider("jsearch",clock.instant());
+            if(hosted)ledgerScope.requireProvider("jsearch",clock.instant());
+            return reservation;
         }catch(JSearchException known){throw known;}
         catch(RuntimeException failure){throw unknown();}
+    }
+    /** Complete one exact full-scope cycle reservation. No active-window
+     * requirement on completion: a response after expiry must still preserve
+     * the charged counter and record any provider restriction. */
+    public void completeRequest(String reservation,boolean block){
+        if(!fullInviteConfigured()||policy==null||!InterviewPracticeState.validUuid(reservation))throw unknown();
+        selected();
+        try{
+            Update update=new Update().unset("pendingId").unset("pendingAt");
+            if(block)update.set("blocked",true);
+            var result=mongo.updateFirst(cycleQuery(policy).addCriteria(Criteria.where("pendingId").is(reservation)),update,Document.class,COLLECTION);
+            if(!result.wasAcknowledged()||result.getModifiedCount()!=1L)throw unknown();
+        }catch(RuntimeException failure){localFault=true;throw unknown();}
     }
     /** Provider portal 429 means its free monthly quota may be exhausted.
      * Persist a shared block for the verified interval; never retry. */
     public Instant blockAfterProvider429(){
         Policy p=current();
+        if(fullLedgers!=null&&fullLedgers.fullConfigured())selected(); // resolve even after provider expiry
         try{
             var result=mongo.updateFirst(cycleQuery(p),new Update().set("blocked",true),Document.class,COLLECTION);
             if(!result.wasAcknowledged()||result.getMatchedCount()!=1)throw unknown();

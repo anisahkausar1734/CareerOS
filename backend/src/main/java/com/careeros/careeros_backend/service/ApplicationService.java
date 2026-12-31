@@ -24,12 +24,15 @@ public class ApplicationService {
     private final MongoTemplate mongo;
     @org.springframework.beans.factory.annotation.Value("${careeros.hosted-pilot.enabled:false}")
     private boolean hostedPilot;
-    private void requireRequirementsLocal(ApplicationRequest request){
-        if(hostedPilot&&(request.has("requirements")||request.hasAdvancedDetails()))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Closed synthetic hosted pilot: private tracker details editing unavailable");
+    @org.springframework.beans.factory.annotation.Autowired
+    private CentralAiPolicy workspacePolicy;
+    private boolean fullInviteFor(String email){return workspacePolicy!=null&&workspacePolicy.fullInviteFor(email);}
+    private void requireRequirementsLocal(ApplicationRequest request,String email){
+        if(hostedPilot&&!fullInviteFor(email)&&(request.has("requirements")||request.hasAdvancedDetails()))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Closed synthetic hosted pilot: private tracker details editing unavailable");
     }
     public Application addApplication(ApplicationRequest request){
         OwnerScope.Identity scope=OwnerScope.require(request.getEmail());
-        requireRequirementsLocal(request);
+        requireRequirementsLocal(request,scope.email());
         Application a=Application.builder().email(scope.email()).ownerAccountId(scope.accountId()).savedDate(LocalDate.now()).build();
         apply(a,request);
         ApplicationLifecycle.initialize(a,request);
@@ -43,6 +46,7 @@ public class ApplicationService {
             boolean sameManual=source==null&&a.getListingUrl()==null&&previous.getListingId()==null&&previous.getListingUrl()==null&&a.getCompany().equalsIgnoreCase(previous.getCompany())&&a.getRole().equalsIgnoreCase(previous.getRole());
             if(sameSource||sameLink||sameManual)throw conflict();
         }
+        if(FullInviteCreationBudget.active(workspacePolicy,scope))FullInviteCreationBudget.reserve(mongo,scope,FullInviteCreationBudget.APPLICATIONS,own.size());
         if(source==null)return applicationRepository.insert(a);
         // Same account/listing ID has one deterministic primary key, even across concurrent saves.
         a.setId("listing-"+digest(scope.accountId(),source));
@@ -51,7 +55,7 @@ public class ApplicationService {
     public Application editApplication(String email,String id,ApplicationRequest request){
         OwnerScope.Identity scope=OwnerScope.require(email);
         Application a=owned(scope,id);
-        requireRequirementsLocal(request);
+        requireRequirementsLocal(request,scope.email());
         if(request.getEmail()!=null)AccountAccess.ownOrReject(request.getEmail());
         long revision=ApplicationLifecycle.expected(a,request.getExpectedRevision(),request.hasLifecycleFields());
         Application candidate=new Application();apply(candidate,request);
@@ -84,10 +88,15 @@ public class ApplicationService {
         a.setApplicationDate(date);a.setUpdatedDate(LocalDate.now());
     }
     public List<Application> getApplications(String email){return list(OwnerScope.require(email)).stream().map(this::visible).toList();}
-    /** Hosted exposes only prior synthetic tracker fields even if a local-only
-     * field were unexpectedly present in a record. Never mutate the stored row. */
+    /** Closed hosted mode exposes only prior synthetic tracker fields. Full
+     * invite mode permits the already-authorized owner to see advanced private
+     * details; never mutate the stored row. */
     public Application visible(Application a){
         if(!hostedPilot)return a;
+        if(fullInviteFor(a.getEmail())){
+            var owner=OwnerScope.require(a.getEmail());
+            if(owner.accountId().equals(a.getOwnerAccountId()))return a;
+        }
         return Application.builder().id(a.getId()).email(a.getEmail()).ownerAccountId(a.getOwnerAccountId())
             .company(a.getCompany()).role(a.getRole()).status(a.getStatus()).applicationDate(a.getApplicationDate()).notes(a.getNotes())
             .listingId(a.getListingId()).listingUrl(a.getListingUrl()).savedDate(a.getSavedDate()).updatedDate(a.getUpdatedDate())
@@ -96,8 +105,11 @@ public class ApplicationService {
             .tags(a.getTags()).pinned(a.getPinned()).reminderLeadDays(a.getReminderLeadDays()).build();
     }
     private List<Application> list(OwnerScope.Identity scope){
-        return applicationRepository.findAllOwned(scope.email(),ScopedPortfolioApplicationQueries.owners(scope)).stream()
-                .filter(a->scope.email().equals(a.getEmail())&&scope.canAccess(a.getOwnerAccountId())).toList();
+        boolean full=FullInviteCreationBudget.active(workspacePolicy,scope);
+        List<Application> rows=full?FullInviteCreationBudget.boundedList(mongo,scope,Application.class,FullInviteCreationBudget.APPLICATIONS):
+            applicationRepository.findAllOwned(scope.email(),ScopedPortfolioApplicationQueries.owners(scope));
+        if(full&&rows.stream().anyMatch(a->a==null||!scope.email().equals(a.getEmail())||!scope.accountId().equals(a.getOwnerAccountId())))throw FullInviteCreationBudget.unavailable();
+        return rows.stream().filter(a->scope.email().equals(a.getEmail())&&scope.canAccess(a.getOwnerAccountId())).toList();
     }
     public void deleteApplication(String id){deleteApplication(id,null);}
     public void deleteApplication(String id,Long expectedRevision){
@@ -129,6 +141,7 @@ public class ApplicationService {
         return updated;
     }
     Application owned(OwnerScope.Identity scope,String id){
+        FullInviteCreationBudget.active(workspacePolicy,scope);
         PrivateRecordValidation.identifier(id);
         return applicationRepository.findOwnedById(scope.email(),id,ScopedPortfolioApplicationQueries.owners(scope))
                 .filter(a->id.equals(a.getId())&&scope.email().equals(a.getEmail())&&scope.canAccess(a.getOwnerAccountId())).orElseThrow(ApplicationService::missing);

@@ -1,5 +1,5 @@
 import axios from "axios";
-import {API_ORIGIN,IS_HOSTED_BUILD} from "../config/apiOrigin.js";
+import {API_ORIGIN,hostedFeatureUnavailable} from "../config/apiOrigin.js";
 import {getAccount} from "../services/session.js";
 import {getOpportunitySessionRevision} from "./opportunityHandoff.js";
 import {httpsUrlError} from "./inputValidation.js";
@@ -56,7 +56,7 @@ export function professionalRecordProjection(e){
  return {id,title,type,issuer,issueDate,expiryDate,skills};
 }
 export async function fetchProfessionalRecords({signal}={}){
- if(IS_HOSTED_BUILD)return null;
+ if(hostedFeatureUnavailable("professional-records"))return null;
  const account=getAccount(),generation=getOpportunitySessionRevision();
  if(!account)throw Error("No authenticated account");
  const {data}=await axios.get(professionalRecordsEndpoint,{signal,timeout:8000});

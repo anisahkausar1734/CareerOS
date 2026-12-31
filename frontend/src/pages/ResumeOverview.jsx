@@ -27,7 +27,7 @@ function DocumentArt(){
  </svg>;
 }
 function Tile({title,description,icon,tone,action,disabled}){return <button type="button" className="resume-overview-tile" disabled={disabled} onClick={action}><Icon icon={icon} tone={tone}/><strong>{title}</strong><span>{description}</span></button>;}
-export default function ResumeOverview({data,view,profile,profileStatus,projects,loading,rolePending,primaryRow,sessionReviews,busy,hosted,error,notice,onOpen,onNavigate,onDownload,onRetry,account,onPortfolioReview,onPortfolioReanalyze,onPortfolioRecords,onPortfolioRemoved,onPortfolioMutation}){
+export default function ResumeOverview({data,view,profile,profileStatus,projects,loading,rolePending,primaryRow,sessionReviews,busy,hosted,allowTemporary=!hosted,error,notice,onOpen,onNavigate,onDownload,onRetry,account,onPortfolioReview,onPortfolioReanalyze,onPortfolioRecords,onPortfolioRemoved,onPortfolioMutation}){
  const model=resumeOverviewModel({data,view,profile,profileStatus,loading,rolePending,hosted});
  const record=resumePortfolioRecord({data,view,loading,rolePending:false});
  const previous=sessionReviewFor(sessionReviews,primaryRow),lastScore=previous?.score;
@@ -35,7 +35,7 @@ export default function ResumeOverview({data,view,profile,profileStatus,projects
  const nav=path=>()=>onNavigate(path);
  const tiles=[
   {title:"ATS & job match",description:"Review known resume wording against a listing",icon:ScanText,tone:"mint",action:open("ats")},
-  ...(!hosted?[{title:"Review another Resume",description:"Temporary review with permission, not saved",icon:ShieldCheck,tone:"lavender",action:open("temporary")}]:[]),
+  ...(allowTemporary?[{title:"Review another Resume",description:"Temporary review with permission, not saved",icon:ShieldCheck,tone:"lavender",action:open("temporary")}]:[]),
   {title:"Resume Refinement",description:"Tailor your editable Resume draft for a role or opportunity",icon:PenLine,tone:"blue",action:open("draft")}
  ];
 

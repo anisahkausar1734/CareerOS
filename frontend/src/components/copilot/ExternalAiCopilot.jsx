@@ -1,8 +1,9 @@
 import {readAiResponseLanguage} from "../../utils/settingsPreferences.js";
+import FullInviteAiWorkspace from "./FullInviteAiWorkspace.jsx";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Sparkles,ChevronDown,ShieldCheck,RefreshCw,History,Trash2,ExternalLink,Eye} from "lucide-react";
 import axios from "axios";
-import {API_ORIGIN,IS_HOSTED_BUILD} from "../../config/apiOrigin.js";
+import {API_ORIGIN,IS_HOSTED_BUILD,isFullInvite,hostedFeatureUnavailable} from "../../config/apiOrigin.js";
 import {getAccount} from "../../services/session.js";
 import {RecordField,RecordNotice,field,primary,secondary} from "../private-records/RecordLayout.jsx";
 import {aiQuestionError,aiPriorSummaryError,validAiStatus,validAiPreview,validAiResult,aiRequestPayload,aiGenerationPayload,aiErrorMessage} from "../../utils/centralAiUi.js";
@@ -74,5 +75,5 @@ function ExternalWorkspace({account,initialFeature}){
 }
 export default function ExternalAiCopilot({active,account,requestedFeature}){
  const [open,setOpen]=useState(Boolean(aiFeatureSelector(requestedFeature)));
- return <details className="copilot-ai" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary><span className="copilot-ai-icon"><Sparkles size={19}/></span><div><h2 className="text-lg font-bold">Optional external AI guidance</h2><p className="copilot-ai-muted">Optional; local guidance stays available.</p></div><ChevronDown size={19}/></summary>{open&&active&&(IS_HOSTED_BUILD?<div className="copilot-ai-body"><span className="copilot-ai-label copilot-ai-warning">Unavailable in closed hosted pilot</span><p className="copilot-ai-muted">Use local Copilot. External AI and private saved AI responses are disabled in this synthetic pilot.</p></div>:<ExternalWorkspace account={account} initialFeature={requestedFeature}/>)}</details>;
+ return <details className="copilot-ai" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary><span className="copilot-ai-icon"><Sparkles size={19}/></span><div><h2 className="text-lg font-bold">Optional external AI guidance</h2><p className="copilot-ai-muted">Optional; local guidance stays available.</p></div><ChevronDown size={19}/></summary>{open&&active&&(isFullInvite()&&(!hostedFeatureUnavailable("provider-groq")||!hostedFeatureUnavailable("provider-groq-history"))?<FullInviteAiWorkspace account={account}/>:IS_HOSTED_BUILD?<div className="copilot-ai-body"><span className="copilot-ai-label copilot-ai-warning">{isFullInvite()?"Unavailable in invited evaluation":"Unavailable in closed hosted pilot"}</span><p className="copilot-ai-muted">{isFullInvite()?"Use local Copilot. External AI processing and saved external responses are unavailable in this evaluation.":"Use local Copilot. External AI and private saved AI responses are disabled in this synthetic pilot."}</p></div>:<ExternalWorkspace account={account} initialFeature={requestedFeature}/>)}</details>;
 }

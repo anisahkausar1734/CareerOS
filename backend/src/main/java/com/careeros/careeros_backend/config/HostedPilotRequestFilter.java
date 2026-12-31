@@ -12,7 +12,9 @@ import java.util.Set;
 final class HostedPilotRequestFilter extends OncePerRequestFilter {
     private static final Set<String> CLOSED_AUTH=Set.of("/api/auth/signup","/api/auth/verification/request","/api/auth/verification/confirm","/api/auth/password/reset/request","/api/auth/password/reset/confirm");
     private final HostedPilotPolicy policy;
-    HostedPilotRequestFilter(HostedPilotPolicy policy){this.policy=policy;}
+    private final FullInviteStartupReadiness fullReady;
+    HostedPilotRequestFilter(HostedPilotPolicy policy){this(policy,new FullInviteStartupReadiness());}
+    HostedPilotRequestFilter(HostedPilotPolicy policy,FullInviteStartupReadiness fullReady){this.policy=policy;this.fullReady=fullReady;}
     @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain next)throws ServletException,IOException {
         String path=request.getRequestURI(),method=request.getMethod();
         if (Set.of("/healthz","/readyz").contains(path)&&("GET".equals(method)||"HEAD".equals(method))) { next.doFilter(request,response);return; }
@@ -24,7 +26,8 @@ final class HostedPilotRequestFilter extends OncePerRequestFilter {
         // Origin validation applies to every unsafe method, even an encoded route alias.
         if(!Set.of("GET","HEAD","OPTIONS").contains(method)&&!policy.origin().equals(origin)){response.setStatus(403);return;}
         if(policy.beta().enabled()){
-            if(!HostedBetaGate.allowRequest(policy.beta(),request,response))return;
+            if(policy.beta().full()&&!fullReady.ready()){response.setHeader("Cache-Control","no-store");response.setStatus(503);return;}
+            if(!(policy.beta().full()?HostedFullInviteGate.allowRequest(policy.beta(),request,response):HostedBetaGate.allowRequest(policy.beta(),request,response)))return;
             next.doFilter(request,response);return;
         }
         if(policy.validation().enabled()){

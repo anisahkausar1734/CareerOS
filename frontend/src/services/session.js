@@ -52,9 +52,10 @@ export function configureClient(client) {
 configureClient(axios);
 export async function bootstrapSession() {
   // Remove the obsolete insecure prototype identity values; do not clear other app storage.
-  for (const key of ['email','fullName','role','token']) try { localStorage.removeItem(key); } catch {}
-  try { const r = await axios.get(`${authUrl}/me`); setAccount(r.data); return true; }
-  catch (e) { setAccount(null); if (e.response?.status===401 || e.response?.status===403) return true; throw e; }
+  for (const key of ['email','fullName','role','token']) try { localStorage.removeItem(key); } catch { /* Browser storage may be disabled. */ }
+  const started=generation;
+  try { const r = await axios.get(`${authUrl}/me`); if(started===generation)setAccount(r.data); return true; }
+  catch (e) { if(started===generation)setAccount(null); if (e.response?.status===401 || e.response?.status===403) return true; throw e; }
 }
 export async function logout() {
   try { await axios.post(`${authUrl}/logout`,{}); }

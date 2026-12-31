@@ -62,16 +62,17 @@ public class SecurityConfig {
         c.setAllowedHeaders(List.of("Content-Type","X-CSRF-TOKEN","Accept"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource(); source.registerCorsConfiguration("/api/**", c); return source;
     }
-    @Bean public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository repository, CsrfTokenRepository csrf, HostedPilotPolicy hosted) throws Exception {
+    @Bean public FullInviteStartupReadiness fullInviteStartupReadiness(){return new FullInviteStartupReadiness();}
+    @Bean public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository repository, CsrfTokenRepository csrf, HostedPilotPolicy hosted,FullInviteStartupReadiness fullReady) throws Exception {
         if (hosted.enabled()) {
             http.cors(c -> c.disable());
-            http.addFilterBefore(new HostedPilotRequestFilter(hosted), SecurityContextHolderFilter.class);
+            http.addFilterBefore(new HostedPilotRequestFilter(hosted,fullReady), SecurityContextHolderFilter.class);
             http.headers(h -> h
                 .addHeaderWriter(new StaticHeadersWriter("Strict-Transport-Security","max-age=86400"))
                 .addHeaderWriter(new StaticHeadersWriter("Referrer-Policy","no-referrer"))
                 .contentSecurityPolicy(c -> c.policyDirectives("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")));
         } else http.cors(Customizer.withDefaults());
-        http.addFilterBefore(new ResumePreviewAdmission.Early(hosted.enabled()||mailValidation||sessionValidation||privacyValidation||!"local".equalsIgnoreCase(releaseMode.strip()),hosted.enabled()||mailValidation||sessionValidation||(!"local".equalsIgnoreCase(releaseMode.strip())&&!(privacyValidation&&"privacy-validation".equalsIgnoreCase(releaseMode.strip())))),CsrfFilter.class);
+        http.addFilterBefore(new ResumePreviewAdmission.Early(hosted.enabled()||mailValidation||sessionValidation||privacyValidation||!"local".equalsIgnoreCase(releaseMode.strip()),hosted.enabled()||mailValidation||sessionValidation||(!"local".equalsIgnoreCase(releaseMode.strip())&&!(privacyValidation&&"privacy-validation".equalsIgnoreCase(releaseMode.strip()))),hosted.beta().full()),CsrfFilter.class);
         http.addFilterAfter(new ResumePreviewAdmission.Limit(),AuthorizationFilter.class);
         if(admissionEnabled)http.addFilterAfter(new OperationalAdmissionFilter(maxInflight,csrfSessions,aggregateLogging),SecurityContextHolderFilter.class);
         http

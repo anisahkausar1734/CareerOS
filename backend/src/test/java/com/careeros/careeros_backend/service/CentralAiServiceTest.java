@@ -64,6 +64,16 @@ class CentralAiServiceTest {
         when(policy.hostedValidationFor(EMAIL)).thenReturn(false);
         assertThrows(ResponseStatusException.class,()->service.list(EMAIL));
     }
+    @Test void fullInviteContextFreeConsentAndHistoryRemainPrivateAfterExpiry(){
+        when(policy.hosted()).thenReturn(true);when(policy.fullInviteConfigured()).thenReturn(true);when(policy.fullInviteFor(EMAIL)).thenReturn(true);when(policy.fullInviteOwner(owner)).thenReturn(true);when(policy.fullGroqFor(EMAIL)).thenReturn(true);
+        when(provider.call(any(),any())).thenReturn(answer());
+        var personal=new AiCopilotProtocol.PreviewRequest(UUID.randomUUID().toString(),"General career guidance","ENGLISH",true,false);
+        assertThrows(ResponseStatusException.class,()->service.preview(EMAIL,personal));assertThrows(ResponseStatusException.class,()->service.preview(EMAIL,request("General career guidance",true)));verifyNoInteractions(provider,quota,profiles,threads,featureContext);
+        var q=request("How should a student learn SQL?",false);var preview=service.preview(EMAIL,q);assertFalse(preview.includeProfile());assertFalse(preview.includeFeatureContext());assertTrue(preview.userPayload().contains("\"context\":{}"));verifyNoInteractions(provider,quota,profiles,threads,featureContext);
+        var result=service.generate(EMAIL,generate(q,preview));assertEquals("SUCCEEDED",result.status());verify(provider,times(1)).call(any(),any());
+        when(policy.fullGroqFor(EMAIL)).thenReturn(false);assertThrows(ResponseStatusException.class,()->service.preview(EMAIL,q));assertThrows(ResponseStatusException.class,()->service.generate(EMAIL,generate(q,preview)));assertEquals(1,service.list(EMAIL).size());service.delete(EMAIL,result.id(),result.revision());assertTrue(service.list(EMAIL).isEmpty());verify(provider,times(1)).call(any(),any());verifyNoInteractions(profiles,threads,featureContext);
+        when(policy.fullInviteFor(EMAIL)).thenReturn(false);assertThrows(ResponseStatusException.class,()->service.list(EMAIL));
+    }
     @Test void previewConsentThenCacheReuseNeverCallsTwice(){
         when(provider.call(any(),any())).thenReturn(answer());
         var request=request("Learn SQL",false);var preview=service.preview(EMAIL,request);

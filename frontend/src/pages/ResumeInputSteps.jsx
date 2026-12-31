@@ -2,14 +2,14 @@ import {useEffect,useState} from "react";
 import axios from "axios";
 import {FileText,Target,UserRound,ClipboardList,ShieldCheck} from "lucide-react";
 import {Link} from "react-router-dom";
-import {API_ORIGIN} from "../config/apiOrigin.js";
+import {API_ORIGIN,isFullInvite} from "../config/apiOrigin.js";
 import {getAccount} from "../services/session.js";
 import {portfolioEndpoint,portfolioRecords,portfolioFileName} from "../utils/resumePortfolio.js";
 import {REVIEW_PURPOSES,inputSummary} from "../utils/resumeInput.js";
 const card="career-panel resume-review-panel",btn="resume-review-button";
 export function StepTitle({number,icon:Icon,title,children}){return <header className="resume-input-step-title"><span className="resume-input-number">{number}</span><div><h2><Icon size={18} aria-hidden="true"/>{title}</h2>{children&&<p className="resume-review-muted">{children}</p>}</div></header>;}
 export function OwnershipChoices({personal,kind="other",onMine,onTemporary,onKind,hosted=false,disabled=false}){
- return <section className={card}><StepTitle number="2" icon={ShieldCheck} title="Whose Resume is this?">Your own documents can be saved privately. Other and reference documents are temporary and never added to your portfolio. Changing ownership starts a fresh selection and clears prior context.</StepTitle>
+ return <section className={card}><StepTitle number="2" icon={ShieldCheck} title="Whose Resume is this?">{isFullInvite()?"Your own documents can be saved privately. Other and reference documents are not available in this invited evaluation.":"Your own documents can be saved privately. Other and reference documents are temporary and never added to your portfolio. Changing ownership starts a fresh selection and clears prior context."}</StepTitle>
  <div className="resume-input-options" role="group" aria-label="Resume ownership"><button type="button" className={btn} aria-pressed={personal} disabled={disabled} onClick={onMine}>My Resume</button>{!hosted&&<><button type="button" className={btn} aria-pressed={!personal&&kind==="other"} disabled={disabled} onClick={()=>personal?onTemporary("other"):onKind("other")}>Someone else's Resume</button><button type="button" className={btn} aria-pressed={!personal&&kind==="sample"} disabled={disabled} onClick={()=>personal?onTemporary("sample"):onKind("sample")}>Sample / reference Resume</button></>}</div>
  {!personal&&kind==="independent"&&<p className="resume-review-muted">Independent review of your own document: no saved profile or projects used, no portfolio save.</p>}
  </section>;
@@ -31,7 +31,7 @@ export function ProfileInputCard({profile,status,projects,onIndependent,hosted,d
  return <section className={card}><StepTitle number="3" icon={UserRound} title="Candidate context">For this personal review, your recorded profile is used for guidance, never as proof of what the PDF contains.</StepTitle>
  {status==="loading"?<p role="status">Loading your recorded profile…</p>:profile?<div className="resume-input-facts"><span><strong>Academic year</strong>{profile.year}</span><span><strong>Field / degree</strong>{[profile.branch,profile.degree].filter(Boolean).join(" · ")||"Not recorded"}</span><span><strong>Career goal</strong>{profile.role||profile.goal||"Need guidance"}</span><span><strong>Practiced skills</strong>{profile.skills.length} recorded labels</span><span><strong>Project portfolio</strong>{projects?projects.active+" recorded projects":"Unavailable or not loaded"}</span></div>:<p className="resume-review-muted">Saved context is unavailable; no missing evidence is inferred.</p>}
  <div className="resume-review-actions"><Link className={btn} to="/profile/edit">Update profile</Link>{!hosted&&<button className={btn} type="button" disabled={disabled} onClick={onIndependent}>Review a new PDF without my profile</button>}</div>
- <p className="resume-review-muted">Profile changes are made only in your profile. Independent review is temporary and does not save a PDF; download a saved PDF first if you want to use it independently.</p></section>;
+ <p className="resume-review-muted">{isFullInvite()?"Profile changes are made only in your profile. Independent review is unavailable here.":"Profile changes are made only in your profile. Independent review is temporary and does not save a PDF; download a saved PDF first if you want to use it independently."}</p></section>;
 }
 export function PurposeChoices({value,onChange}){return <><StepTitle number="4" icon={Target} title="What do you want feedback for?">Quick general feedback is enough. Add a target only if it is useful.</StepTitle><div className="resume-input-purpose-grid" role="group" aria-label="Analysis purpose">{REVIEW_PURPOSES.map(x=><button key={x.value} type="button" className={btn+" resume-input-purpose"} aria-pressed={value===x.value} onClick={()=>onChange(x.value)}><strong>{x.label}</strong><small>{x.hint}</small></button>)}</div></>;}
 export function FinalInputSummary({summary,children,disabled=false,reason=""}){

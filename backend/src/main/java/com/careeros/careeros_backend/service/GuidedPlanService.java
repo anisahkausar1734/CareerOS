@@ -31,7 +31,7 @@ public class GuidedPlanService {
     }
     private static ResponseStatusException missing(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"Private career plan not found.");}
     private static ResponseStatusException conflict(){return new ResponseStatusException(HttpStatus.CONFLICT,"The saved career plan changed or its storage limit was reached. Refresh first.");}
-    private void localOnly(){if(policy.hosted()||!policy.localRelease())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Private saved plans are only available in the reviewed local workspace.");}
+    private void privateWorkspace(OwnerScope.Identity owner){if(!policy.privateWorkspaceRelease(owner.email()))throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Private saved plans are only available in a reviewed private workspace.");}
     private void fresh(OwnerScope.Identity owner){if(users.findById(owner.accountId()).filter(owner::matches).isEmpty())throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Verified account changed. Sign in again.");}
     private static void requireId(String id){if(!InterviewPracticeState.validUuid(id))throw invalid();}
     private static void requireRevision(Long value){if(value==null||value<1||value>MAX_REVISION)throw invalid();}
@@ -62,17 +62,17 @@ public class GuidedPlanService {
     }
     record ProgressCounts(int plans,int tasks,int completed){}
     ProgressCounts progressCounts(OwnerScope.Identity owner){
-        localOnly();var row=load(owner);if(row==null)return new ProgressCounts(0,0,0);
+        privateWorkspace(owner);var row=load(owner);if(row==null)return new ProgressCounts(0,0,0);
         int tasks=0,completed=0;
         for(var saved:row.getPlans()){var plan=decode(saved.planJson());tasks+=plan.tasks().size();completed+=(int)plan.tasks().stream().filter(t->"COMPLETED".equals(t.status())).count();}
         return new ProgressCounts(row.getPlans().size(),tasks,completed);
     }
     public List<View> list(String email){
-        var owner=OwnerScope.require(email);localOnly();var row=load(owner);if(row==null||row.getPlans().isEmpty())return List.of();
+        var owner=OwnerScope.require(email);privateWorkspace(owner);var row=load(owner);if(row==null||row.getPlans().isEmpty())return List.of();
         String current=context.current(owner);return row.getPlans().stream().map(x->view(x,current)).sorted(Comparator.comparing(View::updatedAt).reversed()).toList();
     }
     public View create(String email,CreateRequest request){
-        var owner=OwnerScope.require(email);localOnly();if(request==null)throw invalid();requireId(request.operationId());String payload=encode(request.plan());fresh(owner);
+        var owner=OwnerScope.require(email);privateWorkspace(owner);if(request==null)throw invalid();requireId(request.operationId());String payload=encode(request.plan());fresh(owner);
         var row=load(owner);String current=context.current(owner);
         if(row!=null){
             var old=row.getPlans().stream().filter(x->request.operationId().equals(x.id())).findFirst();
@@ -88,7 +88,7 @@ public class GuidedPlanService {
         var next=new ArrayList<>(row.getPlans());next.add(saved);replace(owner,row,next);return view(saved,current);
     }
     public View edit(String email,String id,EditRequest request){
-        var owner=OwnerScope.require(email);localOnly();requireId(id);if(request==null||request.refreshContext()==null)throw invalid();requireRevision(request.expectedRevision());
+        var owner=OwnerScope.require(email);privateWorkspace(owner);requireId(id);if(request==null||request.refreshContext()==null)throw invalid();requireRevision(request.expectedRevision());
         String payload=encode(request.plan());fresh(owner);var row=load(owner);var old=find(row,id);
         if(old.revision()!=request.expectedRevision()||old.revision()>=MAX_REVISION)throw conflict();
         String current=context.current(owner),stamp=request.refreshContext()?current:old.contextStamp();
@@ -96,7 +96,7 @@ public class GuidedPlanService {
         var saved=new Saved(id,old.revision()+1,payload,stamp,old.createdAt(),now());var next=new ArrayList<>(row.getPlans());next.set(next.indexOf(old),saved);replace(owner,row,next);return view(saved,current);
     }
     public void delete(String email,String id,Long expectedRevision){
-        var owner=OwnerScope.require(email);localOnly();requireId(id);requireRevision(expectedRevision);fresh(owner);
+        var owner=OwnerScope.require(email);privateWorkspace(owner);requireId(id);requireRevision(expectedRevision);fresh(owner);
         var row=load(owner);var old=find(row,id);if(old.revision()!=expectedRevision)throw conflict();var next=new ArrayList<>(row.getPlans());next.remove(old);replace(owner,row,next);
     }
     /** Export only validated owner-private data; never expose stamp or raw storage JSON. */

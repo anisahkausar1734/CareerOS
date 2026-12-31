@@ -22,12 +22,14 @@ public class CentralAiQuota {
     private final AuthRateStore userLimits;
     private final Clock clock;
     private final HostedValidationLedger handover;
+    private final HostedFullProviderLedgers fullLedgers;
     private volatile boolean localFault;
     @org.springframework.beans.factory.annotation.Autowired
-    public CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits,HostedValidationLedger handover){this(mongo,userLimits,Clock.systemUTC(),handover);}
+    public CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits,HostedValidationLedger handover,HostedFullProviderLedgers fullLedgers){this(mongo,userLimits,Clock.systemUTC(),handover,fullLedgers);}
     public CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits){this(mongo,userLimits,Clock.systemUTC(),null);}
     CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits,Clock clock){this(mongo,userLimits,clock,null);}
-    CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits,Clock clock,HostedValidationLedger handover){this.mongo=mongo;this.userLimits=userLimits;this.clock=clock;this.handover=handover;}
+    CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits,Clock clock,HostedValidationLedger handover){this(mongo,userLimits,clock,handover,null);}
+    CentralAiQuota(MongoTemplate mongo,AuthRateStore userLimits,Clock clock,HostedValidationLedger handover,HostedFullProviderLedgers fullLedgers){this.mongo=mongo;this.userLimits=userLimits;this.clock=clock;this.handover=handover;this.fullLedgers=fullLedgers;}
     private static Query byId(){return Query.query(Criteria.where("_id").is(ID));}
     private static long count(Document r,String key,long max){
         Object value=r.get(key);if(!(value instanceof Integer||value instanceof Long))throw unavailable();
@@ -46,8 +48,9 @@ public class CentralAiQuota {
     }
     public String reserve(String account,CentralAiPolicy.Configuration c){
         if(localFault)throw unavailable();
-        boolean hosted=handover!=null&&handover.enabled();
-        if(hosted)handover.requireProvider("groq",clock.instant());
+        HostedValidationLedger ledgerScope=fullLedgers==null?handover:fullLedgers.select("groq",handover);
+        boolean hosted=ledgerScope!=null&&ledgerScope.enabled();
+        if(hosted)ledgerScope.requireProvider("groq",clock.instant());
         // Existing atomic hashed account window, no raw question or identifiers stored.
         userLimits.reserve("central-ai-copilot:"+account,c.userDailyRequests(),Duration.ofDays(1));
         try{
@@ -55,7 +58,7 @@ public class CentralAiQuota {
                 Instant now=clock.instant();LocalDate today=day(now);YearMonth currentMonth=month(now);
                 if(!day(c.verifiedAt()).equals(today)||c.verifiedAt().isAfter(now))throw unavailable();
                 Document row=mongo.findOne(byId(),Document.class,COLLECTION);
-                if(hosted)handover.requireGroq(row,c,now);
+                if(hosted)ledgerScope.requireGroq(row,c,now);
                 if(!hosted&&row==null){try{mongo.insert(initial(c,now),COLLECTION);}catch(DuplicateKeyException concurrent){}row=mongo.findOne(byId(),Document.class,COLLECTION);}
                 if(row==null||!ID.equals(row.get("_id")))throw unavailable();
                 long revision=count(row,"revision",1_000_000_000L);
@@ -89,7 +92,7 @@ public class CentralAiQuota {
                 if(!result.wasAcknowledged())throw unavailable();
                 if(result.getModifiedCount()==1){
                     if(!day(clock.instant()).equals(today))throw unavailable();
-                    if(hosted)handover.requireProvider("groq",clock.instant());
+                    if(hosted)ledgerScope.requireProvider("groq",clock.instant());
                     return reservation;
                 }
             }

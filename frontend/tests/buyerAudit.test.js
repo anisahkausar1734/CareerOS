@@ -26,7 +26,7 @@ test("all year and role states get actual usable hosted actions, never blocked s
 });
 test("hosted controls explain pilot restriction before selecting/pasting private data and offer local alternatives",()=>{
  assert.match(source("pages/ResumeCenterPage.jsx"),/IS_HOSTED_BUILD\?<p role="note"/);
- assert.match(source("pages/ResumeCenterPage.jsx"),/if\(IS_HOSTED_BUILD\|\|!file/);
+ assert.match(source("pages/ResumeCenterPage.jsx"),/if\(hostedFeatureUnavailable\("resume-private"\)\|\|!file/);
  assert.match(source("pages/AccountSecurityPages.jsx"),/Export and account erasure are disabled/);
  assert.match(source("pages/ProjectIntelligence/ProjectIntelligencePage.jsx"),/Public repository review is disabled/);
  assert.match(source("components/jobs/OpportunityPage.jsx"),/Live search is currently unavailable\./);

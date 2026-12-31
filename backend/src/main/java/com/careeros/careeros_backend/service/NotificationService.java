@@ -33,7 +33,7 @@ public class NotificationService {
     private static final Set<String> INACTIVE=Set.of("REJECTED","WITHDRAWN","EXPIRED","CLOSED","DECLINED","OFFER_EXPIRED","OFFER_WITHDRAWN","JOINED","INTERNSHIP_COMPLETED");
     private static final Set<String> ROUND_OPEN=Set.of("PLANNED","SCHEDULED","RESCHEDULED","IN_PROGRESS","PENDING");
     private static final Set<String> ASSESSMENT=Set.of("ONLINE_ASSESSMENT","APTITUDE_ASSESSMENT","LOGICAL_REASONING","CODING_ASSESSMENT","TECHNICAL_ASSESSMENT","TAKE_HOME_ASSIGNMENT","LABORATORY_ASSESSMENT");
-    private void localOnly(){if(policy.hosted()||!policy.localRelease())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Private notifications are only available in the reviewed local workspace.");}
+    private void privateWorkspace(OwnerScope.Identity owner){if(!policy.privateWorkspaceRelease(owner.email()))throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Private notifications are only available in a reviewed private workspace.");}
     private static ResponseStatusException conflict(){return new ResponseStatusException(HttpStatus.CONFLICT,"Notification state or source changed. Refresh before editing.");}
     private void fresh(OwnerScope.Identity owner){if(users.findById(owner.accountId()).filter(owner::matches).isEmpty())throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Verified account changed. Sign in again.");}
     private static String id(OwnerScope.Identity owner){return "notifications:"+owner.accountId();}
@@ -104,9 +104,9 @@ public class NotificationService {
         int unread=(int)entries.stream().filter(e->!e.read()&&!e.archived()).count();
         return new View(revision(row),obs.now().toString(),obs.today().toString(),prefs(row).timeZone(),prefs(row),entries,unread,obs.unavailable(),obs.truncated()||all.size()>MAX_VISIBLE);
     }
-    public View get(String email){var owner=OwnerScope.require(email);localOnly();var row=load(owner);return view(row,observe(owner,prefs(row)));}
+    public View get(String email){var owner=OwnerScope.require(email);privateWorkspace(owner);var row=load(owner);return view(row,observe(owner,prefs(row)));}
     public View update(String email,Mutation request){
-        var owner=OwnerScope.require(email);localOnly();mutation(request);fresh(owner);var old=load(owner);if(revision(old)!=request.expectedRevision())throw conflict();
+        var owner=OwnerScope.require(email);privateWorkspace(owner);mutation(request);fresh(owner);var old=load(owner);if(revision(old)!=request.expectedRevision())throw conflict();
         Preferences p=request.action().equals("SET_PREFERENCES")?preferences(request.preferences()):prefs(old);
         var obs=observe(owner,p);var map=state(old);map.values().removeIf(m->LocalDate.parse(m.expiresOn()).isBefore(obs.today()));
         var visible=visible(obs,map).stream().limit(MAX_VISIBLE).toList();

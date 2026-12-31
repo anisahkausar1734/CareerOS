@@ -5,7 +5,7 @@ import {forgetWorkspaceEntry} from "../utils/workspaceHistory.js";
 import ProjectsPage from "../pages/ProjectsPage";
 import { AccountVerificationPage, PasswordResetPage } from "../pages/AccountSecurityPages";
 import IntegrationPending from "../components/IntegrationPending";
-import { IS_HOSTED_BUILD } from "../config/apiOrigin.js";
+import { IS_HOSTED_BUILD,isFullInvite } from "../config/apiOrigin.js";
 import ClosedHostedAccountPage from "../components/ClosedHostedAccountPage";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 
@@ -17,8 +17,6 @@ import RegisterPage from "../pages/RegisterPage";
 import { RESUME_ATS_PATH } from "../utils/atsReview.js";
 import {INTERNSHIP_ANALYZE_PATH} from "../utils/opportunityRoutes.js";
 import ProjectIntelligencePage from "../pages/ProjectIntelligence/ProjectIntelligencePage";
-import ResumeAnalyzer from "../pages/ResumeAnalyzer";
-import ResumeAnalysisPage from "../pages/ResumeAnalysisPage";
 import RoadmapPage from "../pages/RoadmapPage";
 import SkillGapPage from "../pages/SkillGapPage";
 
@@ -28,11 +26,8 @@ import LearningResourcesPage from "../pages/LearningResourcesPage";
 import NotificationCentrePage from "../pages/NotificationCentrePage.jsx";
 import CareerExplorerPage from "../pages/CareerExplorerPage.jsx";
 import CareerProgressPage from "../pages/CareerProgressPage";
-import AdminDashboardPage from "../pages/AdminDashboardPage";
 import ApplicationTrackerPage from "../pages/ApplicationTrackerPage";
 import CopilotPage from "../pages/CopilotPage";
-import InterviewPage from "../pages/InterviewPage";
-import InterviewReportPage from "../pages/InterviewReportPage";
 import StudentProfilePage from "../pages/StudentProfilePage";
 import ResumeCenterPage from "../pages/ResumeCenterPage";
 import ResumeRefinementPage from "../pages/ResumeRefinementPage";
@@ -40,7 +35,6 @@ import InternshipPage from "../pages/InternshipRecommendationsPage";
 import ProfileEditPage from "../pages/ProfileEditPage";
 import DashboardPage from "../pages/DashboardPage";
 import ProfileSetupPage from "../pages/ProfileSetupPage";
-import ProjectReportPage from "../pages/ProjectIntelligence/ProjectReportPage";
 
 
 
@@ -57,15 +51,15 @@ function AppRoutes() {
           element={<LoginPage />}
         />
 
-        <Route path="/verify-email" element={IS_HOSTED_BUILD ? <ClosedHostedAccountPage/> : <AccountVerificationPage/>}/>
-        <Route path="/reset-password" element={IS_HOSTED_BUILD ? <ClosedHostedAccountPage/> : <PasswordResetPage/>}/>
+        <Route path="/verify-email" element={IS_HOSTED_BUILD&&!isFullInvite() ? <ClosedHostedAccountPage/> : <AccountVerificationPage/>}/>
+        <Route path="/reset-password" element={IS_HOSTED_BUILD&&!isFullInvite() ? <ClosedHostedAccountPage/> : <PasswordResetPage/>}/>
         <Route path="/notifications" element={<ProtectedRoute><NotificationCentrePage/></ProtectedRoute>}/>
         <Route path="/help-feedback" element={<ProtectedRoute><HelpFeedbackPage/></ProtectedRoute>}/>
         <Route path="/settings" element={<ProtectedRoute><SettingsPage/></ProtectedRoute>}/>
         <Route path="/account-security" element={<ProtectedRoute><SettingsPage legacy/></ProtectedRoute>}/>
         <Route
           path="/register"
-          element={IS_HOSTED_BUILD ? <ClosedHostedAccountPage/> : <RegisterPage />}
+          element={IS_HOSTED_BUILD&&!isFullInvite() ? <ClosedHostedAccountPage/> : <RegisterPage />}
         />
 
          <Route

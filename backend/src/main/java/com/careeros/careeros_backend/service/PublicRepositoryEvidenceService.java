@@ -28,6 +28,20 @@ public class PublicRepositoryEvidenceService {
     private final GitHubEvidenceBudget budget;
     private final RestClient client;
     private final ObjectMapper mapper;
+    private HostedProviderAccess inviteAccess;
+    private LocalPortfolioService invitePortfolio;
+    // Accessed only under reviewLock, cleared even on exception. Never cached.
+    private Request activeInviteRequest;
+    @Autowired void configureInviteAccess(HostedProviderAccess access,LocalPortfolioService portfolio){this.inviteAccess=access;this.invitePortfolio=portfolio;}
+    private boolean fullInvite(){return inviteAccess!=null&&inviteAccess.invite();}
+    private void requireInvite(){if(fullInvite())inviteAccess.require("github");}
+    private void authorizeInvite(Request request){
+        if(!fullInvite())return;
+        requireInvite();
+        if(request==null||request.projectId()==null||request.projectId().isBlank()||invitePortfolio==null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose an owned saved project and confirm its exact public repository.");
+        invitePortfolio.authorizePublicReview(com.careeros.careeros_backend.security.AccountAccess.currentEmail(),request.projectId(),request.repositoryUrl());
+    }
     private record ReviewKey(Repo repo,boolean source,boolean archive){}
     private final Map<ReviewKey,Report> cache=new LinkedHashMap<>(16,.75f,true);
     private Instant cooldown=Instant.EPOCH;
@@ -106,9 +120,13 @@ public class PublicRepositoryEvidenceService {
     private static URI treeUri(Repo r,String branch){return UriComponentsBuilder.fromUriString("https://api.github.com").pathSegment("repos",r.owner,r.name,"git","trees",branch).queryParam("recursive","1").build().encode().toUri();}
     private static URI blobUri(Repo r,String sha){return UriComponentsBuilder.fromUriString("https://api.github.com").pathSegment("repos",r.owner,r.name,"git","blobs",sha).build().encode().toUri();}
     public Report analyze(Request request){
+        authorizeInvite(request);
         // Avoid holding an unbounded queue of web requests behind a slow public provider.
         if(!reviewLock.tryLock())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Another public evidence review is in progress. Try again shortly.");
-        try{return analyzeLocked(request);}finally{reviewLock.unlock();}
+        try{
+            if(fullInvite())activeInviteRequest=request;
+            Report result=analyzeLocked(request);authorizeInvite(request);return result;
+        }finally{activeInviteRequest=null;reviewLock.unlock();}
     }
     private Report analyzeLocked(Request request){
         long deadline=System.nanoTime()+Duration.ofSeconds(65).toNanos();
@@ -158,11 +176,28 @@ public class PublicRepositoryEvidenceService {
         cache.put(key,result);if(cache.size()>MAX_CACHE)cache.remove(cache.keySet().iterator().next());
         return result;
     }
+    /** Full-mode reservations are durable pending leases. Ambiguous/blocked
+     * requests are never refunded; only definitive responses release pending. */
+    private <T>T transport(java.util.function.Supplier<T> operation){
+        authorizeInvite(activeInviteRequest);
+        if(!fullInvite()){budget.reserve();return operation.get();}
+        if(!budget.fullInviteConfigured())throw HostedProviderAccess.denied();
+        String reservation=budget.reserveForRequest();
+        boolean blocked=true;
+        try{
+            authorizeInvite(activeInviteRequest);T result=operation.get();blocked=false;return result;
+        }catch(ResponseStatusException known){
+            if(Set.of(404,409).contains(known.getStatusCode().value()))blocked=false;
+            throw known;
+        }finally{
+            // Completion failure is itself fail-closed (durable pending/local fault).
+            budget.completeRequest(reservation,blocked);
+        }
+    }
     private JsonNode get(URI uri){return get(uri,MAX_BODY);}
     private JsonNode get(URI uri,int maxBody){
-        budget.reserve();
         try {
-            return client.get().uri(uri).header("Accept","application/vnd.github+json").header("User-Agent","CareerOS-Public-Evidence").header("X-GitHub-Api-Version","2022-11-28").exchange((req,res)->{
+            return transport(()->client.get().uri(uri).header("Accept","application/vnd.github+json").header("User-Agent","CareerOS-Public-Evidence").header("X-GitHub-Api-Version","2022-11-28").exchange((req,res)->{
                 int status=res.getStatusCode().value();
                 if(status==429||status==403){cooldown=Instant.now().plus(Duration.ofHours(1));throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"GitHub restricted this public request. Try later.");}
                 if(status==404)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Public repository or tree was not found. Private repositories are not supported.");
@@ -173,7 +208,7 @@ public class PublicRepositoryEvidenceService {
                 JsonNode result=mapper.readTree(bytes);
                 if(result==null||!result.isObject())throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"GitHub response was not usable.");
                 return result;
-            });
+            }));
         }catch(ResponseStatusException e){throw e;}catch(RuntimeException e){throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"GitHub public metadata request failed; try later.");}
     }
     private ManifestResult inspectManifests(Repo repo,JsonNode tree,String treeStatus,long deadline){
@@ -304,22 +339,22 @@ public class PublicRepositoryEvidenceService {
         try {
             if(System.nanoTime()>=deadline)throw new IllegalArgumentException();
             URI from=UriComponentsBuilder.fromUriString("https://api.github.com").pathSegment("repos",repo.owner,repo.name,"zipball",commit).build().encode().toUri();
-            budget.reserve();
-            URI redirect=client.get().uri(from).header("Accept","application/vnd.github+json").header("User-Agent","CareerOS-Public-Evidence").header("X-GitHub-Api-Version","2022-11-28").exchange((req,res)->{
+            URI redirect=transport(()->client.get().uri(from).header("Accept","application/vnd.github+json").header("User-Agent","CareerOS-Public-Evidence").header("X-GitHub-Api-Version","2022-11-28").exchange((req,res)->{
                 int code=res.getStatusCode().value();
                 if(code==403||code==429){cooldown=Instant.now().plus(Duration.ofHours(1));throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Public archive rate limited.");}
                 if(code!=302)throw new IllegalArgumentException();
-                return res.getHeaders().getLocation();
-            });
+                URI location=res.getHeaders().getLocation();
+                if(!safeArchiveRedirect(repo,commit,location))throw new IllegalArgumentException();
+                return location;
+            }));
             if(!safeArchiveRedirect(repo,commit,redirect))throw new IllegalArgumentException();
-            budget.reserve();
-            zip=client.get().uri(redirect).header("User-Agent","CareerOS-Public-Evidence").exchange((req,res)->{
+            zip=transport(()->client.get().uri(redirect).header("User-Agent","CareerOS-Public-Evidence").exchange((req,res)->{
                 if(res.getStatusCode().value()==429||res.getStatusCode().value()==403){cooldown=Instant.now().plus(Duration.ofHours(1));throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Public archive rate limited.");}
                 if(res.getStatusCode().value()!=200||res.getHeaders().getContentLength()>PublicArchiveInspector.MAX_COMPRESSED)throw new IllegalArgumentException();
                 var out=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];
                 for(int n;(n=res.getBody().read(buf))!=-1;){if(out.size()+n>PublicArchiveInspector.MAX_COMPRESSED||System.nanoTime()>=deadline)throw new IllegalArgumentException();out.write(buf,0,n);}
                 return out.toByteArray();
-            });
+            }));
             var inspected=PublicArchiveInspector.inspect(zip,expected,candidates,deadline);
             return new SourceResult(candidates==0?"NO_SUPPORTED_SOURCE":inspected.partial()?"ARCHIVE_PARTIAL":inspected.meaningfulImplementation()==0?"INSUFFICIENT_SOURCE":"CHECKED_ARCHIVE",candidates,inspected.implementation(),inspected.tests(),inspected.kinds(),inspected.indicators(),new ArchiveCoverage(commit,inspected.meaningfulImplementation(),inspected.meaningfulTests(),candidates,inspected.readme(),inspected.scopeCoverage()));
         }catch(ResponseStatusException ex){

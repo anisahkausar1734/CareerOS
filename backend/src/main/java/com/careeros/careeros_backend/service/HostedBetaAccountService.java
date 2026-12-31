@@ -34,9 +34,9 @@ public class HostedBetaAccountService {
     }
     public record Signup(String email,String fullName,String password,String inviteToken,Boolean adult,String privacyVersion){@Override public String toString(){return "BetaSignup[redacted]";}}
     public record Withdrawal(String currentPassword,String confirmation){@Override public String toString(){return "BetaWithdrawal[redacted]";}}
-    public record Status(boolean enabled,Instant expiresAt,String privacyVersion,String contact,List<String> features){}
+    public record Status(boolean enabled,Instant expiresAt,String privacyVersion,String contact,List<String> features,String release){}
     public Status status(){
-        return beta.active()?new Status(true,beta.expiresAt(),beta.privacyVersion(),beta.contact(),List.of("profile","skill-gap","roadmap","learning","explorer","copilot","export","withdraw")):new Status(false,null,null,null,List.of());
+        return beta.active()?new Status(true,beta.expiresAt(),beta.privacyVersion(),beta.contact(),beta.features(),beta.full()?"full-invite":"restricted-beta"):new Status(false,null,null,null,List.of(),null);
     }
     private void active(){if(!beta.enabled()||!beta.active())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Invite-only beta is unavailable.");}
     private static ResponseStatusException rejected(){return new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invitation could not be accepted. Contact the beta operator if needed.");}

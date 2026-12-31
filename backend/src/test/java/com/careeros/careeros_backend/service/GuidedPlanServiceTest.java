@@ -24,7 +24,7 @@ class GuidedPlanServiceTest {
     final GuidedPlanService svc=new GuidedPlanService(policy,mongo,users,context);
     GuidedPlanRecord state;
     @BeforeEach void bind(){
-        OwnerTestContext.bind(owner);when(policy.localRelease()).thenReturn(true);when(users.findById("owner")).thenReturn(Optional.of(owner));when(context.current(any())).thenReturn("a".repeat(64));
+        OwnerTestContext.bind(owner);when(policy.localRelease()).thenReturn(true);when(policy.privateWorkspaceRelease(anyString())).thenCallRealMethod();when(users.findById("owner")).thenReturn(Optional.of(owner));when(context.current(any())).thenReturn("a".repeat(64));
         when(mongo.findOne(any(Query.class),eq(GuidedPlanRecord.class))).thenAnswer(i->{
             var q=i.<Query>getArgument(0).getQueryObject();return state!=null&&state.getEmail().equals(q.get("email"))&&state.getOwnerAccountId().equals(q.get("ownerAccountId"))&&state.getId().equals(q.get("_id"))?state:null;});
         when(mongo.insert(any(GuidedPlanRecord.class))).thenAnswer(i->{if(state!=null)throw new org.springframework.dao.DuplicateKeyException("fixture");state=i.getArgument(0);return state;});
@@ -98,5 +98,14 @@ class GuidedPlanServiceTest {
         app.setCompany("Different company");assertEquals(third,service.current(OwnerScope.require(EMAIL)));
         app.setStatus("INTERVIEW");assertNotEquals(third,service.current(OwnerScope.require(EMAIL)));
         when(apps.getApplications(EMAIL)).thenThrow(new IllegalStateException("synthetic unavailable"));assertNull(service.current(OwnerScope.require(EMAIL)));
+    }
+
+    @Test void fullInvitePrivateWorkspaceStillRequiresExactCurrentOwnerAndActiveInvite(){
+        when(policy.hosted()).thenReturn(true);
+        when(policy.fullInviteFor(EMAIL)).thenReturn(true);
+        assertDoesNotThrow(()->svc.list(EMAIL));
+        assertEquals(401,assertThrows(ResponseStatusException.class,()->svc.list(EMAIL+"-other")).getStatusCode().value());
+        when(policy.fullInviteFor(EMAIL)).thenReturn(false);
+        assertEquals(503,assertThrows(ResponseStatusException.class,()->svc.list(EMAIL)).getStatusCode().value());
     }
 }

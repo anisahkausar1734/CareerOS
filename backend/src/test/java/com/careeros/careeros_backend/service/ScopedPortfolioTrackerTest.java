@@ -175,4 +175,27 @@ class ScopedPortfolioTrackerTest {
         verify(projects,never()).save(any(Project.class));verify(applications,never()).save(any(Application.class));
         verify(projects,never()).insert(any(Project.class));verify(applications,never()).insert(any(Application.class));
     }
+
+    @Test void fullInviteTrackerAdvancedFieldsRemainExactOwnerScoped(){
+        scope("new-id",false);
+        org.springframework.test.util.ReflectionTestUtils.setField(tracker,"hostedPilot",true);
+        CentralAiPolicy policy=mock(CentralAiPolicy.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(tracker,"workspacePolicy",policy);
+        when(policy.fullInviteConfigured()).thenReturn(true);when(policy.fullInviteFor(EMAIL)).thenReturn(true);
+        var r=applicationRequest();r.setContacts(List.of());r.setRequirements("Private documented requirements");
+        when(applications.findAllOwned(EMAIL,List.of("new-id"))).thenReturn(List.of());when(applications.insert(any(Application.class))).thenAnswer(i->i.getArgument(0));
+        when(mongo.find(any(Query.class),eq(Application.class))).thenAnswer(i->{assertEquals(101,i.<Query>getArgument(0).getLimit());return List.of();});
+        when(mongo.findOne(any(Query.class),eq(Document.class),eq(FullInviteCreationBudget.COLLECTION))).thenReturn(
+            new Document("_id","beta-create:applications:new-id").append("email",EMAIL).append("ownerAccountId","new-id").append("resource","applications").append("count",0L));
+        when(mongo.updateFirst(any(Query.class),any(Update.class),eq(Document.class),eq(FullInviteCreationBudget.COLLECTION))).thenReturn(com.mongodb.client.result.UpdateResult.acknowledged(1,1L,null));
+        var created=tracker.addApplication(r);assertEquals("Private documented requirements",tracker.visible(created).getRequirements());
+        var foreign=application("foreign","old-id");foreign.setRequirements("Private text");
+        assertNull(tracker.visible(foreign).getRequirements());
+        var legacy=application("legacy",null);legacy.setRequirements("Legacy private text");
+        assertNull(tracker.visible(legacy).getRequirements());
+        when(policy.fullInviteFor(EMAIL)).thenReturn(false);
+        assertNull(tracker.visible(created).getRequirements());
+        assertEquals(403,assertThrows(ResponseStatusException.class,()->tracker.addApplication(r)).getStatusCode().value());
+        assertEquals(503,assertThrows(ResponseStatusException.class,()->tracker.addApplication(applicationRequest())).getStatusCode().value());
+    }
 }

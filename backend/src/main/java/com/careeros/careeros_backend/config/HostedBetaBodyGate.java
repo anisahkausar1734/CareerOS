@@ -23,7 +23,7 @@ public class HostedBetaBodyGate extends RequestBodyAdviceAdapter {
     static final Set<String> PROFILE=Set.of("fullName","degree","branch","currentYear","graduationYear","dreamRole","exploring","nextGoal","weeklyHours","skills");
     static final Set<String> QUESTIONS=Set.of("Which skills should I learn next?","What should I do next in my roadmap?");
     public HostedBetaBodyGate(Environment env){beta=HostedBetaPolicy.from(env);}
-    @Override public boolean supports(MethodParameter parameter,Type targetType,Class<? extends HttpMessageConverter<?>> converter){return beta.enabled();}
+    @Override public boolean supports(MethodParameter parameter,Type targetType,Class<? extends HttpMessageConverter<?>> converter){return beta.enabled()&&!beta.full();}
     @Override public HttpInputMessage beforeBodyRead(HttpInputMessage message,MethodParameter parameter,Type type,Class<? extends HttpMessageConverter<?>> converter)throws IOException{
         if(!beta.active())throw denied();
         byte[] bytes=message.getBody().readNBytes(8193);

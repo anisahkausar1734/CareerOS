@@ -29,6 +29,14 @@ public class JSearchJobProvider {
     private final String key;
     private final boolean enabled;
     private final boolean reviewProviderDescription;
+    private HostedProviderAccess inviteAccess;
+    @org.springframework.beans.factory.annotation.Autowired void configureInviteAccess(HostedProviderAccess access){inviteAccess=access;}
+    private boolean fullInvite(){return inviteAccess!=null&&inviteAccess.invite();}
+    private void requireInvite(){if(fullInvite())inviteAccess.require("jsearch");}
+    private static final int MAX_FULL_RESPONSE=2*1024*1024;
+    private static final tools.jackson.databind.json.JsonMapper FULL_MAPPER=tools.jackson.databind.json.JsonMapper.builder()
+        .enable(tools.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+        .enable(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
     private final Map<Search, Cached> cache = new LinkedHashMap<>(16, .75f, true);
 
     public JSearchJobProvider(JSearchBudget budget){this(budget,"false");}
@@ -59,7 +67,7 @@ public class JSearchJobProvider {
     public record SearchResult(List<JobListing> jobs, boolean cacheHit, Instant fetchedAt, Instant expiresAt) {}
     private Instant cooldownUntil = Instant.EPOCH;
     private boolean credentialsConfirmed(){return enabled&&key!=null&&!key.isBlank();}
-    public boolean isConfigured() { return credentialsConfirmed()&&budget.configured(); }
+    public boolean isConfigured() { return credentialsConfirmed()&&budget.configured()&&(!fullInvite()||inviteAccess.available("jsearch")&&budget.fullInviteConfigured()); }
     int dailyAttemptCap(){return budget.dailyCap();}
     int localCycleAttemptCap(){return budget.cycleCap();}
 
@@ -69,6 +77,12 @@ public class JSearchJobProvider {
         return searchDetailed(request, internship).jobs();
     }
     public synchronized SearchResult searchDetailed(JobSearchRequest request, boolean internship) {
+        requireInvite();
+        if(fullInvite()){
+            if(!budget.fullInviteConfigured())throw HostedProviderAccess.denied();
+            if(request==null||request.getRole()==null||request.getRole().isBlank()||request.getCity()==null||request.getCity().isBlank())
+                throw error(HttpStatus.BAD_REQUEST,"Choose an explicit listed generic role and location before searching.");
+        }
         if (!credentialsConfirmed()) {
             throw error(HttpStatus.SERVICE_UNAVAILABLE,
                 "Live search is not configured. An administrator must confirm the free hard-limit plan.");
@@ -82,8 +96,42 @@ public class JSearchJobProvider {
         if (cached == null) {
             if (Instant.now().isBefore(cooldownUntil))
                 throw error(HttpStatus.TOO_MANY_REQUESTS, "Provider is quota-blocked. Cached searches may still work; verify the next billing-cycle reset.");
-            budget.reserve();
             JsonNode body;
+            if(fullInvite()){
+                String reservation=budget.reserveForRequest();
+                boolean block=true;
+                List<JobListing> parsed;
+                try{
+                    // Check again after the durable pending reservation.
+                    requireInvite();
+                    body=client.get().uri(uri(search)).header("x-api-key",key).exchange((req,res)->{
+                        int upstream=res.getStatusCode().value();
+                        if(upstream!=200)throw upstreamFailure(upstream);
+                        if(res.getHeaders().getContentLength()>MAX_FULL_RESPONSE)throw error(HttpStatus.BAD_GATEWAY,"Live search response exceeded its bounded limit.");
+                        byte[] bytes=res.getBody().readNBytes(MAX_FULL_RESPONSE+1);
+                        if(bytes.length>MAX_FULL_RESPONSE)throw error(HttpStatus.BAD_GATEWAY,"Live search response exceeded its bounded limit.");
+                        try{return FULL_MAPPER.readTree(bytes);}finally{Arrays.fill(bytes,(byte)0);}
+                    });
+                    // Never retain raw provider descriptions in full invite mode,
+                    // even if an older deployment enabled local description review.
+                    parsed=parse(body,search,false);
+                    block=false;
+                }catch(RestClientException unknown){
+                    throw transportFailure(unknown);
+                }catch(RuntimeException failed){
+                    if(failed instanceof JSearchException safe)throw safe;
+                    throw error(HttpStatus.BAD_GATEWAY,"Live search response could not be safely confirmed. No retry was attempted.");
+                }finally{
+                    // Ambiguous/failed response conservatively blocks the verified
+                    // interval. Failure to acknowledge completion also stays closed.
+                    if(block)cooldownUntil=Instant.MAX;
+                    try{budget.completeRequest(reservation,block);}
+                    catch(RuntimeException failed){cooldownUntil=Instant.MAX;throw failed;}
+                }
+                Instant fetched=Instant.now();cached=new Cached(fetched,fetched.plus(TTL),parsed);cache.put(search,cached);
+                if(cache.size()>MAX_CACHE_ENTRIES)cache.remove(cache.keySet().iterator().next());
+            }else{
+            budget.reserve();
             try {
                 body = client.get().uri(uri(search))
                     .header("x-api-key", key)
@@ -101,7 +149,9 @@ public class JSearchJobProvider {
             cached = new Cached(fetched, fetched.plus(TTL), parse(body, search,reviewProviderDescription));
             cache.put(search, cached);
             if (cache.size() > MAX_CACHE_ENTRIES) cache.remove(cache.keySet().iterator().next());
+            }
         }
+        requireInvite();
         List<JobListing> jobs = cached.jobs().stream()
             .filter(j -> company.isEmpty() || j.getCompany().toLowerCase(Locale.ROOT).contains(company))
             // DTOs are mutable; cache copies stay private.
