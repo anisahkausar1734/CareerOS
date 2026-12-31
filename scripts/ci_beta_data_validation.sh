@@ -95,10 +95,10 @@ uri="mongodb://127.0.0.1:$port/$source_db?directConnection=true"
 restored="mongodb://127.0.0.1:$port/$restore_db?directConnection=true"
 for attempt in {1..30}; do
   kill -0 "$pid" 2>/dev/null || { echo 'Disposable MongoDB failed to start'; exit 1; }
-  if "$mongosh" "$uri" --norc --quiet --eval 'assert.commandWorked(db.runCommand({ping:1}))' >/dev/null 2>&1; then break; fi
+  if "$mongosh" "$uri" --norc --quiet --eval 'assert.equal(db.runCommand({ping:1}).ok,1)' >/dev/null 2>&1; then break; fi
   sleep 1
 done
-"$mongosh" "$uri" --norc --quiet --eval 'assert.commandWorked(db.runCommand({ping:1})); assert.eq(db.version(),"8.0.40")'
+"$mongosh" "$uri" --norc --quiet --eval 'assert.equal(db.runCommand({ping:1}).ok,1); assert.equal(db.version(),"8.0.40")'
 # No actual hosted capability is enabled. Build/test only the real service on loopback.
 jdk="${JAVA_HOME_17_X64:?Runner JDK 17 unavailable}"
 mvn="$(command -v mvn)"
@@ -111,10 +111,10 @@ phase(){ (
 ); }
 phase seed
 "$mongosh" "$uri" --norc --quiet --eval '
-assert.eq(db.getName(),"careeros_hosted_beta_fixture");assert.eq(db.users.countDocuments(),2);
+assert.equal(db.getName(),"careeros_hosted_beta_fixture");assert.equal(db.users.countDocuments(),2);
 for(const n of ["users","student_profiles","resumes","skill_gap_analysis"]) db.getCollection(n).createIndex({email:1},{unique:true});
 db.account_tokens.createIndex({digest:1},{unique:true});for(const n of ["account_tokens","auth_rate_windows"])db.getCollection(n).createIndex({expiresAt:1},{expireAfterSeconds:0});
-assert.eq(db.users.countDocuments({isActive:true}),2);'
+assert.equal(db.users.countDocuments({isActive:true}),2);'
 # All application/test writers have exited. No plaintext archive is persisted.
 # GPG symmetric AES256 with ephemeral random key; encrypted archive is never uploaded.
 openssl rand -hex 32 > "$temp/archive-passphrase"
@@ -125,10 +125,10 @@ phase withdraw
 # Fresh withdrawal version is authoritative; all writers are now stopped.
 export CAREEROS_BETA_EXPECTED_DB="$source_db" CAREEROS_BETA_PENDING_OWNER=0123456789abcdef01234567 CAREEROS_BETA_PENDING_VERSION=3 CAREEROS_BETA_MAINTENANCE=APP_STOPPED_WRITERS_REVOKED_BACKUP_VERIFIED
 # Verify encrypted archive can actually restore to a NEW fixture DB before marking inventory maintenance proof.
-"$mongosh" "$restored" --norc --quiet --eval 'assert.eq(db.getName(),"careeros_hosted_beta_restore");assert.eq(db.getCollectionNames().length,0);'
+"$mongosh" "$restored" --norc --quiet --eval 'assert.equal(db.getName(),"careeros_hosted_beta_restore");assert.equal(db.getCollectionNames().length,0);'
 gpg --batch --yes --pinentry-mode loopback --passphrase-file "$temp/archive-passphrase" --decrypt "$temp/fixture.bson.gz.gpg" | "$mongorestore" --uri="mongodb://127.0.0.1:$port/?directConnection=true" --archive --gzip --nsInclude="$source_db.*" --nsFrom="$source_db.*" --nsTo="$restore_db.*" --stopOnError
 "$mongosh" "$restored" --norc --quiet --eval '
-assert.eq(db.users.countDocuments(),2); assert.eq(db.student_profiles.countDocuments(),2);assert.eq(db.local_roadmap_completions.countDocuments(),2);assert.eq(db.beta_invitation_claims.countDocuments(),2);assert.eq(db.auth_rate_windows.findOne({_id:"fixture-mail-period"}).count,5);assert.eq(db.users.countDocuments({isActive:true}),2);
+assert.equal(db.users.countDocuments(),2); assert.equal(db.student_profiles.countDocuments(),2);assert.equal(db.local_roadmap_completions.countDocuments(),2);assert.equal(db.beta_invitation_claims.countDocuments(),2);assert.equal(db.auth_rate_windows.findOne({_id:"fixture-mail-period"}).count,5);assert.equal(db.users.countDocuments({isActive:true}),2);
 for(const [n,k] of [["users","email"],["student_profiles","email"],["account_tokens","digest"],["resumes","email"],["skill_gap_analysis","email"]])assert(db.getCollection(n).getIndexes().some(i=>i.key[k]===1&&i.unique===true));
 for(const n of ["account_tokens","auth_rate_windows"])assert(db.getCollection(n).getIndexes().some(i=>i.key.expiresAt===1&&i.expireAfterSeconds===0));
 print("PASS encrypted archive restore, actual indexes and historical active-account resurrection risk");'
@@ -141,7 +141,7 @@ refuse "$uri" UNKNOWN_COLLECTION
 "$mongosh" "$uri" --norc --quiet --eval 'db.unreviewed_fixture.drop()' >/dev/null
 "$mongosh" "$uri" --norc --quiet --eval 'db.local_roadmap_completions.insertOne({_id:"unbound",email:"nobody@example.test",ownerAccountId:"0123456789abcdef01234567"})' >/dev/null
 refuse "$uri" UNBOUND_OR_MISMATCHED_ROW
-"$mongosh" "$uri" --norc --quiet --eval 'assert.eq(db.local_roadmap_completions.deleteOne({_id:"unbound"}).deletedCount,1);assert.eq(db.auth_rate_windows.updateOne({_id:"fixture-mail-period",count:5},{$inc:{count:1}}).modifiedCount,1)' >/dev/null
+"$mongosh" "$uri" --norc --quiet --eval 'assert.equal(db.local_roadmap_completions.deleteOne({_id:"unbound"}).deletedCount,1);assert.equal(db.auth_rate_windows.updateOne({_id:"fixture-mail-period",count:5},{$inc:{count:1}}).modifiedCount,1)' >/dev/null
 inventory "$uri" | tee "$temp/inventory.log"
 grep -q '"manualDeletionEligible":true' "$temp/inventory.log"
 # Actual exact scoped synthetic deletion; source and restore names cannot be changed.
@@ -150,8 +150,8 @@ grep -q '"manualDeletionEligible":true' "$temp/inventory.log"
 # Never attach an app to historical restore. Remove resurrected token(s), reconcile pending version,
 # preserve claim rows and monotonic counters, then run same exact-owner cleanup.
 "$mongosh" "$restored" --norc --quiet --eval '
-assert.eq(db.getName(),"careeros_hosted_beta_restore");assert.eq(db.users.updateOne({_id:ObjectId("0123456789abcdef01234567"),authVersion:2,isActive:true},{$set:{isActive:false,deletionPending:true},$inc:{authVersion:1}}).modifiedCount,1);
-assert.eq(db.account_tokens.deleteMany({}).acknowledged,true);assert.eq(db.auth_rate_windows.updateOne({_id:"fixture-mail-period",count:5},{$set:{count:6}}).modifiedCount,1);'
+assert.equal(db.getName(),"careeros_hosted_beta_restore");assert.equal(db.users.updateOne({_id:ObjectId("0123456789abcdef01234567"),authVersion:2,isActive:true},{$set:{isActive:false,deletionPending:true},$inc:{authVersion:1}}).modifiedCount,1);
+assert.equal(db.account_tokens.deleteMany({}).acknowledged,true);assert.equal(db.auth_rate_windows.updateOne({_id:"fixture-mail-period",count:5},{$set:{count:6}}).modifiedCount,1);'
 CAREEROS_BETA_EXPECTED_DB="$restore_db" inventory "$restored" | grep -q '"manualDeletionEligible":true'
 CAREEROS_BETA_EXPECTED_DB="$restore_db" "$mongosh" "$restored" --norc --quiet --file scripts/beta_fixture_exact_delete.js
 sha256sum -c "$temp/archive.sha256"
