@@ -1,3 +1,4 @@
+(async function () {
 /* Read-only beta inventory. No records or identifiers printed. */
 const {plan,PERMITTED,EMPTY,OWNED}=require(process.cwd()+"/scripts/hosted_beta_cleanup_plan.cjs");
 const expectedDb=process.env.CAREEROS_BETA_EXPECTED_DB;
@@ -30,3 +31,5 @@ for(let i=0;i<OWNED.length;i++){
 }
 const result=plan({database:actualDb,counts,rows},{expectedDb,ownerId,authVersion:Number(rawVersion),quiesced});
 print(JSON.stringify(result));
+
+})();
