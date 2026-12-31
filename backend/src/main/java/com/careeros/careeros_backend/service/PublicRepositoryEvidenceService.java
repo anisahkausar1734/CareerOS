@@ -28,6 +28,10 @@ public class PublicRepositoryEvidenceService {
     private final GitHubEvidenceBudget budget;
     private final RestClient client;
     private final ObjectMapper mapper;
+    private GitHubPublicReadCredential publicCredential=GitHubPublicReadCredential.disabled();
+    @Autowired void configurePublicCredential(org.springframework.core.env.Environment env){publicCredential=GitHubPublicReadCredential.from(env);}
+    void configurePublicCredential(GitHubPublicReadCredential credential){publicCredential=credential;}
+    private RestClient.RequestHeadersSpec<?> apiGet(URI uri){return client.get().uri(uri).headers(headers->publicCredential.authorize(uri,headers)).header("Accept","application/vnd.github+json").header("User-Agent","CareerOS-Public-Evidence").header("X-GitHub-Api-Version","2022-11-28");}
     private HostedProviderAccess inviteAccess;
     private LocalPortfolioService invitePortfolio;
     // Accessed only under reviewLock, cleared even on exception. Never cached.
@@ -197,8 +201,10 @@ public class PublicRepositoryEvidenceService {
     private JsonNode get(URI uri){return get(uri,MAX_BODY);}
     private JsonNode get(URI uri,int maxBody){
         try {
-            return transport(()->client.get().uri(uri).header("Accept","application/vnd.github+json").header("User-Agent","CareerOS-Public-Evidence").header("X-GitHub-Api-Version","2022-11-28").exchange((req,res)->{
+            return transport(()->apiGet(uri).exchange((req,res)->{
                 int status=res.getStatusCode().value();
+                GitHubUpstreamDiagnostic.record("API",status,res.getHeaders());
+                if(status==401){cooldown=Instant.now().plus(Duration.ofHours(1));throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"GitHub public-read authentication unavailable.");}
                 if(status==429||status==403){cooldown=Instant.now().plus(Duration.ofHours(1));throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"GitHub restricted this public request. Try later.");}
                 if(status==404)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Public repository or tree was not found. Private repositories are not supported.");
                 if(status==409)throw new ResponseStatusException(HttpStatus.CONFLICT,"Repository tree unavailable or empty.");
@@ -339,8 +345,10 @@ public class PublicRepositoryEvidenceService {
         try {
             if(System.nanoTime()>=deadline)throw new IllegalArgumentException();
             URI from=UriComponentsBuilder.fromUriString("https://api.github.com").pathSegment("repos",repo.owner,repo.name,"zipball",commit).build().encode().toUri();
-            URI redirect=transport(()->client.get().uri(from).header("Accept","application/vnd.github+json").header("User-Agent","CareerOS-Public-Evidence").header("X-GitHub-Api-Version","2022-11-28").exchange((req,res)->{
+            URI redirect=transport(()->apiGet(from).exchange((req,res)->{
                 int code=res.getStatusCode().value();
+                GitHubUpstreamDiagnostic.record("ARCHIVE_API",code,res.getHeaders());
+                if(code==401){cooldown=Instant.now().plus(Duration.ofHours(1));throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"GitHub public-read authentication unavailable.");}
                 if(code==403||code==429){cooldown=Instant.now().plus(Duration.ofHours(1));throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Public archive rate limited.");}
                 if(code!=302)throw new IllegalArgumentException();
                 URI location=res.getHeaders().getLocation();
@@ -349,6 +357,7 @@ public class PublicRepositoryEvidenceService {
             }));
             if(!safeArchiveRedirect(repo,commit,redirect))throw new IllegalArgumentException();
             zip=transport(()->client.get().uri(redirect).header("User-Agent","CareerOS-Public-Evidence").exchange((req,res)->{
+                GitHubUpstreamDiagnostic.record("ARCHIVE_DOWNLOAD",res.getStatusCode().value(),res.getHeaders());
                 if(res.getStatusCode().value()==429||res.getStatusCode().value()==403){cooldown=Instant.now().plus(Duration.ofHours(1));throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Public archive rate limited.");}
                 if(res.getStatusCode().value()!=200||res.getHeaders().getContentLength()>PublicArchiveInspector.MAX_COMPRESSED)throw new IllegalArgumentException();
                 var out=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];

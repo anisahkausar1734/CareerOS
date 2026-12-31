@@ -7,6 +7,7 @@ import java.util.List;
 public final class HostedProviderAccessPolicyFixture {
     public static final Instant NOW=Instant.parse("2026-12-30T09:10:00Z");
     private HostedProviderAccessPolicyFixture(){}
+    public static HostedValidationPolicy validation(String provider){return HostedValidationPolicyTest.p(provider);}
     public static HostedBetaPolicy enabled(String provider){
         var env=HostedFullInvitePolicyTest.valid(NOW);
         String prefix="careeros.full-provider."+provider+".";

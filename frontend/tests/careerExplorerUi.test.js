@@ -18,3 +18,15 @@ test("two to four comparison selection is bounded and no invalid IDs",()=>{
  assert.equal(changeCompareSelection(four,"invalid"),four);
  assert.doesNotMatch(explorerError({response:{status:409,data:{message:"private content"}}}),/private content/);
 });
+
+test("Roadmap shortlist changes only one status, preserves private reflection, activity, preferences and other paths",async()=>{
+ const {toggleRoadmapShortlist}=await import("../src/utils/careerExplorerUi.js");
+ const existing={revision:4,entries:[{roleId:"software-engineer",status:"INTERESTED",activityTried:true,reflection:"My note"},{roleId:"mechanical-design",status:"EXPLORING",activityTried:false,reflection:"Other note"}],preferences:["work-with-data"]};
+ const next=toggleRoadmapShortlist(existing,"software-engineer");
+ assert.ok(next);assert.equal(next.entries[0].status,"SHORTLISTED");
+ assert.equal(next.entries[0].reflection,"My note");assert.equal(next.entries[0].activityTried,true);
+ assert.deepEqual(next.entries[1],existing.entries[1]);assert.deepEqual(next.preferences,existing.preferences);assert.equal(next.revision,4);
+ assert.deepEqual(toggleRoadmapShortlist(next,"software-engineer"),existing);
+ assert.equal(toggleRoadmapShortlist(existing,"backend-engineer").entries.at(-1).status,"SHORTLISTED");
+ assert.equal(toggleRoadmapShortlist(existing,"not-real"),null);
+});

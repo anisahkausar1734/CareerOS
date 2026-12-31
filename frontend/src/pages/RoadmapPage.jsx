@@ -8,6 +8,7 @@ import RoadmapLearningHub from "../components/RoadmapLearningHub.jsx";
 import axios from "axios";
 import {Map,Target,CheckCircle2,BookOpen,FolderGit2,ArrowRight,RefreshCw,Clock3} from "lucide-react";
 import {getAccount,subscribeAccount} from "../services/session.js";
+import {getOpportunitySessionRevision} from "../utils/opportunityHandoff.js";
 import {guidanceTiming} from "../utils/guidanceTiming.js";
 import {API_ORIGIN} from "../config/apiOrigin.js";
 import {validRoadmap,milestoneDetails,groupMilestones,roadmapProjects,roadmapOverview,effortLabel,roadmapYearNote} from "../utils/weeklyRoadmap.js";
@@ -125,6 +126,7 @@ function SuggestedProjects({plan,profile,alreadyInWeek}){
 export default function RoadmapPage(){
  const [search,setSearch]=useSearchParams();
  const account=useSyncExternalStore(subscribeAccount,getAccount,getAccount);
+ const revision=useSyncExternalStore(subscribeAccount,getOpportunitySessionRevision,getOpportunitySessionRevision);
  const email=account?.email;
  const [attempt,setAttempt]=useState(0),[record,setRecord]=useState(null),[profileRecord,setProfileRecord]=useState(null),[notice,setNotice]=useState(null),[writeError,setWriteError]=useState(null),[busyAccount,setBusyAccount]=useState(null);
  const busy=!!account&&busyAccount===account;
@@ -174,7 +176,7 @@ export default function RoadmapPage(){
   {loading&&<p role="status" className={card}>Loading your roadmap…</p>}
   {error&&<section role="alert" className={card+" space-y-3"}><p>{error}</p><button disabled={busy} className={primary} onClick={load}>Retry roadmap</button></section>}
   {currentNotice&&<p role="status" className="skill-development-note">{currentNotice}</p>}
-  {showExplore && <>{plan&&!ready&&<p className="skill-development-note">{plan.status==="ROLE_REQUIRED"?"No target role is selected yet. Explore first and choose a role only when you are ready.":plan.message}</p>}<RoadmapExplorer supportedRoles={plan?.supportedRoles}/></>}
+  {showExplore && <>{plan&&!ready&&<p className="skill-development-note">{plan.status==="ROLE_REQUIRED"?"No target role is selected yet. Explore first and choose a role only when you are ready.":plan.message}</p>}<RoadmapExplorer supportedRoles={plan?.supportedRoles} account={account} key={revision}/></>}
   {plan&&!ready&&!showExplore&&!error&&<section className={card+" space-y-3"}><h2 className="text-xl font-bold">{plan.status==="PROFILE_REQUIRED"?"Start with your own starting point":"Let's set up your roadmap"}</h2><p>{plan.message}</p><p className={muted+" text-sm"}>{plan.status==="SKILLS_REQUIRED"?"No practiced skills recorded yet; add any you know or begin with starter materials. No roadmap score is assumed.":"Choose a direction only when you are ready."}</p><div className="flex flex-wrap gap-2"><Link className={primary} to={plan.status==="PROFILE_REQUIRED"?"/profile-setup":"/profile/edit"}>{plan.status==="PROFILE_REQUIRED"?"Set up my profile":"Update my profile"}</Link><Link className={secondary} to="/resources">View learning resources</Link></div></section>}
   {ready&&!showExplore&&<>
    <WeeklyPractice key={plan.planToken+":"+String(profile?.weeklyHours)} plan={plan} profile={profile} profileLoading={profileLoading} busy={busy} onUpdate={update} requestedWeek={search.get("week")} onWeek={index=>setSearch({week:String(index+1)})}/>
