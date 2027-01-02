@@ -6,7 +6,7 @@ This is a bounded adult-only invite beta, not public production. It is explicitl
 
 Only the dedicated database `careeros_hosted_beta_[a-z0-9_]{3,17}` is eligible. The beta creates:
 - `users`: authentication credentials/hash, verified email/name supplied by the applicant, immutable account ID, account security state and explicit versioned adult/privacy consent.
-- `student_profiles`: ownerAccountId + email, display name, degree, branch, academic year, optional graduation year, role/exploration, immediate goal, weekly hours, bounded declared skills. No phone, institution, student ID, interests or Resume upload. Ordinary service defaults may exist as empty/null or harmless derived flags; these are not additional input fields.
+- `student_profiles`: ownerAccountId + email, display name, degree, branch, academic year, optional graduation year, role/exploration, ordered optional goals (first is the main priority), weekly hours, bounded declared skills. No phone, institution, student ID, interests or Resume upload. Ordinary service defaults may exist as empty/null or harmless derived flags; these are not additional input fields.
 - `local_roadmap_completions`: ownerAccountId + email, role and actual self-reported checked milestone ID.
 - `account_tokens`: temporary verification/password-reset token records (accountId, not ownerAccountId); no export.
 - `beta_invitation_claims`: one-use invite SHA-256 digest and recipient hash + timestamp. Retain until the beta invitation authority is irreversibly ended; deleting it early could reopen a consumed invitation. Hashes are pseudonymous, not anonymous.
