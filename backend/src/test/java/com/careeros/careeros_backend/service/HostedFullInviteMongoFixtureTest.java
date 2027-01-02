@@ -49,7 +49,7 @@ class HostedFullInviteMongoFixtureTest {
  @Test void actualFixture(){
   String port=System.getenv("CAREEROS_FULL_FIXTURE_PORT");assertNotNull(port);assertTrue(port.matches("[0-9]{5}"));assertTrue(Integer.parseInt(port)>20000&&Integer.parseInt(port)<65536);
   String mode=System.getenv("CAREEROS_FULL_FIXTURE_MODE");assertTrue(Set.of("LOCAL_DISPOSABLE_TEST_ONLY","PUBLIC_CI_DISPOSABLE_TEST_ONLY").contains(mode));
-  if(mode.equals("PUBLIC_CI_DISPOSABLE_TEST_ONLY")){assertEquals("true",System.getenv("GITHUB_ACTIONS"));assertTrue(Set.of("refs/heads/validation-full-data","refs/heads/validation-full-provider-data").contains(System.getenv("GITHUB_REF")));assertEquals("anisahkausar1734/CareerOS",System.getenv("GITHUB_REPOSITORY"));}
+  if(mode.equals("PUBLIC_CI_DISPOSABLE_TEST_ONLY")){assertEquals("true",System.getenv("GITHUB_ACTIONS"));assertTrue(Set.of("refs/heads/validation-full-data","refs/heads/validation-full-provider-data","refs/heads/validation-email-allowlist").contains(System.getenv("GITHUB_REF")));assertEquals("anisahkausar1734/CareerOS",System.getenv("GITHUB_REPOSITORY"));}
   try(var client=MongoClients.create("mongodb://127.0.0.1:"+port+"/?directConnection=true&serverSelectionTimeoutMS=3000")){
    assertTrue(client.listDatabaseNames().into(new ArrayList<>()).stream().allMatch(x->Set.of("admin","local","config",SRC,DST).contains(x)));
    var source=client.getDatabase(SRC);var restore=client.getDatabase(DST);var mongo=new MongoTemplate(client,SRC);var users=new MongoRepositoryFactory(mongo).getRepository(UserRepository.class);var passwords=new BCryptPasswordEncoder(10);

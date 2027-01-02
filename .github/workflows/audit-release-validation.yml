@@ -1,0 +1,24 @@
+name: CareerOS email-allowlist release audit (MongoDB 8)
+on:
+  push:
+    branches: [validation-email-allowlist]
+permissions:
+  contents: read
+jobs:
+  disposable-full-data:
+    if: github.repository == 'anisahkausar1734/CareerOS' && github.ref == 'refs/heads/validation-email-allowlist' && toJSON(github.event.repository.private) == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact public commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git init "$GITHUB_WORKSPACE"
+          GIT_TERMINAL_PROMPT=0 git -C "$GITHUB_WORKSPACE" -c core.hooksPath=/dev/null fetch --no-tags --depth=1 https://github.com/anisahkausar1734/CareerOS.git "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" -c core.hooksPath=/dev/null checkout --detach FETCH_HEAD
+          test "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Validate exact release candidate, credentials and full encrypted data drill
+        shell: bash
+        run: bash scripts/ci_audit_release_validation.sh
