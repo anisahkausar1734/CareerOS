@@ -50,8 +50,10 @@ final class HostedFullInviteGate {
         n("GET","/api/notifications/me","Notification","getOwn"),large("PUT","/api/notifications/me","Notification","updateOwn"),
         n("GET","/api/help-feedback/me","HelpFeedback","getOwn"),large("POST","/api/help-feedback/me","HelpFeedback","createOwn"),large("PUT","/api/help-feedback/me/"+ID,"HelpFeedback","editOwn"),q("DELETE","/api/help-feedback/me/"+ID,"HelpFeedback","deleteOwn","expectedRevision","expectedRevision"),
         n("GET","/api/resume-builder/draft","ResumeBuilder","getOwn"),large("PUT","/api/resume-builder/draft","ResumeBuilder","saveOwn"),q("DELETE","/api/resume-builder/draft","ResumeBuilder","deleteOwn","draftId,revision","draftId,revision"),
-        pdf("/api/resumes/upload","Resume","uploadResume"),n("GET","/api/resumes/file","Resume","downloadOwnResume"),n("GET","/api/resumes/"+EMAIL,"Resume","getResume"),n("DELETE","/api/resumes/"+EMAIL,"Resume","deleteResume"),
+        pdf("/api/resumes/upload","Resume","uploadResume"),n("GET","/api/resumes/file","Resume","downloadOwnResume"),n("GET","/api/resumes/"+EMAIL,"Resume","getResume"),q("DELETE","/api/resumes/"+EMAIL,"Resume","deleteResume","expectedUploadedAt",""),
         n("GET","/api/resume-portfolio","ResumePortfolio","listOwn"),pdf("/api/resume-portfolio","ResumePortfolio","createOwn"),q("GET","/api/resume-portfolio/"+ID+"/review","ResumePortfolio","reviewOwn","targetRole",""),n("GET","/api/resume-portfolio/"+ID+"/file","ResumePortfolio","downloadOwn"),n("DELETE","/api/resume-portfolio/"+ID,"ResumePortfolio","deleteOwn"),
+        large("POST","/api/resume-portfolio/refined","ResumePortfolio","createRefinedOwn"),n("GET","/api/resume-portfolio/"+ID+"/refined","ResumePortfolio","getRefinedOwn"),
+        large("PUT","/api/resume-portfolio/"+ID+"/refined","ResumePortfolio","editRefinedOwn"),q("DELETE","/api/resume-portfolio/"+ID+"/refined","ResumePortfolio","deleteRefinedOwn","expectedRevision","expectedRevision"),
         q("GET","/api/resume-analysis/me","LocalResumeReview","getOwnReview","targetRole",""),empty("POST","/api/resume-analysis/me","LocalResumeReview","reanalyzeOwnReview","targetRole"),q("POST","/api/resume-analysis/preview/editable-saved","ResumePreview","editableSaved","recordId,revision","recordId,revision")
     );
     private HostedFullInviteGate(){}
@@ -89,6 +91,7 @@ final class HostedFullInviteGate {
         if(aiHistory(rule.controller,rule.method)&&!beta.providerHistoryAvailable()){res.setStatus(403);return false;}
         if(provider!=null&&(!beta.providerActive(provider)||(!provider.equals("groq")&&!providerConsent(req,provider)))){res.setStatus(403);return false;}
         long length=req.getContentLengthLong();String mime=req.getContentType();
+        if(rule.controller.equals("ResumePortfolioController")&&Set.of("createRefinedOwn","editRefinedOwn").contains(rule.method)&&!consent(req)){res.setStatus(400);return false;}
         if(rule.body==Body.JSON&&(length==0||length>rule.cap||mime==null||!mime.toLowerCase(Locale.ROOT).matches("application/json(?:;\\s*charset=utf-8)?"))){res.setStatus(400);return false;}
         if(rule.body==Body.MULTIPART&&(length==0||length>rule.cap||mime==null||!mime.toLowerCase(Locale.ROOT).startsWith("multipart/form-data;")||!consent(req))){res.setStatus(400);return false;}
         if(rule.body==Body.NONE&&(length>0||req.getHeader("Transfer-Encoding")!=null)){res.setStatus(400);return false;}

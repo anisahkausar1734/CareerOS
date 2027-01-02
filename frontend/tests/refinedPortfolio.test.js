@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {portfolioRecord,portfolioRecords,isRefinedRecord} from "../src/utils/resumePortfolio.js";
+import {aiOwnedReferences} from "../src/utils/aiFeatureUi.js";
+import {resumeChoices} from "../src/utils/interviewUiState.js";
+import {refinedContent,refinedView,refinedSaveBody,validRefinedRevision} from "../src/utils/refinedPortfolio.js";
+const id="11111111-1111-4111-8111-111111111111",stamp="2027-01-02T12:00:00.123";
+const meta={recordId:id,label:"Internship version",kind:"REFINED",uploadedAt:stamp,updatedAt:stamp,refinementRevision:1,pageCount:null,pagesWithUsableText:null,textAvailable:true,fileName:null};
+const pdf={recordId:"22222222-2222-4222-8222-222222222222",label:"PDF",uploadedAt:stamp,textAvailable:true,fileName:"original.pdf"};
+const text="Fictional student\nProjects\nBuilt an actual tool";
+test("refined metadata counts one shared slot, but no PDF-only picker receives it",()=>{
+ assert.ok(isRefinedRecord(portfolioRecord(meta)));
+ assert.equal(portfolioRecords([meta,pdf]).length,1);assert.equal(portfolioRecords([meta,pdf])[0].recordId,pdf.recordId);
+ assert.equal(portfolioRecords([meta,pdf],{includeRefined:true}).length,2);
+ assert.deepEqual(aiOwnedReferences("RESUME_REFINEMENT",{portfolio:[meta,pdf]}).map(r=>r.id),[pdf.recordId]);
+ assert.deepEqual(resumeChoices(null,[meta,pdf]).map(r=>r.recordId),[pdf.recordId]);
+ assert.equal(portfolioRecords([meta,{...pdf,recordId:id}]),null);
+ for(const bad of [{...meta,kind:"OTHER"},{...meta,fileName:"fake.pdf"},{...meta,refinementRevision:0},{...meta,pageCount:2}])assert.equal(portfolioRecord(bad),null);
+});
+test("saved content is exact, approved own-only payload has no extraneous context and immutable template",()=>{
+ const content=refinedContent(text,"REFERENCE",null,{fontFamily:"SERIF",bodySize:12,heading:"ACCENT"});
+ const view=refinedView({metadata:meta,content},id,1);
+ assert.deepEqual(view.content,content);assert.equal(refinedView({metadata:meta,content},id,2),null);
+ assert.equal(refinedView({metadata:meta,content:{...content,bodySize:99}},id,1),null);
+ assert.equal(refinedContent(" [Add evidence] ","MODERN",null,null),null);
+ assert.equal(refinedContent("!!!","MODERN",null,null),null);
+ assert.equal(refinedContent("A\u200bB","MODERN",null,null),null);
+ assert.deepEqual(refinedContent(text,"MINIMAL",{fontFamily:"SERIF",bodySize:13,heading:"PLAIN"},null),{text,template:"MINIMAL",fontFamily:"SANS",bodySize:11,heading:"LINE"});
+ assert.equal(refinedSaveBody({content,label:"A",operationId:id,approved:false}),null);
+ assert.equal(refinedSaveBody({content,label:"A",operationId:id,expectedRevision:1,approved:true}),null);
+ const body=refinedSaveBody({content:{...content,jd:"private notes",ownerAccountId:"wrong"},label:"A",operationId:id,approved:true});
+ assert.equal(body.text,text);assert.equal(body.expectedRevision,null);assert.equal(body.approved,true);
+ assert.equal(Object.hasOwn(body,"jd"),false);assert.equal(Object.hasOwn(body,"ownerAccountId"),false);
+ assert.equal(validRefinedRevision(1),true);assert.equal(validRefinedRevision(1.2),false);
+});

@@ -20,7 +20,7 @@ public final class HostedBetaDataLifecycle {
     private record Scope(String collection,List<String> fields,int limit){}
     private static final List<Scope> SCOPES=List.of(
         new Scope("users",List.of("email","fullName","isEmailVerified","createdAt","updatedAt","betaPrivacyVersion","betaAdultAcceptedAt","betaConsentAt"),1),
-        new Scope("student_profiles",List.of("fullName","degree","branch","currentYear","graduationYear","dreamRole","exploring","nextGoal","weeklyHours","skills"),1),
+        new Scope("student_profiles",List.of("fullName","degree","branch","currentYear","graduationYear","dreamRole","exploring","nextGoal","nextGoals","weeklyHours","skills"),1),
         new Scope("local_roadmap_completions",List.of("targetRole","milestoneId"),250)
     );
     private static ResponseStatusException unavailable(){return new ResponseStatusException(HttpStatus.CONFLICT,"Invite beta export ownership or record bounds could not be confirmed.");}

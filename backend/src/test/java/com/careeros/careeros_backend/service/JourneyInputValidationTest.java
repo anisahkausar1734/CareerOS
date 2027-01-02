@@ -26,11 +26,12 @@ class JourneyInputValidationTest {
     @Test void invalidCopilotQuestionsDoNotReadPrivateEvidence(){
         var gaps=mock(LocalSkillGapService.class);var roadmap=mock(LocalRoadmapService.class);
         var resume=mock(LocalResumeReviewService.class);var portfolio=mock(LocalPortfolioService.class);var apps=mock(ApplicationRepository.class);
-        var service=new LocalCareerCopilotService(gaps,roadmap,resume,portfolio,apps);
+        var profiles=mock(StudentProfileRepository.class);var resumes=mock(ResumeRepository.class);
+        var service=new LocalCareerCopilotService(gaps,roadmap,resume,portfolio,apps,profiles,resumes);
         for(String invalid:Arrays.asList(null,""," \u00a0 ","question\000","question\u0085","x".repeat(501))){
             assertEquals(400,assertThrows(ResponseStatusException.class,()->service.ask(EMAIL,new LocalCareerCopilotService.Request(invalid))).getStatusCode().value());
         }
-        verifyNoInteractions(gaps,roadmap,resume,portfolio,apps);
+        verifyNoInteractions(gaps,roadmap,resume,portfolio,apps,profiles,resumes);
     }
     @Test void invalidInternshipRoleDoesNotReadPrivateEvidence(){
         var profiles=mock(StudentProfileRepository.class);var resumes=mock(LocalResumeReviewService.class);

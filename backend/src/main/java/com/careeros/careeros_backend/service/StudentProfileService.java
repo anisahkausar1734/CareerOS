@@ -196,7 +196,7 @@ private StudentProfile persist(StudentProfile profile) {
         .set("studentId",profile.getStudentId()).set("collegeName",profile.getCollegeName())
         .set("degree",profile.getDegree()).set("branch",profile.getBranch()).set("currentYear",profile.getCurrentYear())
         .set("graduationYear",profile.getGraduationYear()).set("dreamRole",profile.getDreamRole())
-        .set("exploring",profile.getExploring()).set("nextGoal",profile.getNextGoal()).set("interests",profile.getInterests()).set("weeklyHours",profile.getWeeklyHours())
+        .set("exploring",profile.getExploring()).set("nextGoal",profile.getNextGoal()).set("nextGoals",profile.getNextGoals()).set("interests",profile.getInterests()).set("weeklyHours",profile.getWeeklyHours())
         .set("skills",profile.getSkills()).set("hasResume",profile.getHasResume()).set("careerReadiness",profile.getCareerReadiness())
         .set("currentStage",profile.getCurrentStage());
     var saved=mongo.findAndModify(OwnedStudentRecords.exactRow(profile.getEmail(),profile.getId(),profile.getOwnerAccountId()),
@@ -261,9 +261,32 @@ public Integer calculateReadiness(
     private static String readNextGoal(String value) {
         return value != null && NEXT_GOALS.contains(value) ? value : null;
     }
-    private static void applyGoal(StudentProfile profile, StudentProfileRequest request) {
-        // Omitted/null from older clients retains preference. Explicit empty clears it.
-        if (request.getNextGoal() != null) profile.setNextGoal(readNextGoal(request.getNextGoal()));
+    // Existing scalar-only rows and clients keep their prior semantics. Never
+    // infer extra goals from unsupported or inconsistent stored values.
+    static java.util.List<String> readNextGoals(StudentProfile profile) {
+        String primary=readNextGoal(profile.getNextGoal());
+        var goals=profile.getNextGoals();
+        if(goals!=null && validNextGoals(goals) && java.util.Objects.equals(primary,goals.isEmpty()?null:goals.get(0)))
+            return java.util.List.copyOf(goals);
+        return primary==null?java.util.List.of():java.util.List.of(primary);
+    }
+    static boolean validNextGoals(java.util.List<String> goals) {
+        if(goals.size()>6 || goals.stream().anyMatch(g->g==null||!NEXT_GOALS.contains(g)))return false;
+        return new java.util.HashSet<>(goals).size()==goals.size() && (!goals.contains("NOT_SURE")||goals.size()==1);
+    }
+    static void applyGoal(StudentProfile profile, StudentProfileRequest request) {
+        // A new list replaces the preference. Older omitted/null retains;
+        // unchanged legacy scalar keeps the rest, changed scalar replaces it.
+        if(request.getNextGoals()!=null) {
+            var chosen=java.util.List.copyOf(request.getNextGoals());
+            profile.setNextGoals(chosen);
+            profile.setNextGoal(chosen.isEmpty()?null:chosen.get(0));
+        } else if(request.getNextGoal()!=null) {
+            String primary=readNextGoal(request.getNextGoal());
+            if(!java.util.Objects.equals(primary,readNextGoal(profile.getNextGoal())) || primary==null)
+                profile.setNextGoals(primary==null?java.util.List.of():java.util.List.of(primary));
+            profile.setNextGoal(primary);
+        }
         String role = request.getDreamRole() == null ? "" : request.getDreamRole().trim();
         boolean exploring = Boolean.TRUE.equals(request.getExploring()) || role.isBlank();
         profile.setExploring(exploring);
@@ -277,6 +300,12 @@ public Integer calculateReadiness(
     static void validateProfile(StudentProfileRequest request) {
         if (request.getNextGoal() != null && !request.getNextGoal().isEmpty() && !NEXT_GOALS.contains(request.getNextGoal()))
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Choose a supported next goal or leave it blank");
+        if (request.getNextGoals()!=null) {
+            var list=request.getNextGoals();
+            if(!validNextGoals(list) || (request.getNextGoal()!=null &&
+                !java.util.Objects.equals(readNextGoal(request.getNextGoal()),list.isEmpty()?null:list.get(0))))
+                throw PrivateRecordValidation.bad("Choose distinct supported goals; Not sure yet must stand alone and the main goal must match");
+        }
         String name=PrivateRecordValidation.line(request.getFullName(),150,"Display name",true);
         if(name.codePoints().noneMatch(Character::isLetter))throw PrivateRecordValidation.bad("Display name must include at least one letter");
         for (String value : new String[] {request.getCollegeName(),request.getDegree(),request.getBranch(),request.getDreamRole()})
@@ -356,6 +385,7 @@ public Integer calculateReadiness(
                 )
                 .exploring(Boolean.TRUE.equals(profile.getExploring()) || profile.getDreamRole() == null || profile.getDreamRole().isBlank())
                 .nextGoal(readNextGoal(profile.getNextGoal()))
+                .nextGoals(readNextGoals(profile))
                 .interests(profile.getInterests() == null ? java.util.List.of() : profile.getInterests())
                 .weeklyHours(profile.getWeeklyHours())
                 .skills(

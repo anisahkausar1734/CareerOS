@@ -17,7 +17,7 @@ BANK_PATH=Path(os.getenv("CAREEROS_PRACTICE_BANK",str(base.ROOT.parent/"backend/
 bank=json.loads(BANK_PATH.read_text())
 bank_by_id={q["id"]:q for q in bank["questions"]}
 public={"version":bank["version"],"questions":[{k:v for k,v in q.items() if k!="correctOption"} for q in bank["questions"]]}
-sessions={};calls=[];starts=[]
+sessions={};calls=[];starts=[];skip_errors=[];revisit_errors=[]
 DAY=(datetime.now(timezone(timedelta(hours=5,minutes=30))).date()+timedelta(days=1)).isoformat()
 APP={"id":"fictional-app","company":"Fictional Lab","role":"Backend Engineer","opportunityType":"INTERNSHIP","revision":3,"status":"INTERVIEW","requirements":"PRIVATE REQUIREMENT: REST APIs","rounds":[{"id":"round-a","title":"Technical discussion","type":"TECHNICAL_INTERVIEW","status":"SCHEDULED","date":DAY}],"archived":False}
 REF={"sourceType":"PRIMARY","recordId":None,"fileName":"fictional-selected.pdf","uploadedAt":"2026-12-27T12:00:00"}
@@ -31,7 +31,7 @@ def view(session,detail=True):
     r=session["responses"];a=[x for x in r if x["state"]=="ANSWERED"];obj=[x for x in a if bank_by_id[x["questionId"]]["kind"]=="OBJECTIVE"]
     summary={"total":len(r),"answered":len(a),"skipped":sum(x["state"]=="SKIPPED" for x in r),"unanswered":sum(x["state"]=="UNANSWERED" for x in r),"objectiveAnswered":len(obj),"objectiveCorrect":sum(x["objectiveResult"]=="CORRECT" for x in obj) if reveal else None,"writtenAnswered":len(a)-len(obj),"selfReviewed":sum(bool(x["selfReview"]) for x in a),"savedNoteCount":sum(bool((x.get("note") or "").strip()) for x in r)}
     out={k:v for k,v in session.items() if k!="responses"}
-    out.update(summary=summary,canContinue=response(session,session["questionIds"][session["currentIndex"]])["state"]!="UNANSWERED")
+    out.update(summary=summary,canContinue=active)
     if detail:
         out["responses"]=[dict(x,objectiveResult=x["objectiveResult"] if reveal else None) for x in r]
         out["questions"]=[]
@@ -74,9 +74,18 @@ def respond(route,origin):
     if action=="ANSWER":
         assert s["questionIds"][s["currentIndex"]]==q["questionId"]
         item=bank_by_id[q["questionId"]];q.update(state="ANSWERED",answer=body.get("answer"),selectedOption=body.get("selectedOption"),objectiveResult=("CORRECT" if body.get("selectedOption")==item["correctOption"] else "INCORRECT") if item["kind"]=="OBJECTIVE" else "NOT_SCORED",selfReview=None)
-    elif action=="SKIP":q.update(state="SKIPPED",answer=None,selectedOption=None,objectiveResult=None,selfReview=None)
+    elif action=="SKIP":
+        if skip_errors:return fulfill(route,skip_errors.pop(0),{"message":"Synthetic skip failure"})
+        assert s["questionIds"][s["currentIndex"]]==q["questionId"] and q["state"]=="UNANSWERED"
+        q.update(state="SKIPPED",answer=None,selectedOption=None,objectiveResult=None,selfReview=None)
+        n=len(s["responses"])
+        next_index=next((index for offset in range(1,n) if s["responses"][index:=(s["currentIndex"]+offset)%n]["state"]=="UNANSWERED"),None)
+        if next_index is None:s.update(status="COMPLETED",completedAt=now())
+        else:s["currentIndex"]=next_index
     elif action=="CONTINUE":s["currentIndex"]+=1
-    elif action=="REVISIT":s["currentIndex"]=s["questionIds"].index(q["questionId"])
+    elif action=="REVISIT":
+        if revisit_errors:return fulfill(route,revisit_errors.pop(0),{"message":"Synthetic revisit failure"})
+        s["currentIndex"]=s["questionIds"].index(q["questionId"])
     elif action=="REVIEW":q["selfReview"]=body["selfReview"]
     elif action=="BOOKMARK":q["bookmarked"]=body["bookmark"]
     elif action=="NOTE":
@@ -111,6 +120,7 @@ def run(origin):
         page.get_by_role("button",name="Continue session",exact=True).click()
         expect(page.get_by_text("Correct objective answer",exact=False)).to_be_visible(timeout=45000)
         page.get_by_role("button",name="End practice and review",exact=True).click()
+        if page.locator("dialog.career-confirmation[open]").count():page.locator("dialog .career-confirmation-approve").click()
         expect(page.get_by_role("heading",name="Practice review",exact=True)).to_be_visible(timeout=45000)
         base.check(True,"guided actual objective result, save/continue exact session, completed review")
         page.get_by_role("button",name="Back to overview",exact=True).click()
@@ -118,6 +128,8 @@ def run(origin):
         page.get_by_label("Practice mode").select_option("SIMULATION")
         page.get_by_role("button",name="Start practice",exact=True).click()
         expect(page.get_by_role("heading",name="Interview simulation",exact=True)).to_be_visible(timeout=45000)
+        expect(page.get_by_role("button",name="Previous question",exact=True)).to_have_count(0)
+        expect(page.get_by_text("Simulation moves forward only.",exact=False)).to_be_visible()
         expect(page.get_by_role("button",name="Show hint",exact=True)).to_have_count(0)
         page.get_by_role("radio").first.check()
         page.get_by_role("button",name="Submit answer",exact=True).click()
@@ -125,6 +137,7 @@ def run(origin):
         expect(page.get_by_text("Correct objective answer",exact=False)).to_have_count(0)
         expect(page.get_by_role("heading",name="Authored answer review",exact=True)).to_have_count(0)
         page.get_by_role("button",name="End practice and review",exact=True).click()
+        if page.locator("dialog.career-confirmation[open]").count():page.locator("dialog .career-confirmation-approve").click()
         expect(page.get_by_role("heading",name="Practice review",exact=True)).to_be_visible(timeout=45000)
         base.check(True,"simulation withholds hints/results until explicit completion")
         page.get_by_role("button",name="Back to overview",exact=True).click()
@@ -158,6 +171,7 @@ def run(origin):
         page.get_by_label("Revision note").fill("Review fictional explanation")
         page.get_by_role("button",name="Save note",exact=True).click()
         page.get_by_role("button",name="End practice and review",exact=True).click()
+        if page.locator("dialog.career-confirmation[open]").count():page.locator("dialog .career-confirmation-approve").click()
         expect(page.get_by_role("heading",name="Practice review",exact=True)).to_be_visible()
         expect(page.get_by_text("1/1",exact=True)).to_be_visible()
         base.check(True,"written self-review, bookmark and note with no automated written score")
@@ -219,6 +233,102 @@ def run(origin):
         topics=page.get_by_role("region",name="Practice evidence by topic")
         expect(topics.get_by_text("1 / 1 assessed objective answers correct",exact=True)).to_be_visible(timeout=45000)
         base.check(True,"appended objective question selected from real bank, exact key and per-topic completed evidence")
+        # Written-question Skip is one mutation, not Skip then Continue. It
+        # preserves saved state and moves focus to the new prompt or review.
+        page.get_by_role("button",name="Back to overview",exact=True).click()
+        page.get_by_role("button",name="HR & Behavioral",exact=False).click()
+        page.get_by_label("Practice mode").select_option("GUIDED")
+        page.get_by_text("Additional preparation preferences",exact=True).click()
+        page.get_by_label("Number of practice questions").select_option("3")
+        page.get_by_role("button",name="Start practice",exact=True).click()
+        expect(page.get_by_text("Question 1 of 3",exact=True)).to_be_visible(timeout=45000)
+        expect(page.get_by_role("button",name="Previous question",exact=True)).to_be_disabled()
+        page.set_viewport_size({"width":320,"height":844});page.evaluate("document.documentElement.dataset.careerTheme='dark'")
+        prompt1=page.locator(".prep-question h2").inner_text()
+        page.get_by_label("Your answer").fill("Unsaved fictional answer")
+        if not BROWSER_ONLY:
+            skip_errors.append(409)
+            page.get_by_role("button",name="Skip question",exact=True).press("Enter")
+            page.locator("dialog .career-confirmation-approve").click()
+            expect(page.get_by_text("This practice changed",exact=False)).to_be_visible()
+            expect(page.locator(".prep-question h2")).to_have_text(prompt1)
+            expect(page.get_by_label("Your answer")).to_have_value("Unsaved fictional answer")
+            expect(page.get_by_text("Question 1 of 3",exact=True)).to_be_visible()
+            assert response(list(sessions.values())[-1],list(sessions.values())[-1]["questionIds"][0])["state"]=="UNANSWERED"
+        before=len([x for x in calls if x[2] and x[2].get("action")=="SKIP"])
+        page.get_by_role("button",name="Skip question",exact=True).press("Enter")
+        page.locator("dialog .career-confirmation-approve").click()
+        expect(page.get_by_text("Question 2 of 3",exact=True)).to_be_visible()
+        expect(page.locator(".prep-question h2")).to_be_focused()
+        expect(page.get_by_label("Your answer")).to_have_value("")
+        expect(page.get_by_text("0 answered · 1 skipped",exact=True)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+3")
+        if not BROWSER_ONLY:
+            assert len([x for x in calls if x[2] and x[2].get("action")=="SKIP"])==before+1
+            s=list(sessions.values())[-1];assert s["currentIndex"]==1 and s["responses"][0]["state"]=="SKIPPED"
+        # Previous uses the existing revision-checked REVISIT. Cancel leaves
+        # both draft fields and persisted question intact, then a stale save
+        # must also preserve the drafts and not move focus or question.
+        previous=page.get_by_role("button",name="Previous question",exact=True)
+        expect(previous).to_be_enabled()
+        page.get_by_label("Your answer").fill("Second unsaved answer")
+        page.get_by_text("Personal revision note",exact=True).click()
+        page.get_by_label("Revision note").fill("Second unsaved note")
+        before_revisit=len([x for x in calls if x[2] and x[2].get("action")=="REVISIT"])
+        previous.press("Enter")
+        expect(page.get_by_role("alertdialog")).to_contain_text("answer and revision note")
+        page.get_by_role("alertdialog").get_by_role("button",name="Cancel",exact=True).click()
+        expect(page.get_by_text("Question 2 of 3",exact=True)).to_be_visible()
+        expect(page.get_by_label("Your answer")).to_have_value("Second unsaved answer")
+        expect(page.get_by_label("Revision note")).to_have_value("Second unsaved note")
+        assert len([x for x in calls if x[2] and x[2].get("action")=="REVISIT"])==before_revisit
+        if not BROWSER_ONLY:
+            revisit_errors.append(409)
+            previous.press("Enter")
+            page.locator("dialog .career-confirmation-approve").click()
+            expect(page.get_by_text("This practice changed",exact=False)).to_be_visible()
+            expect(page.get_by_text("Question 2 of 3",exact=True)).to_be_visible()
+            expect(page.get_by_label("Your answer")).to_have_value("Second unsaved answer")
+            expect(page.get_by_label("Revision note")).to_have_value("Second unsaved note")
+            assert s["currentIndex"]==1 and s["responses"][1]["note"] is None
+        previous.press("Enter")
+        page.locator("dialog .career-confirmation-approve").click()
+        expect(page.locator(".prep-question h2")).to_have_text(prompt1)
+        expect(page.locator(".prep-question h2")).to_be_focused()
+        expect(page.get_by_role("button",name="Previous question",exact=True)).to_be_disabled()
+        expect(page.get_by_text("Question skipped.",exact=False)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+3")
+        if not BROWSER_ONLY:assert s["currentIndex"]==0 and s["responses"][0]["state"]=="SKIPPED" and s["responses"][1]["note"] is None
+        page.get_by_label("Your answer").fill("Fictional revisited answer")
+        page.get_by_role("button",name="Submit answer",exact=True).click()
+        expect(page.get_by_text("1 answered · 0 skipped",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Next question",exact=False).click()
+        expect(page.get_by_text("Question 2 of 3",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Skip question",exact=True).click()
+        expect(page.get_by_text("Question 3 of 3",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Skip question",exact=True).click()
+        expect(page.get_by_role("heading",name="Practice review",exact=True)).to_be_focused()
+        assert page.locator(".prep-metric").filter(has_text="Skipped").get_by_text("2",exact=True).is_visible()
+        assert page.locator(".prep-metric").filter(has_text="Not answered").get_by_text("0",exact=True).is_visible()
+        assert page.locator("summary").filter(has_text="Skipped").count()==2
+        if not BROWSER_ONLY:
+            assert s["status"]=="COMPLETED" and s["completedAt"] is not None
+            assert [x["state"] for x in s["responses"]]==["ANSWERED","SKIPPED","SKIPPED"]
+        base.check(True,"written Skip, Previous and focus, cancelled/stale revisit protects both drafts, reanswer skipped, final review")
+        # Single-question objective simulation skip also completes with no score.
+        page.get_by_role("button",name="Back to overview",exact=True).click()
+        page.get_by_role("button",name="Question Bank",exact=True).click()
+        page.get_by_role("textbox",name="Search questions",exact=True).fill(appended["prompt"][:80])
+        page.get_by_role("button",name="Practice this question",exact=True).click()
+        page.get_by_label("Practice mode").select_option("SIMULATION")
+        page.get_by_role("button",name="Start practice",exact=True).click()
+        expect(page.get_by_text("Question 1 of 1",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Skip question",exact=True).click()
+        expect(page.get_by_role("heading",name="Practice review",exact=True)).to_be_focused()
+        expect(page.locator(".prep-metric").filter(has_text="Skipped").get_by_text("1",exact=True)).to_be_visible()
+        expect(page.locator(".prep-metric").filter(has_text="Objective accuracy").get_by_text("Not assessed",exact=True)).to_be_visible()
+        base.check(True,"single objective simulation skip completes without fictitious score")
+        page.set_viewport_size({"width":1366,"height":900});page.evaluate("document.documentElement.dataset.careerTheme='light'")
         if not BROWSER_ONLY:
             page.goto(origin+"/interview-prep?application=fictional-app&round=round-a",wait_until="domcontentloaded")
             expect(page.get_by_label("Choose an owned application")).to_have_value("fictional-app",timeout=45000)

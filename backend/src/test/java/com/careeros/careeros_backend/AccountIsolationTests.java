@@ -199,6 +199,31 @@ class AccountIsolationTests {
         mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.nextGoal").doesNotExist());
         assertNull(profileMap.get(B).getNextGoal());
     }
+    @Test void multipleGoalsRoundTripAndLegacyScalarCompatibility() throws Exception {
+        Session a=registerAndLogin(A), b=registerAndLogin(B);
+        var body=mapper.createObjectNode().put("fullName","Fictional explorer").put("exploring",true).put("nextGoal","LEARN_SKILLS");
+        body.putArray("nextGoals").add("LEARN_SKILLS").add("BUILD_PROJECTS").add("FIND_INTERNSHIP");
+        mvc.perform(post("/api/student-profile").session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.nextGoal").value("LEARN_SKILLS")).andExpect(jsonPath("$.nextGoals[2]").value("FIND_INTERNSHIP"));
+        mvc.perform(get("/api/student-profile/"+A).session(a.cookie())).andExpect(status().isOk()).andExpect(jsonPath("$.nextGoals.length()").value(3));
+        mvc.perform(get("/api/student-profile/"+A).session(b.cookie())).andExpect(status().isForbidden());
+        assertEquals(List.of("LEARN_SKILLS","BUILD_PROJECTS","FIND_INTERNSHIP"),profileMap.get(A).getNextGoals());
+        for(var bad:List.of(List.of("LEARN_SKILLS","NOT_SURE"),List.of("LEARN_SKILLS","LEARN_SKILLS"),List.of("LEARN_SKILLS","unknown"),List.of("BUILD_PROJECTS","LEARN_SKILLS"))){
+            var arr=body.putArray("nextGoals");bad.forEach(arr::add);
+            mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isBadRequest());
+        }
+        assertEquals(List.of("LEARN_SKILLS","BUILD_PROJECTS","FIND_INTERNSHIP"),profileMap.get(A).getNextGoals());
+        body.remove("nextGoals"); // unchanged older scalar does not wipe selections
+        mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.nextGoals.length()").value(3));
+        body.remove("nextGoal"); // omitted scalar/list keeps selections
+        mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.nextGoals.length()").value(3));
+        body.put("nextGoal","BUILD_PROJECTS");body.putArray("nextGoals").add("BUILD_PROJECTS").add("LEARN_SKILLS");
+        mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.nextGoals[0]").value("BUILD_PROJECTS"));
+        body.remove("nextGoals");body.put("nextGoal","NOT_SURE");
+        mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.nextGoals.length()").value(1)).andExpect(jsonPath("$.nextGoals[0]").value("NOT_SURE"));
+        body.put("nextGoal","");body.putArray("nextGoals");
+        mvc.perform(put("/api/student-profile/"+A).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(body.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.nextGoal").doesNotExist()).andExpect(jsonPath("$.nextGoals.length()").value(0));
+        assertEquals(List.of(),profileMap.get(A).getNextGoals());
+    }
     @Test void strictSameEmailReRegistrationCannotReadOrDeleteOldIncarnation() throws Exception {
         Session old=registerAndLogin(A);String oldId=userMap.get(A).getId();
         mvc.perform(post("/api/student-profile").session(old.cookie()).header("X-CSRF-TOKEN",old.csrf()).contentType("application/json").content(profile(A,"OLD-PRIVATE"))).andExpect(status().isOk());
@@ -1094,6 +1119,21 @@ class AccountIsolationTests {
         for(var query:Map.of("How can I reach my dream company?","COMPANY","How strong is my profile?","PROFILE","What projects should I build?","PROJECTS","What is my roadmap?","ROADMAP","How can I improve my resume?","RESUME","Show my application tracker","TRACKER","Practice interview questions","INTERVIEW_PREP").entrySet()){
             mvc.perform(post(endpoint).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(mapper.writeValueAsString(Map.of("question",query.getKey())))).andExpect(status().isOk()).andExpect(jsonPath("$.topic").value(query.getValue())).andExpect(jsonPath("$.supported").value(true));
         }
+        verifyNoInteractions(gemini,jobProvider,publicEvidence);
+    }
+
+    @Test void copilotAcademicPrioritiesUseOwnerProfileAndAcceptStageQuestionWithTypo() throws Exception {
+        Session a=registerAndLogin(A),b=registerAndLogin(B);String endpoint="/api/copilot/me";
+        seedProfile(A,StudentProfile.builder().email(A).currentYear("3rd Year").dreamRole("AI/ML Engineer").skills(List.of("Python","SQL")).nextGoal("FIND_INTERNSHIP").weeklyHours(6).build());
+        seedProfile(B,StudentProfile.builder().email(B).currentYear("1st Year").dreamRole("Backend Engineer").skills(List.of("Java")).weeklyHours(2).build());
+        var q=mapper.writeValueAsString(Map.of("question","I am in 3rd year of my college...what should I priortize?","email",B));
+        mvc.perform(post(endpoint).session(a.cookie()).header("X-CSRF-TOKEN",a.csrf()).contentType("application/json").content(q)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.topic").value("PRIORITIES")).andExpect(jsonPath("$.supported").value(true))
+            .andExpect(jsonPath("$.response",org.hamcrest.Matchers.containsString("third year"))).andExpect(jsonPath("$.response",org.hamcrest.Matchers.containsString("AI/ML Engineer")))
+            .andExpect(jsonPath("$.response",org.hamcrest.Matchers.containsString("6 h/week"))).andExpect(jsonPath("$.response",org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Backend Engineer"))));
+        mvc.perform(post(endpoint).session(b.cookie()).header("X-CSRF-TOKEN",b.csrf()).contentType("application/json").content(q)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.response",org.hamcrest.Matchers.containsString("profile says first year"))).andExpect(jsonPath("$.response",org.hamcrest.Matchers.containsString("Backend Engineer")));
+        assertEquals("1st Year",profileMap.get(B).getCurrentYear());assertEquals("3rd Year",profileMap.get(A).getCurrentYear());
         verifyNoInteractions(gemini,jobProvider,publicEvidence);
     }
 

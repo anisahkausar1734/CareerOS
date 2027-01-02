@@ -127,7 +127,7 @@ with sync_playwright() as p:
  state["profile"]["dreamRole"]="Backend Engineer";page.get_by_role("button",name="Refresh from profile").click();expect(sql).not_to_be_checked()
  print("PASS four years, availability replan, failed/stale write and separate role progress")
  sql.click();expect(sql).to_be_checked();weekly.get_by_role("link",name="Study resources",exact=False).first.click()
- expect(page).to_have_url(origin+"/resources?topic=Practice%20SQL");expect(heading(page,"Learning Resources")).to_be_visible();expect(heading(page,"Practice SQL")).to_be_visible()
+ expect(page).to_have_url(origin+"/resources?topic=SQL");expect(heading(page,"Learning Resources")).to_be_visible();expect(heading(page,"Practice SQL")).to_be_visible()
  state["profile"]["weeklyHours"]=10;visit(page)
  project=weekly.get_by_role("heading",name="Study-task CRUD API",exact=True);expect(project).to_be_visible()
  expect(monthly.get_by_role("heading",name="Practice SQL",exact=True)).to_be_visible();expect(monthly.get_by_role("heading",name="Practice Testing",exact=True)).to_be_visible();expect(monthly.get_by_role("heading",name="Study-task CRUD API",exact=True)).to_be_visible();expect(monthly.get_by_role("heading",name="Review and demonstrate your work",exact=True)).to_be_visible();expect(monthly.get_by_text("Remaining time is available for review",exact=False)).to_be_visible()

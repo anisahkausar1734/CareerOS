@@ -25,7 +25,7 @@ class HostedBetaDataLifecycleTest {
             if(!"users".equals(collection))assertEquals(owner.accountId(),match.get("ownerAccountId"));
             return switch(collection){
                 case "users" -> List.of(user());
-                case "student_profiles" -> List.of(child().append("fullName","Fictional Name").append("skills",List.of("Java")).append("phoneNumber","PRIVATE-PHONE").append("studentId","PRIVATE-ID").append("collegeName","PRIVATE-COLLEGE").append("hasResume",true));
+                case "student_profiles" -> List.of(child().append("fullName","Fictional Name").append("skills",List.of("Java")).append("nextGoal","BUILD_PROJECTS").append("nextGoals",List.of("BUILD_PROJECTS","LEARN_SKILLS")).append("phoneNumber","PRIVATE-PHONE").append("studentId","PRIVATE-ID").append("collegeName","PRIVATE-COLLEGE").append("hasResume",true));
                 case "local_roadmap_completions" -> List.of(child().append("targetRole","Backend Engineer").append("milestoneId","fictional-milestone"));
                 default -> throw new AssertionError("Unexpected export collection: "+collection);
             };
@@ -34,7 +34,7 @@ class HostedBetaDataLifecycleTest {
     }
     @Test void exactThreeCollectionFieldProjectionAndOwnConsent(){
         fixture();var out=HostedBetaDataLifecycle.export(mongo,owner);String json=new tools.jackson.databind.ObjectMapper().writeValueAsString(out);
-        assertTrue(json.contains("Fictional Name"));assertTrue(json.contains("betaConsentAt"));assertTrue(json.contains("fictional-milestone"));
+        assertTrue(json.contains("Fictional Name"));assertTrue(json.contains("BUILD_PROJECTS"));assertTrue(json.contains("LEARN_SKILLS"));assertTrue(json.contains("betaConsentAt"));assertTrue(json.contains("fictional-milestone"));
         assertFalse(json.contains("PRIVATE"));assertFalse(json.contains("owner-current"));assertFalse(json.contains("hasResume"));assertFalse(json.contains("authVersion"));
         assertEquals(Set.of("scope","users","student_profiles","local_roadmap_completions"),out.keySet());
         verify(mongo,times(3)).find(any(Query.class),eq(Document.class),anyString());verify(mongo).exists(any(Query.class),eq("users"));

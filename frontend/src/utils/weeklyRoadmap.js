@@ -1,4 +1,5 @@
 import {practiceTask,terms,skillKey} from "./skillDevelopment.js";
+import {learningResourcePath} from "./learningLibrary.js";
 
 // These are deliberately small practice scopes, not estimates of learning a
 // whole technology or predictions of mastery. The server owns the current plan
@@ -19,7 +20,7 @@ export function milestoneDetails(step){
  if(!d)return null;
  const skill=step.title.replace(/^Practice\s+/i,"");
  const activity=step.category==="foundation"||step.category==="specialization"?practiceTask(skill):step.category==="project"?"Choose one small role-relevant problem. Define a minimum working example with fictional data; build, test and document that version before expanding it.":"Choose one completed task, rebuild or explain part of it independently, reproduce a bug fix and record one improvement.";
- return {...d,activity,resourcePath:"/resources?topic="+encodeURIComponent(step.title)};
+ return {...d,activity,resourcePath:learningResourcePath(step.title)};
 }
 export function groupMilestones(steps){
  // The service returns a prerequisite-consistent order. Group contiguous

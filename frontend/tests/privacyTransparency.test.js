@@ -19,8 +19,8 @@ test("blank optional private fields serialize as explicit null, while entered va
 test("owned PDF save, delete and legacy-only cleanup explain active database scope",()=>{
  const page=src("pages/ResumeCenterPage.jsx");
  assert.match(page,/Save it privately in my portfolio when I review it/);
- assert.match(page,/form.append\("initialOnly","true"\)/);
- assert.match(page,/if\(!window.confirm\(hasResume\?/);
+ assert.match(page,/form.append\("initialOnly",replacing\?"false":"true"\)/);assert.match(page,/form.append\("expectedUploadedAt",replacementRow.uploadedAt\)/);
+ assert.match(page,/if\(!\(await confirmAction\(hasResume\?/);
  assert.match(page,/!hostedFeatureUnavailable\("resume-private"\)&&!hasResume&&data\?\.status==="RESUME_REQUIRED"/);
  assert.match(page,/Clear old resume-related records/);
  assert.match(page,/PDF and its extracted text are stored in the configured CareerOS database/);
@@ -43,7 +43,10 @@ test("privacy records link only in allowed modes and honest export scope",()=>{
 });
 
 test("browser-only drafts, provider query, public repository, and outgoing links are disclosed",()=>{
- assert.match(src("pages/ResumeRefinementPage.jsx"),/browser memory and are not submitted to the server or any AI provider/);
+ assert.match(src("pages/ResumeRefinementPage.jsx"),/Working text, notes and requirements stay in browser memory/);
+ assert.match(src("pages/ResumeRefinementPage.jsx"),/Explicitly saving an approved own refined version stores only its text and layout, never notes or requirements; nothing goes to an AI provider/);
+ assert.match(src("pages/RefinedResumeSave.jsx"),/No original PDF, notes, opportunity requirements or profile evidence is stored with it/);
+ assert.match(src("pages/AccountSecurityPages.jsx"),/explicitly saved refined Resume text, layout and revision/);
  assert.match(src("components/jobs/OpportunityPage.jsx"),/Only necessary search parameters are sent to the external opportunity provider/);
  assert.match(src("components/jobs/OpportunityPage.jsx"),/Filters only the currently retrieved listings, not every vacancy from that company\. No search request is made/);
  assert.match(src("pages/ProjectIntelligence/ProjectIntelligencePage.jsx"),/public repository owner\/name you deliberately submit is sent to GitHub/);

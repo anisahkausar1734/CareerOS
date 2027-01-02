@@ -22,11 +22,16 @@ public class ResumeController {
     public ResumeResponse uploadResume(MultipartHttpServletRequest req) {
         var files=req.getMultiFileMap();var fields=req.getParameterMap();
         if(req.getQueryString()!=null||!files.keySet().equals(Set.of("file"))||files.get("file").size()!=1||
-            !fields.containsKey("email")||!Set.of("email","initialOnly").containsAll(fields.keySet())||
+            !fields.containsKey("email")||!Set.of("email","initialOnly","expectedUploadedAt").containsAll(fields.keySet())||
             fields.values().stream().anyMatch(values->values.length!=1))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Send one PDF, account email and optional initial upload flag.");
         String email=AccountAccess.requireEmail(req.getParameter("email")), initialOnly=req.getParameter("initialOnly");
         if(initialOnly!=null&&!Set.of("true","false").contains(initialOnly))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose a valid primary upload option.");
+        String expected=req.getParameter("expectedUploadedAt");
+        if(expected!=null){
+            if(!"false".equals(initialOnly))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Confirm an explicit current Resume replacement.");
+            return resumeService.uploadResume(email,files.getFirst("file"),false,expected);
+        }
         return resumeService.uploadResume(email,files.getFirst("file"),"true".equals(initialOnly));
     }
 
@@ -50,10 +55,10 @@ public class ResumeController {
 
     @DeleteMapping("/{email}")
 public void deleteResume(
-        @PathVariable String email
+        @PathVariable String email, @RequestParam(name="expectedUploadedAt",required=false) String expectedUploadedAt
 ) {
         email = AccountAccess.requireEmail(email);
-    resumeService.deleteResume(email);
+    if(expectedUploadedAt==null)resumeService.deleteResume(email);else resumeService.deleteResume(email,expectedUploadedAt);
 }
 
 }

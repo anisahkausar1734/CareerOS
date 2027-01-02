@@ -1,3 +1,4 @@
+import {useConfirmation} from "../components/confirmation/useConfirmation.js";
 import { getIdentity } from "../services/session.js";
 import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useState, useEffect } from "react";
@@ -6,6 +7,7 @@ import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 
 function ResumeAnalyzer() {
+ const confirmAction=useConfirmation();
 
   const email =
     getIdentity("email");
@@ -28,7 +30,7 @@ function ResumeAnalyzer() {
 
     if (!file) {
 
-      alert("Please select a file");
+      (await confirmAction({title:"CareerOS",message:"Please select a file",notice:true}));
 
       return;
     }
@@ -64,15 +66,11 @@ function ResumeAnalyzer() {
         response.data
       );
 
-      alert(
-        "Resume Uploaded Successfully"
-      );
+      (await confirmAction({title:"CareerOS",message:"Resume Uploaded Successfully",notice:true}));
 
     } catch {
 
-      alert(
-        "Upload Failed"
-      );
+      (await confirmAction({title:"CareerOS",message:"Upload Failed",notice:true}));
     }
   };
 

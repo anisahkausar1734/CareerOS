@@ -20,7 +20,7 @@ import java.util.*;
 public class HostedBetaBodyGate extends RequestBodyAdviceAdapter {
     private static final JsonMapper JSON=JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
     private final HostedBetaPolicy beta;
-    static final Set<String> PROFILE=Set.of("fullName","degree","branch","currentYear","graduationYear","dreamRole","exploring","nextGoal","weeklyHours","skills");
+    static final Set<String> PROFILE=Set.of("fullName","degree","branch","currentYear","graduationYear","dreamRole","exploring","nextGoal","nextGoals","weeklyHours","skills");
     static final Set<String> QUESTIONS=Set.of("Which skills should I learn next?","What should I do next in my roadmap?");
     public HostedBetaBodyGate(Environment env){beta=HostedBetaPolicy.from(env);}
     @Override public boolean supports(MethodParameter parameter,Type targetType,Class<? extends HttpMessageConverter<?>> converter){return beta.enabled()&&!beta.full();}
@@ -64,6 +64,11 @@ public class HostedBetaBodyGate extends RequestBodyAdviceAdapter {
             }
             for(String field:List.of("graduationYear","weeklyHours")){var n=node.get(field);if(n!=null&&!n.isNull()&&(!n.isIntegralNumber()||!n.canConvertToInt()))throw denied();}
             var exploring=node.get("exploring");if(exploring!=null&&!exploring.isNull()&&!exploring.isBoolean())throw denied();
+            var goals=node.get("nextGoals");
+            if(goals!=null&&!goals.isNull()){
+                if(!goals.isArray()||goals.size()>6)throw denied();
+                for(var goal:goals)if(!goal.isTextual()||!minimalText(goal.asText(),30))throw denied();
+            }
             var skills=node.get("skills");
             if(skills!=null&&!skills.isNull()){
                 if(!skills.isArray()||skills.size()>40)throw denied();

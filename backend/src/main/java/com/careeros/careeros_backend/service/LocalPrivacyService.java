@@ -28,9 +28,9 @@ public class LocalPrivacyService {
     // Deliberate per-collection field allowlist; never serialize raw legacy objects, credentials, PDF bytes, tokens or provider payloads.
     static final Map<String,List<String>> FIELDS=Map.ofEntries(
         Map.entry("users",List.of("email","fullName","college","branch","graduationYear","targetRole","skills","interests","githubUrl","linkedinUrl","portfolioUrl","currentYear","targetDomain","dreamCompany","isEmailVerified","createdAt","updatedAt")),
-        Map.entry("student_profiles",List.of("email","fullName","phoneNumber","collegeName","studentId","degree","branch","currentYear","graduationYear","dreamRole","skills","interests","weeklyHours","exploring","nextGoal")),
+        Map.entry("student_profiles",List.of("email","fullName","phoneNumber","collegeName","studentId","degree","branch","currentYear","graduationYear","dreamRole","skills","interests","weeklyHours","exploring","nextGoal","nextGoals")),
         Map.entry("resumes",List.of("resumeFileName","uploadedAt","resumeText","pageCount","pagesWithUsableText")),
-        Map.entry("resume_portfolio",List.of("recordId","label","fileName","uploadedAt","resumeText","pageCount","pagesWithUsableText")),
+        Map.entry("resume_portfolio",List.of("recordId","label","fileName","uploadedAt","resumeText","pageCount","pagesWithUsableText","kind","refinementTemplate","refinementFontFamily","refinementBodySize","refinementHeading","refinementRevision","refinementUpdatedAt")),
         Map.entry("resume_builder_drafts",List.of("draftId","revision","updatedAt","draftJson")),
         Map.entry("resume_analysis",List.of("resumeScore","atsScore","executiveSummary","overallVerdict","topStrengths","resumeGaps","keyInsights","analyzedAt")),
         Map.entry("resume_refinements",List.of("companyName","jobDescription","customPrompt","summary","refinedResume","createdAt")),

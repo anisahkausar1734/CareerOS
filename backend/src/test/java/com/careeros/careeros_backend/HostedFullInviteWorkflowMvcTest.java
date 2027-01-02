@@ -76,7 +76,7 @@ class HostedFullInviteWorkflowMvcTest {
   when(users.findByEmail(anyString())).thenAnswer(i->EMAIL.equals(i.getArgument(0))?Optional.ofNullable(user.get()):Optional.empty());
   when(users.findById(anyString())).thenAnswer(i->"fictional-account".equals(i.getArgument(0))?Optional.ofNullable(user.get()):Optional.empty());
   Set<String> claims=new HashSet<>();when(mongo.insert(any(Document.class),eq("beta_invitation_claims"))).thenAnswer(i->{Document row=i.getArgument(0);if(!claims.add(row.getString("_id")))throw new org.springframework.dao.DuplicateKeyException("fixture");return row;});
-  when(profiles.saveProfile(any(StudentProfileRequest.class))).thenReturn(StudentProfileResponse.builder().fullName("Beta student").email(EMAIL).skills(List.of("Python")).build());
+  when(profiles.saveProfile(any(StudentProfileRequest.class))).thenReturn(StudentProfileResponse.builder().fullName("Beta student").email(EMAIL).skills(List.of("Python")).nextGoal("LEARN_SKILLS").nextGoals(List.of("LEARN_SKILLS","BUILD_PROJECTS")).build());
   when(privacy.exportFull(EMAIL)).thenReturn(Map.of("profile",Map.of("fullName","Beta student")));
   when(mongo.updateFirst(any(Query.class),any(Update.class),eq(User.class))).thenAnswer(i->{User u=user.get();u.setIsActive(false);u.setDeletionPending(true);u.setAuthVersion(u.getAuthVersion()+1);return UpdateResult.acknowledged(1,1L,null);});
   when(mail.availableFor(EMAIL)).thenReturn(true);
@@ -113,8 +113,8 @@ class HostedFullInviteWorkflowMvcTest {
   for(String path:List.of("/api/jobs/search","/api/internships/search","/api/project-evidence/analyze","/api/ai/copilot/generate","/api/resume-analysis/preview","/api/admin/users"))mvc.perform(authorized(post(path)).session(p.session()).header("X-CSRF-TOKEN",p.csrf()).contentType("application/json").content("{}")).andExpect(status().isForbidden());
   mvc.perform(authorized(post("/api/student-profile")).session(p.session()).header("X-CSRF-TOKEN",p.csrf()).contentType("application/json").content(payload(Map.of("fullName","Beta student","phoneNumber","1234567890")))).andExpect(status().isBadRequest());
   verifyNoInteractions(profiles);
-  mvc.perform(authorized(post("/api/student-profile")).session(p.session()).header("X-CSRF-TOKEN",p.csrf()).contentType("application/json").content(payload(Map.of("fullName","Beta student","skills",List.of("Python"))))).andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("Beta student")).andExpect(jsonPath("$.phoneNumber").doesNotExist());
-  verify(profiles).saveProfile(argThat(r->EMAIL.equals(r.getEmail())&&r.getPhoneNumber()==null&&r.getStudentId()==null));
+  mvc.perform(authorized(post("/api/student-profile")).session(p.session()).header("X-CSRF-TOKEN",p.csrf()).contentType("application/json").content(payload(Map.of("fullName","Beta student","skills",List.of("Python"),"nextGoal","LEARN_SKILLS","nextGoals",List.of("LEARN_SKILLS","BUILD_PROJECTS"))))).andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("Beta student")).andExpect(jsonPath("$.phoneNumber").doesNotExist()).andExpect(jsonPath("$.nextGoals[1]").value("BUILD_PROJECTS"));
+  verify(profiles).saveProfile(argThat(r->EMAIL.equals(r.getEmail())&&r.getPhoneNumber()==null&&r.getStudentId()==null&&List.of("LEARN_SKILLS","BUILD_PROJECTS").equals(r.getNextGoals())));
   mvc.perform(authorized(get("/api/privacy/export")).session(authenticated)).andExpect(status().isOk()).andExpect(jsonPath("$.profile.fullName").value("Beta student"));
   mvc.perform(authorized(post("/api/privacy/erase")).session(p.session()).header("X-CSRF-TOKEN",p.csrf()).contentType("application/json").content("{}")).andExpect(status().isForbidden());
 

@@ -40,3 +40,10 @@
 [data-career-theme="dark"] .skill-development-primary:hover:not(:disabled){background:var(--dark-action-hover)}
 [data-career-theme="dark"] .skill-development-secondary:hover:not(:disabled){background:var(--career-lavender);color:var(--career-brand-ink);border-color:var(--dark-accent-border)}
 [data-career-theme="dark"] .skill-development-secondary[aria-pressed=true]{background:var(--dark-selected);border-color:var(--career-brand);color:var(--career-brand-ink)}
+
+
+/* Selected roadmap/library deep links scroll to a keyboard-focusable section.
+   Visible theme token border and text label are not reliant on motion or color alone. */
+.learning-path-target { scroll-margin-top: 5rem; outline: 2px solid var(--career-brand-ink, #6351c8); outline-offset: 3px; }
+.learning-path-label { color:var(--career-brand-ink,#6351c8); }
+@media (prefers-reduced-motion: reduce) { .learning-path-target { scroll-behavior:auto; } }

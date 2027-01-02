@@ -1,6 +1,7 @@
 import {getAccount,subscribeAccount} from "../services/session.js";
 import {getOpportunitySessionRevision,openOpportunityHandoff} from "./opportunityHandoff.js";
 import {journeyTextError} from "./journeyInputs.js";
+import {requirementsQualityError} from "./opportunityManualQuality.js";
 import {safeApplyUrl} from "../components/jobs/opportunityUtils.js";
 const TTL=60000;
 let pending=null,timer=null,sequence=0;
@@ -43,7 +44,7 @@ export function trackedContextMatches(context,job){
  if(!context||!job)return false;const key=value=>typeof value==="string"?value.trim().toLowerCase():"";
  return key(context.title)===key(job.title)&&key(context.company)===key(job.company)&&key(context.location)===key(job.location)&&context.link===(safeApplyUrl(job.applyLink)||"");
 }
-export function requirementsAttachment(record,value){const id=recordId(record?.recordId??record?.id),expectedRevision=revision(record?.expectedRevision??record?.revision),requirements=trackerUserRequirements(value);return id&&expectedRevision!==null&&requirements!==null&&requirements.trim()?{path:"/api/applications/"+encodeURIComponent(id)+"/requirements",payload:{requirements,expectedRevision}}:null;}
+export function requirementsAttachment(record,value){const id=recordId(record?.recordId??record?.id),expectedRevision=revision(record?.expectedRevision??record?.revision),requirements=trackerUserRequirements(value);return id&&expectedRevision!==null&&requirements!==null&&requirements.trim()&&!requirementsQualityError(requirements,{required:true})?{path:"/api/applications/"+encodeURIComponent(id)+"/requirements",payload:{requirements,expectedRevision}}:null;}
 export function trackedOpportunityPurpose(type,purpose=""){
  if(["Research internship","Research position"].includes(purpose))return "Research internship / fellowship";
  if(purpose==="Part-time job")return "Part-time role";

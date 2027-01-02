@@ -31,7 +31,14 @@ public class LocalResumeReviewService {
                          LocalDateTime uploadedAt,Integer reviewScore,Integer roleCoverage,Integer profileCoverage,
                          List<Check> checklist,List<String> roleMentions,List<String> roleNotFound,
                          List<String> profileMentions,List<String> profileNotFound,List<String> strengths,
-                         List<String> gaps,String summary,String narrative,String nextMilestone,DocumentEvidence documentEvidence,String fileName,CatalogEvidence catalogEvidence) {
+                         List<String> gaps,String summary,String narrative,String nextMilestone,DocumentEvidence documentEvidence,String fileName,CatalogEvidence catalogEvidence,ResumeProjectSectionEvidence.Result projectEvidence) {
+        public Review(String status,String message,String version,String targetRole,String academicStage,LocalDateTime uploadedAt,
+                      Integer reviewScore,Integer roleCoverage,Integer profileCoverage,List<Check> checklist,List<String> roleMentions,
+                      List<String> roleNotFound,List<String> profileMentions,List<String> profileNotFound,List<String> strengths,
+                      List<String> gaps,String summary,String narrative,String nextMilestone,DocumentEvidence documentEvidence,String fileName,CatalogEvidence catalogEvidence){
+            this(status,message,version,targetRole,academicStage,uploadedAt,reviewScore,roleCoverage,profileCoverage,checklist,
+                roleMentions,roleNotFound,profileMentions,profileNotFound,strengths,gaps,summary,narrative,nextMilestone,documentEvidence,fileName,catalogEvidence,null);
+        }
         public Review(String status,String message,String version,String targetRole,String academicStage,LocalDateTime uploadedAt,
                       Integer reviewScore,Integer roleCoverage,Integer profileCoverage,List<Check> checklist,List<String> roleMentions,
                       List<String> roleNotFound,List<String> profileMentions,List<String> profileNotFound,List<String> strengths,
@@ -122,7 +129,7 @@ public class LocalResumeReviewService {
         String next=partial?"Inspect pages without extracted text in the original PDF before drawing conclusions.":!gaps.isEmpty()?gaps.get(0):
             !profileNotFound.isEmpty()?"Check whether a practiced skill that was not detected belongs in your relevant evidence.":stageGuidance(stage);
         return new Review("READY",summary,VERSION,role,stage,resume.getUploadedAt(),score,roleCoverage,profileCoverage,checks,
-            roleMentions,roleNotFound,profileMentions,profileNotFound,strengths,List.copyOf(gaps),summary,narrative,next,evidence,fileName,LiteralResumeEvidence.inspect(source,evidence));
+            roleMentions,roleNotFound,profileMentions,profileNotFound,strengths,List.copyOf(gaps),summary,narrative,next,evidence,fileName,LiteralResumeEvidence.inspect(source,evidence),ResumeProjectSectionEvidence.inspect(source,evidence));
     }
     private static int percentage(int found,int total){return (int)Math.round(100.0*found/total);}
     private static String status(DocumentEvidence evidence,String id){
@@ -140,6 +147,6 @@ public class LocalResumeReviewService {
         };
     }
     private static Review unavailable(String status,String message,String role,String stage,LocalDateTime uploaded,DocumentEvidence evidence,String fileName){
-        return new Review(status,message,VERSION,role,stage,uploaded,null,null,null,List.of(),List.of(),List.of(),List.of(),List.of(),List.of(),List.of(),null,null,null,evidence,fileName,LiteralResumeEvidence.inspect(null,evidence));
+        return new Review(status,message,VERSION,role,stage,uploaded,null,null,null,List.of(),List.of(),List.of(),List.of(),List.of(),List.of(),List.of(),null,null,null,evidence,fileName,LiteralResumeEvidence.inspect(null,evidence),ResumeProjectSectionEvidence.inspect(null,evidence));
     }
 }

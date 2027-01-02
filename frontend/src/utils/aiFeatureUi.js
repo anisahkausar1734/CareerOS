@@ -14,7 +14,7 @@ export function aiOwnedReferences(feature,rows){
   const out=[],primary=rows?.primary,portfolio=rows?.portfolio;
   if(validAiReferenceVersion(primary?.uploadedAt))out.push({id:"PRIMARY",version:primary.uploadedAt,label:plainLabel(primary.resumeFileName)||"Primary Resume"});
   const seen=new Set();
-  for(const row of Array.isArray(portfolio)?portfolio:[])if(uuid.test(row?.recordId||"")&&!seen.has(row.recordId)&&validAiReferenceVersion(row.uploadedAt)){seen.add(row.recordId);out.push({id:row.recordId,version:row.uploadedAt,label:plainLabel(row.fileName)||plainLabel(row.label)||"Portfolio Resume"});}
+  for(const row of Array.isArray(portfolio)?portfolio:[])if((row?.kind==null||row.kind==="PDF")&&uuid.test(row?.recordId||"")&&!seen.has(row.recordId)&&validAiReferenceVersion(row.uploadedAt)){seen.add(row.recordId);out.push({id:row.recordId,version:row.uploadedAt,label:plainLabel(row.fileName)||plainLabel(row.label)||"Portfolio Resume"});}
   return out;
  }
  if(feature==="PROJECT_INTELLIGENCE"){

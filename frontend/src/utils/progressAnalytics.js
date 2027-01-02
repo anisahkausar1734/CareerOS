@@ -44,7 +44,7 @@ export function progressTimeline(state){
  }
  const resume=read(state,'resume');
  if(resume?.uploadedAt&&resume?.documentEvidence?.hasPdf===true)push('resume:primary:'+resume.uploadedAt,resume.uploadedAt,'resume','Current Resume PDF saved','Current document version; not a review completion date.');
- if(known(state,'resumePortfolio'))for(const r of unique(read(state,'resumePortfolio'),'recordId'))push('resume:portfolio:'+r.recordId,r.uploadedAt,'resume','Additional Resume PDF saved','Private saved version; not a review completion date.');
+ if(known(state,'resumePortfolio'))for(const r of unique(read(state,'resumePortfolio'),'recordId'))push('resume:portfolio:'+r.recordId,r.uploadedAt,'resume',r.kind==='REFINED'?'Refined Resume version saved':'Additional Resume PDF saved','Private saved version; not a review completion date.');
  if(known(state,'interviews'))for(const r of unique(read(state,'interviews'))){
   if(r.status==='COMPLETED')push('interview:'+r.id+':completed',r.completedAt,'interviews',r.mode==='SIMULATION'?'Interview simulation completed':'Guided interview practice completed',r.mode==='SIMULATION'?'Self-practice, not employer interview.':'Authored questions and self-review, not employer evaluation.');
  }

@@ -39,6 +39,6 @@ test("archive review route uses no record ID in navigation, temporary remains ex
  assert.doesNotMatch(archive,/axios\.post|axios\.delete|localStorage|sessionStorage/);
  assert.doesNotMatch(temp,/sessionReviews|onSaveReview|ResumePortfolioRecords|\/api\/resume-portfolio/);
  const records=readFileSync(new URL("../src/pages/ResumePortfolioRecords.jsx",import.meta.url),"utf8");
- assert.doesNotMatch(records,/axios\.post|Choose portfolio PDF|Save new Resume/);assert.match(records,/window.confirm/);assert.match(records,/getAccount\(\)===account/);assert.match(records,/onRemoved\(row.recordId\)/);
+ assert.doesNotMatch(records,/axios\.post|Choose portfolio PDF|Save new Resume/);assert.match(records,/await confirmAction/);assert.match(records,/getAccount\(\)===account/);assert.match(records,/onRemoved\(row.recordId\)/);
  assert.doesNotMatch(records,/localStorage|sessionStorage|\/api\/resumes/);
 });

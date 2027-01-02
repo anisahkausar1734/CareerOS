@@ -121,6 +121,7 @@ def run(origin):
         expect(page.get_by_role("alert").filter(has_text="This record changed")).to_be_visible()
         assert item["role"]=="Research intern"
         page.get_by_role("button",name="Refresh record").click()
+        page.locator("dialog .career-confirmation-approve").click()
         card=page.locator(".tracker-application").filter(has_text="Research intern")
         card.get_by_role("button",name="Open application").click()
         page.get_by_role("button",name="Archive",exact=True).click()

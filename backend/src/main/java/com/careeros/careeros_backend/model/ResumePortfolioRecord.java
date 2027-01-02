@@ -6,7 +6,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import java.time.LocalDateTime;
 
-/** Separate additional private PDF; never changes the primary resume or its derivatives. */
+/** Separate additional private PDF or approved editable refinement; never changes the primary resume. */
 @Data
 @Builder
 @NoArgsConstructor
@@ -20,6 +20,13 @@ public class ResumePortfolioRecord {
     @ToString.Exclude private String label;
     @ToString.Exclude private String fileName;
     private LocalDateTime uploadedAt;
+    private String kind;
+    private String refinementTemplate;
+    private String refinementFontFamily;
+    private Integer refinementBodySize;
+    private String refinementHeading;
+    private Long refinementRevision;
+    private LocalDateTime refinementUpdatedAt;
     private Integer pageCount;
     private Integer pagesWithUsableText;
     @JsonIgnore @ToString.Exclude private String resumeText;

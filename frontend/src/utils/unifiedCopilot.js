@@ -9,6 +9,7 @@ export const COPILOT_INSIGHTS="/copilot?tab=insights";
 export const COPILOT_GUIDANCE="/copilot?tab=guidance";
 export function copilotTab(value){return COPILOT_TABS.includes(value)?value:"insights";}
 export const guidanceSuggestions=Object.freeze([
+ Object.freeze({label:"What should I prioritize?",prompt:"What should I prioritize?"}),
  ...copilotSuggestions.map(prompt=>Object.freeze({prompt,label:prompt})),
  Object.freeze({label:"Improve my resume checklist",prompt:"How can I improve my resume checklist?",legacy:mentorSuggestions[0]}),
  Object.freeze({label:"Review my resume",prompt:"Review my resume.",legacy:mentorSuggestions[1]}),

@@ -1,3 +1,5 @@
+import {useConfirmation} from "../../components/confirmation/useConfirmation.js";
+import ConfirmLink from "../../components/confirmation/ConfirmLink.jsx";
 import {FileSearch,FolderGit2,ArrowLeft,RefreshCw} from "lucide-react";
 import ProfessionalPortfolio from "../../components/portfolio/ProfessionalPortfolio.jsx";
 import {getOpportunitySessionRevision} from "../../utils/opportunityHandoff.js";
@@ -113,6 +115,7 @@ function NextProjects({profile,rows,project}){
  </>}</section>;
 }
 function Workspace({projectId,account}){
+ const confirmAction=useConfirmation();
  const navigate=useNavigate(),alive=useRef(true),working=useRef(false);
  const reviewMode=projectId!==undefined;
  const [rows,setRows]=useState([]),[profile,setProfile]=useState(null),[profileStatus,setProfileStatus]=useState("loading"),[loadFailed,setLoadFailed]=useState(false),[form,setForm]=useState({...empty}),[editing,setEditing]=useState(null),[project,setProject]=useState(null),[reviewLoad,setReviewLoad]=useState("loading"),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[includeArchived,setIncludeArchived]=useState(false),[report,setReport]=useState(null),[reviewState,setReviewState]=useState(null);
@@ -153,12 +156,12 @@ function Workspace({projectId,account}){
  },[account.email,active,readRows]);
  function reset(){setValidated(false);setEditing(null);setForm({...empty});}
  function edit(p){setValidated(false);setEditing(p.id);setForm(asForm(p));document.getElementById("portfolio-editor")?.scrollIntoView({behavior:"smooth"});}
- function select(p){
+ async function select(p){
   const path=projectReviewPath(p?.id);if(busy||!path)return;
   if(!reviewMode){
    const original=editing?rows.find(x=>x.id===editing):null;
    const dirty=JSON.stringify(form)!==JSON.stringify(original?asForm(original):empty);
-   if(dirty&&!window.confirm("Leave the unsaved project form and open this review?"))return;
+   if(dirty&&!(await confirmAction("Leave the unsaved project form and open this review?")))return;
   }
   navigate(path);
  }
@@ -177,7 +180,7 @@ function Workspace({projectId,account}){
    const refreshed=await load();if(active())setNotice(refreshed?(focusReview?"Project saved. Open its review from the portfolio.":"Project saved privately."):"Entry saved. Refresh to view the updated list.");
   }catch(err){if(active())setError(err.response?.status===400?"Check name, status, technology count and valid HTTPS links.":"Could not save your project. Refresh and retry.");}finally{finish();}
  }
- async function remove(id){if(!window.confirm("Delete this portfolio entry and its saved review? Consider archiving instead.")||!begin())return;try{await axios.delete(endpoint+"/"+encodeURIComponent(id));if(!active())return;if(editing===id)reset();const refreshed=await load();if(active())setNotice(refreshed?"Project deleted.":"Project deleted. Refresh to view the updated list.");}catch{if(active())setError("Deletion not confirmed. Refresh and retry.");}finally{finish()}}
+ async function remove(id){if(!(await confirmAction("Delete this portfolio entry and its saved review? Consider archiving instead."))||!begin())return;try{await axios.delete(endpoint+"/"+encodeURIComponent(id));if(!active())return;if(editing===id)reset();const refreshed=await load();if(active())setNotice(refreshed?"Project deleted.":"Project deleted. Refresh to view the updated list.");}catch{if(active())setError("Deletion not confirmed. Refresh and retry.");}finally{finish()}}
  async function progress(p,id,checked){if(!begin())return;try{const {data}=await axios.put(endpoint+"/"+encodeURIComponent(p.id)+"/improvements",{improvementId:id,completed:checked});if(!active())return;if(data?.id!==p.id)throw Error("Invalid project response");setProject(data);setRows(prev=>prev.map(x=>x.id===p.id?data:x));setNotice("Your improvement progress was saved.");}catch{if(active())setError("Could not save progress. No check was changed locally; refresh and retry.");}finally{finish()}}
  const [providerBlocked,setProviderBlocked]=useState(false);
  async function analyze(p,refresh,archive=true,consent=false){
@@ -212,8 +215,8 @@ function Workspace({projectId,account}){
    {suggestions}
   </>}
  </RecordLayout>;
- return <RecordLayout title="Project Intelligence" icon={FolderGit2} description="Review what you have built, identify practical improvements and grow your private portfolio." actions={<><a className="career-page-action career-page-action--primary" href="#portfolio-editor">Review my project</a><a className="career-page-action career-page-action--secondary" href="#my-portfolio">My portfolio</a>{!editing&&<AiFeatureLink feature="PROJECT_INTELLIGENCE" className="career-page-action career-page-action--secondary" disabled={busy||loading} onClick={e=>{if(JSON.stringify(form)!==JSON.stringify(empty)&&!window.confirm("Leave this project form? Unsaved changes may be lost. No project text or repository data are transferred."))e.preventDefault();}}>AI guidance</AiFeatureLink>}</>}>
- {(!editing||(!loading&&!loadFailed&&rows.length===0))&&<div className="flex flex-wrap gap-2">{!editing&&<Link className={secondary} to="/project-intelligence?view=professional-portfolio" onClick={e=>{if(busy||JSON.stringify(form)!==JSON.stringify(empty)&&!window.confirm("Leave this project form? Unsaved changes may be lost."))e.preventDefault();}}>Professional portfolio</Link>}{!loading&&!loadFailed&&rows.length===0&&<a className={secondary} href="#next-projects">Suggested next projects</a>}</div>}
+ return <RecordLayout title="Project Intelligence" icon={FolderGit2} description="Review what you have built, identify practical improvements and grow your private portfolio." actions={<><a className="career-page-action career-page-action--primary" href="#portfolio-editor">Review my project</a><a className="career-page-action career-page-action--secondary" href="#my-portfolio">My portfolio</a>{!editing&&<AiFeatureLink feature="PROJECT_INTELLIGENCE" className="career-page-action career-page-action--secondary" disabled={busy||loading} confirmation={JSON.stringify(form)!==JSON.stringify(empty)?"Leave this project form? Unsaved changes may be lost. No project text or repository data are transferred.":null}>AI guidance</AiFeatureLink>}</>}>
+ {(!editing||(!loading&&!loadFailed&&rows.length===0))&&<div className="flex flex-wrap gap-2">{!editing&&<ConfirmLink className={secondary} to="/project-intelligence?view=professional-portfolio" onClick={e=>{if(busy)e.preventDefault();}} confirmation={JSON.stringify(form)!==JSON.stringify(empty)?"Leave this project form? Unsaved changes may be lost.":null}>Professional portfolio</ConfirmLink>}{!loading&&!loadFailed&&rows.length===0&&<a className={secondary} href="#next-projects">Suggested next projects</a>}</div>}
  <RecordNotice text={error} error/><RecordNotice text={notice}/>{hostedFeatureUnavailable("provider-github")&&<p role="note" className="text-sm bg-amber-50 text-amber-800 rounded-xl p-3">{isFullInvite()?"Public repository review is disabled here. Use only your own project records.":"Closed synthetic pilot: public repository review is disabled. Use fictional project records only."}</p>}
  <form id="portfolio-editor" noValidate onSubmit={save} className={panel+" space-y-4"}><h2 className="text-xl font-bold">{editing?"Edit project":"Review my project"}</h2><p className="text-sm text-slate-600">Coursework, personal, team, hackathon and private projects count. Enter what you know; only name and status are required.</p><div className="grid md:grid-cols-2 gap-4"><RecordField label="Project name" error={issues.projectName}><input className={field} required maxLength={150} value={form.projectName} onChange={e=>change("projectName",e.target.value)}/></RecordField><RecordField label="Status" error={issues.status}><select required aria-label="Status" className={field} value={form.status} onChange={e=>change("status",e.target.value)}><option value="">Choose status</option>{states.map(s=><option key={s} value={s}>{label(s)}</option>)}</select></RecordField></div>
  <RecordField label="Project description" error={issues.description}><textarea className={field} rows={3} maxLength={3000} value={form.description} onChange={e=>change("description",e.target.value)} placeholder="In 1–2 lines, what does your project do and who is it for?"/></RecordField><p className="text-xs text-slate-600">Optional: a public README can supplement your short description during an explicit repository review.</p><SkillPicker variant="technology" value={form.techStack} onChange={value=>change("techStack",value)}/>{technologyError(form.techStack)&&<div role="alert" className="text-sm text-red-700"><p>{technologyError(form.techStack)} Older tags have not been changed. Edit the tags or explicitly clean up invalid/duplicate tags before saving.</p><button type="button" className={secondary} onClick={()=>change("techStack",cleanedTechnologies(form.techStack))}>Normalize older tags</button></div>}

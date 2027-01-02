@@ -44,7 +44,7 @@ final class LiteralResumeEvidence {
     // Contact URL/email substrings are not a skill wording cue. Mask only
     // recognizable contact tokens, not arbitrary dotted technology names.
     private static final Pattern CONTACT_TOKENS=Pattern.compile(
-        "(?U)(?:\\b(?:https?://|www\\.)[^\\s<>]+|\\b(?:github\\.com|linkedin\\.com)/[^\\s<>]+|(?<![\\p{L}\\p{N}._%+\\-])[\\p{L}\\p{N}._%+\\-]{1,64}@[\\p{L}\\p{N}.-]{1,253}\\.[\\p{L}]{2,63}(?![\\p{L}\\p{N}]))");
+        "(?Ui)(?:\\b(?:https?://|www\\.)[^\\s<>]+|\\b(?:github\\.com|linkedin\\.com)/[^\\s<>]+|(?<![\\p{L}\\p{N}._%+\\-])[\\p{L}\\p{N}._%+\\-]{1,64}@[\\p{L}\\p{N}.-]{1,253}\\.[\\p{L}]{2,63}(?![\\p{L}\\p{N}]))");
     private record Matcher(String label,Pattern pattern){}
     private static final List<Matcher> MATCHERS=LABELS.stream().map(label->new Matcher(label,
         Pattern.compile("(?<![\\p{L}\\p{N}_+#])"+Pattern.quote(normalize(label))+"(?![\\p{L}\\p{N}_+#])"))).toList();
@@ -54,6 +54,15 @@ final class LiteralResumeEvidence {
     }
     private static String normalize(String text){
         return Normalizer.normalize(text,Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).replaceAll("(?U)\\s+"," ");
+    }
+    static String maskContactTokens(String text){return CONTACT_TOKENS.matcher(text).replaceAll("|");}
+    /** Positive catalog wording only, within an already bounded caller-selected text block. */
+    static List<String> observedLabels(String source){
+        if(source==null||source.length()>ResumeService.MAX_EXTRACTED_CHARS||!ResumeService.usableText(source))return List.of();
+        String prepared=normalize(source);
+        if(prepared.length()>MAX_NORMALIZED_CHARS)return List.of();
+        String masked=maskContactTokens(prepared);
+        return MATCHERS.stream().filter(m->m.pattern().matcher(masked).find()).map(Matcher::label).toList();
     }
     static LocalResumeReviewService.CatalogEvidence inspect(String source,DocumentEvidence evidence){
         boolean usable=evidence!=null&&Boolean.TRUE.equals(evidence.hasPdf())&&source!=null&&source.length()<=ResumeService.MAX_EXTRACTED_CHARS&&ResumeService.usableText(source);

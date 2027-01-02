@@ -85,8 +85,18 @@ public final class InterviewPracticeState {
                 responses.set(index,new Response(previous.questionId(),"ANSWERED",answer,option,result,null,previous.bookmarked(),previous.note()));
             }
             case "SKIP" -> {
-                only(request,true,false,false,false,false,false);if(index!=current||"ANSWERED".equals(previous.state()))throw conflict();
+                only(request,true,false,false,false,false,false);if(index!=current||!"UNANSWERED".equals(previous.state()))throw conflict();
                 responses.set(index,new Response(previous.questionId(),"SKIPPED",null,null,null,null,previous.bookmarked(),previous.note()));
+                // Record the skip and move in the same revision-checked mutation.
+                // Guided revisits may leave earlier unanswered questions; wrap to
+                // those before completing, without reselecting answered/skipped ones.
+                int next=-1;
+                for(int offset=1;offset<responses.size();offset++){
+                    int candidate=(current+offset)%responses.size();
+                    if("UNANSWERED".equals(responses.get(candidate).state())){next=candidate;break;}
+                }
+                if(next<0)return new Data(data.bankVersion(),data.mode(),"COMPLETED",data.context(),data.questionIds(),current,List.copyOf(responses));
+                current=next;
             }
             case "REVIEW" -> {
                 only(request,true,false,false,true,false,false);

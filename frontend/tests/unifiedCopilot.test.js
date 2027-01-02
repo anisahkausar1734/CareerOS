@@ -52,3 +52,10 @@ test("accessible mode cards share one workspace, guidance remains mounted during
  for(const label of ["Refresh Insights","Resume checklist","Role skill coverage","Roadmap milestones","Completed projects","Skills and Learning Plan","Opportunity Tracker","Project Intelligence"])assert.ok(insights.includes(label),label);
  assert.match(insights,/loadCareerEvidence/);assert.match(insights,/onClick=\{onGuidance\}/);
 });
+test("priority suggested question reaches local endpoint verbatim and explorer link stays safe",()=>{
+ const q="I am in 3rd year of my college...what should I priortize?";
+ assert.equal(guidanceRequest(q).question,q);
+ assert.equal(guidanceSuggestions[0].prompt,"What should I prioritize?");
+ const msg=guidanceMessage({topic:"PRIORITIES",response:"Priorities for third year.",supported:true,evidence:["Saved profile (self-reported)"],links:[{label:"Career Explorer",path:"/career-explorer"}]},guidanceRequest(q));
+ assert.equal(msg.supported,true);assert.deepEqual(msg.links,[{label:"Career Explorer",path:"/career-explorer"}]);
+});

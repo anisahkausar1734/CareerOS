@@ -1,6 +1,6 @@
 package com.careeros.careeros_backend.service;
 import com.careeros.careeros_backend.dto.SkillGapResponse;
-import com.careeros.careeros_backend.repository.ApplicationRepository;
+import com.careeros.careeros_backend.repository.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.*;
@@ -20,10 +20,11 @@ class LocalCareerCopilotServiceTest {
     }
     @Test void missingAndUnsupportedQuestionsAvoidUnrelatedPrivateReads(){
         var gaps=mock(LocalSkillGapService.class);var roadmap=mock(LocalRoadmapService.class);var resume=mock(LocalResumeReviewService.class);var portfolio=mock(LocalPortfolioService.class);var apps=mock(ApplicationRepository.class);
-        var service=new LocalCareerCopilotService(gaps,roadmap,resume,portfolio,apps);
+        var profiles=mock(StudentProfileRepository.class);var resumes=mock(ResumeRepository.class);
+        var service=new LocalCareerCopilotService(gaps,roadmap,resume,portfolio,apps,profiles,resumes);
         assertFalse(service.ask("fictional@example.test",new LocalCareerCopilotService.Request("What is the capital of France?")).supported());
         assertThrows(ResponseStatusException.class,()->service.ask("fictional@example.test",new LocalCareerCopilotService.Request("a".repeat(501))));
-        verifyNoInteractions(gaps,roadmap,resume,portfolio,apps);
+        verifyNoInteractions(gaps,roadmap,resume,portfolio,apps,profiles,resumes);
         when(gaps.get("fictional@example.test")).thenReturn(SkillGapResponse.builder().analysisStatus("ROLE_REQUIRED").scoreExplanation("Choose a role.").build());
         var answer=service.ask("fictional@example.test",new LocalCareerCopilotService.Request("What skills should I learn next?"));
         assertTrue(answer.response().contains("Choose a role"));assertFalse(answer.response().contains("%"));verifyNoInteractions(roadmap,resume,portfolio,apps);

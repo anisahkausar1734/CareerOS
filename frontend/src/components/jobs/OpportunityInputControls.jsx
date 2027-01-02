@@ -11,12 +11,12 @@ export function Information({label,children,icon:Icon=Info,text=false}){
 }
 /** Input is editable, but only a catalog label or a recognized exact alias can
  * become a provider parameter. Selection is deliberate and never submits. */
-export function CatalogPicker({label,value,onChange,choices,suggestions,placeholder,issue,disabled=false,displayOption=label=>label}){
+export function CatalogPicker({label,value,onChange,choices,suggestions,placeholder,issue,disabled=false,displayOption=label=>label,maxLength=100}){
  const id=useId(),input=useRef(null),list=useRef(null),[open,setOpen]=useState(false),[active,setActive]=useState(-1);
  const options=suggestions(value,choices),expanded=open&&options.length>0&&!disabled;
  useEffect(()=>{const box=list.current,item=box?.children[active];if(!expanded||!item)return;if(item.offsetTop<box.scrollTop)box.scrollTop=item.offsetTop;else if(item.offsetTop+item.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=item.offsetTop+item.offsetHeight-box.clientHeight;},[active,expanded]);
  const select=title=>{onChange(title);setOpen(false);setActive(-1);input.current?.focus();};
- return <div className="opportunity-field"><label htmlFor={id}>{label}</label><div className="opportunity-combo"><input ref={input} id={id} role="combobox" aria-autocomplete="list" aria-expanded={expanded} aria-controls={id+"-options"} aria-activedescendant={expanded&&active>=0?id+"-"+active:undefined} aria-invalid={!!issue} aria-describedby={issue?id+"-error":undefined} value={value} maxLength={100} placeholder={placeholder} autoComplete="off" disabled={disabled} onFocus={()=>setOpen(true)} onBlur={()=>{setOpen(false);setActive(-1);}} onChange={e=>{onChange(e.target.value);setOpen(true);setActive(-1);}} onKeyDown={e=>{
+ return <div className="opportunity-field"><label htmlFor={id}>{label}</label><div className="opportunity-combo"><input ref={input} id={id} role="combobox" aria-autocomplete="list" aria-expanded={expanded} aria-controls={id+"-options"} aria-activedescendant={expanded&&active>=0?id+"-"+active:undefined} aria-invalid={!!issue} aria-describedby={issue?id+"-error":undefined} value={value} maxLength={maxLength} placeholder={placeholder} autoComplete="off" disabled={disabled} onFocus={()=>setOpen(true)} onBlur={()=>{setOpen(false);setActive(-1);}} onChange={e=>{onChange(e.target.value);setOpen(true);setActive(-1);}} onKeyDown={e=>{
   if(e.key==="Escape"){e.preventDefault();setOpen(false);setActive(-1);}
   else if(e.key==="ArrowDown"&&options.length){e.preventDefault();setOpen(true);setActive(i=>(i+1)%options.length);}
   else if(e.key==="ArrowUp"&&options.length){e.preventDefault();setOpen(true);setActive(i=>i<=0?options.length-1:i-1);}
