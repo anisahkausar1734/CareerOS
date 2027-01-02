@@ -32,9 +32,16 @@ public class LocalAccountPolicy {
     public boolean mailValidationEnabled(){return mailValidation.enabled();}
     public Set<String> mailValidationRecipients(){return betaEnabled()?beta.recipients():mailValidation.recipients();}
     public boolean betaEnabled(){return beta!=null&&beta.enabled();}
+    public boolean emailAllowlistedSignup(){return betaEnabled()&&beta.emailAllowlistedSignup();}
+    public String emailSignupPrivacyVersion(){return emailAllowlistedSignup()?beta.privacyVersion():null;}
     public boolean permitsPending(User user){
         if(user==null||!permitsMailValidationAddress(user.getEmail()))return false;
         if(!betaEnabled())return true;
+        if(emailAllowlistedSignup()){
+            if(!beta.active()||!Objects.equals(beta.privacyVersion(),user.getBetaPrivacyVersion())||!beta.withinCohort(user.getBetaSignupAttestedAt()))return false;
+            if(Boolean.FALSE.equals(user.getIsEmailVerified()))return user.getBetaAdultAcceptedAt()==null&&user.getBetaConsentAt()==null&&!Boolean.TRUE.equals(user.getDeletionPending());
+            if(!Boolean.TRUE.equals(user.getIsEmailVerified())||!beta.withinCohort(user.getBetaConsentAt())||!Objects.equals(user.getBetaAdultAcceptedAt(),user.getBetaConsentAt())||user.getBetaConsentAt().isBefore(user.getBetaSignupAttestedAt()))return false;
+        }
         return beta.active()&&Objects.equals(beta.privacyVersion(),user.getBetaPrivacyVersion())&&user.getBetaAdultAcceptedAt()!=null&&user.getBetaConsentAt()!=null&&user.getBetaAdultAcceptedAt().equals(user.getBetaConsentAt())&&!user.getBetaConsentAt().isBefore(beta.startsAt())&&user.getBetaConsentAt().isBefore(beta.expiresAt())&&!user.getBetaConsentAt().isAfter(java.time.Instant.now());
     }
     public boolean permitsMailValidationAddress(String email){if(betaEnabled())return beta.active()&&beta.permitsAddress(email);return mailValidation.permitsAddress(email)&&sessionValidation.permitsAddress(email)&&(!privacyValidation.enabled()||SyntheticErasurePolicy.fixtureEmail(email));}

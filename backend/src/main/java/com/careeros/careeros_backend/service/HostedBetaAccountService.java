@@ -35,9 +35,9 @@ public class HostedBetaAccountService {
     @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"password"})
     public record Signup(String email,String fullName,String inviteToken,Boolean adult,String privacyVersion){@Override public String toString(){return "BetaSignup[redacted]";}}
     public record Withdrawal(String currentPassword,String confirmation){@Override public String toString(){return "BetaWithdrawal[redacted]";}}
-    public record Status(boolean enabled,Instant expiresAt,String privacyVersion,String contact,List<String> features,String release){}
+    public record Status(boolean enabled,Instant expiresAt,String privacyVersion,String contact,List<String> features,String release,boolean emailAllowlistedSignup){}
     public Status status(){
-        return beta.active()?new Status(true,beta.expiresAt(),beta.privacyVersion(),beta.contact(),beta.features(),beta.full()?"full-invite":"restricted-beta"):new Status(false,null,null,null,List.of(),null);
+        return beta.active()?new Status(true,beta.expiresAt(),beta.privacyVersion(),beta.contact(),beta.features(),beta.full()?"full-invite":"restricted-beta",beta.emailAllowlistedSignup()):new Status(false,null,null,null,List.of(),null,false);
     }
     private void active(){if(!beta.enabled()||!beta.active())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Invite-only beta is unavailable.");}
     private static ResponseStatusException rejected(){return new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invitation could not be accepted. Contact the beta operator if needed.");}
@@ -45,8 +45,14 @@ public class HostedBetaAccountService {
         active();
         if(request==null||!Boolean.TRUE.equals(request.adult())||!Objects.equals(beta.privacyVersion(),request.privacyVersion()))throw rejected();
         String email=AccountAccess.normalize(request.email());
-        if(!AuthInputPolicy.validEmail(email)||!beta.permitsAddress(email)||!beta.acceptsInvite(email,request.inviteToken()))throw rejected();
-        String name=AuthInputPolicy.signupName(request.fullName());
+        boolean emailOnly=beta.emailAllowlistedSignup();
+        if(!AuthInputPolicy.validEmail(email))throw rejected();
+        String name=emailOnly?AuthInputPolicy.confirmedSignupName(request.fullName()):AuthInputPolicy.signupName(request.fullName());
+        if(emailOnly){
+            if(request.inviteToken()!=null)throw rejected();
+            // A valid but unapproved address has the same public response, and no storage/mail.
+            if(!beta.permitsAddress(email))return;
+        }else if(!beta.permitsAddress(email)||!beta.acceptsInvite(email,request.inviteToken()))throw rejected();
         String digest=beta.inviteDigest(email);
         if(digest==null||!digest.matches("[a-f0-9]{64}"))throw rejected();
         Instant accepted=Instant.now();
@@ -54,16 +60,17 @@ public class HostedBetaAccountService {
         // automatically undone, even if outcome is ambiguous. A separately audited
         // operator action can resolve a failed reservation; retries cannot reuse it.
         try{mongo.insert(new Document("_id",AuthDigests.sha256("beta-invite|"+email)).append("inviteDigest",digest).append("recipientHash",AuthDigests.sha256(email)).append("claimedAt",Date.from(accepted)),CLAIMS);}
-        catch(DuplicateKeyException replay){throw rejected();}
+        catch(DuplicateKeyException replay){if(emailOnly)return;throw rejected();}
         active();
         String pendingHash=AuthService.unusablePasswordHash(passwords);
         active();
         User user=User.builder().fullName(name).email(email).password(pendingHash).role("STUDENT")
             .experienceLevel("Beginner").skills(new ArrayList<>()).interests(new ArrayList<>())
             .isActive(true).isEmailVerified(false).authVersion(0L).ownershipSchema(OwnerScope.CURRENT_SCHEMA)
-            .deletionPending(false).betaPrivacyVersion(beta.privacyVersion()).betaAdultAcceptedAt(accepted).betaConsentAt(accepted)
+            .deletionPending(false).betaPrivacyVersion(beta.privacyVersion())
+            .betaSignupAttestedAt(emailOnly?accepted:null).betaAdultAcceptedAt(emailOnly?null:accepted).betaConsentAt(emailOnly?null:accepted)
             .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build();
-        try{users.insert(user);}catch(DuplicateKeyException existing){throw rejected();}
+        try{users.insert(user);}catch(DuplicateKeyException existing){if(emailOnly)return;throw rejected();}
         // Verification delivery is non-enumerating with explicit account scope and
         // existing durable mail budget. No password or invitation enters email.
         actions.requestVerification(email);

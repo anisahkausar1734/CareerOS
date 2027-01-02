@@ -85,4 +85,20 @@ class HostedFullInviteGateTest {
         assertEquals(8192,HostedFullInviteGate.jsonCap("StudentProfileController","saveProfile"));
         assertEquals(8192,HostedFullInviteGate.jsonCap("CentralAiController","generate"));
     }
+    @Test void approvedEmailSignupAndVerificationHaveDistinctStrictShapes(){
+        var j=tools.jackson.databind.json.JsonMapper.builder().build();
+        var signup=com.careeros.careeros_backend.service.HostedBetaAccountService.Signup.class;
+        var verify=com.careeros.careeros_backend.controller.AuthController.VerificationRequest.class;
+        String email="{\"email\":\"fictional@fixture-college.edu\",\"fullName\":\"Fictional\",\"adult\":true,\"privacyVersion\":\"full-v1\"}";
+        assertDoesNotThrow(()->HostedFullInviteBodyGate.validate("HostedBetaController","signup",signup,j.readTree(email),true));
+        assertThrows(ResponseStatusException.class,()->HostedFullInviteBodyGate.validate("HostedBetaController","signup",signup,j.readTree(email),false));
+        for(String extra:List.of(",\"inviteToken\":\"ignored\"}",",\"password\":\"ignored\"}",",\"role\":\"ADMIN\"}"))assertThrows(ResponseStatusException.class,()->HostedFullInviteBodyGate.validate("HostedBetaController","signup",signup,j.readTree(email.substring(0,email.length()-1)+extra),true));
+        String basic="{\"token\":\"fixture\",\"newPassword\":\"fictional\"}";
+        String consent=basic.substring(0,basic.length()-1)+",\"fullName\":\"Actual owner\",\"adult\":true,\"privacyVersion\":\"full-v1\"}";
+        assertDoesNotThrow(()->HostedFullInviteBodyGate.validate("AuthController","confirmVerification",verify,j.readTree(consent),true));
+        assertThrows(ResponseStatusException.class,()->HostedFullInviteBodyGate.validate("AuthController","confirmVerification",verify,j.readTree(basic),true));
+        assertThrows(ResponseStatusException.class,()->HostedFullInviteBodyGate.validate("AuthController","confirmVerification",verify,j.readTree(consent),false));
+        assertDoesNotThrow(()->HostedFullInviteBodyGate.validate("AuthController","confirmVerification",verify,j.readTree(basic),false));
+        assertThrows(ResponseStatusException.class,()->HostedFullInviteBodyGate.validate("AuthController","confirmReset",verify,j.readTree(consent),true));
+    }
 }

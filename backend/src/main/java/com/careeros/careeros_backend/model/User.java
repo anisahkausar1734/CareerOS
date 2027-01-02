@@ -66,6 +66,8 @@ public class User {
     @com.fasterxml.jackson.annotation.JsonIgnore private String betaPrivacyVersion;
     @com.fasterxml.jackson.annotation.JsonIgnore private java.time.Instant betaAdultAcceptedAt;
     @com.fasterxml.jackson.annotation.JsonIgnore private java.time.Instant betaConsentAt;
+    // Provisional signup attestation is not verified mailbox-controller consent.
+    @com.fasterxml.jackson.annotation.JsonIgnore private java.time.Instant betaSignupAttestedAt;
 
     // Timestamps
     private LocalDateTime createdAt;

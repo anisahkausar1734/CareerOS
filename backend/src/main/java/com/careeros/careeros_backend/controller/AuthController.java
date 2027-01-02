@@ -59,6 +59,7 @@ public class AuthController {
     }
     @GetMapping("/me") public ResponseEntity<AuthResponse> me() { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(authService.me(AccountAccess.currentEmail())); }
     public record EmailRequest(String email){}
+    public record VerificationRequest(String token,String newPassword,String fullName,Boolean adult,String privacyVersion){@Override public String toString(){return "VerificationRequest[redacted]";}}
     public record CodeRequest(String token,String newPassword){@Override public String toString(){return "CodeRequest[redacted]";}}
     public record ChangeRequest(String currentPassword,String newPassword){@Override public String toString(){return "ChangeRequest[redacted]";}}
     private static ResponseEntity<Map<String,String>> generic(String message){return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("message",message));}
@@ -66,8 +67,8 @@ public class AuthController {
     @PostMapping("/verification/request") public ResponseEntity<Map<String,String>> requestVerification(@RequestBody EmailRequest request,HttpServletRequest servlet){
         limiter.emailAction("verify",request.email(),servlet.getRemoteAddr());actions.requestVerification(request.email());return generic(MAIL_MESSAGE);
     }
-    @PostMapping("/verification/confirm") public ResponseEntity<Map<String,String>> confirmVerification(@RequestBody CodeRequest request,HttpServletRequest servlet){
-        limiter.tokenAction("verify",servlet.getRemoteAddr());actions.verify(request.token(),request.newPassword());invalidate(servlet);return generic("Email verified. Sign in with the password you chose.");
+    @PostMapping("/verification/confirm") public ResponseEntity<Map<String,String>> confirmVerification(@RequestBody VerificationRequest request,HttpServletRequest servlet){
+        limiter.tokenAction("verify",servlet.getRemoteAddr());actions.verify(request.token(),request.newPassword(),request.fullName(),request.adult(),request.privacyVersion());invalidate(servlet);return generic("Email verified. Sign in with the password you chose.");
     }
     @PostMapping("/password/reset/request") public ResponseEntity<Map<String,String>> requestReset(@RequestBody EmailRequest request,HttpServletRequest servlet){
         limiter.emailAction("reset",request.email(),servlet.getRemoteAddr());actions.requestReset(request.email());return generic(MAIL_MESSAGE);

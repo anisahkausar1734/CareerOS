@@ -12,6 +12,7 @@ import resumeCenterBrowserSmoke as base
 from homeIntroBrowserSmoke import response as home_response
 FEATURES=["profile","skill-gap","roadmap","learning","explorer","explorer-saved","copilot","copilot-plans","projects","resume-private","resume-builder","resume-refinement","opportunity-manual","applications","application-resume-association","interview-sessions","professional-records","progress-snapshots","notifications","help-feedback","export","withdraw"]
 P="SyntheticCareerPassword!";EMAIL="student-fixture@example.test"
+EMAIL_ONLY=os.environ.get("CAREEROS_EMAIL_ONLY_SMOKE")=="1"
 ACCOUNT={**base.ACCOUNT,"email":EMAIL,"fullName":"Penny Fictional","success":True,"emailVerified":True}
 state={"signed":False,"signup":False,"verified":False,"request":0}
 calls=[];errors=[];unexpected=[];observations=[]
@@ -24,17 +25,21 @@ def response(route,origin):
  if not path.startswith("/api/"):return route.continue_()
  calls.append((req.method,path))
  def reply(data=None,status=200):return route.fulfill(status=status,content_type="application/json",body=json.dumps({} if data is None else data))
- if path=="/api/beta/status":return reply({"enabled":True,"release":"full-invite","expiresAt":(datetime.now(timezone.utc)+timedelta(minutes=15)).isoformat(),"contact":"operator@example.test","privacyVersion":"full-v1","features":FEATURES})
+ if path=="/api/beta/status":return reply({"enabled":True,"release":"full-invite","expiresAt":(datetime.now(timezone.utc)+timedelta(minutes=15)).isoformat(),"contact":"operator@example.test","privacyVersion":"full-v1","features":FEATURES,"emailAllowlistedSignup":EMAIL_ONLY})
  if path=="/api/auth/me":return reply(ACCOUNT if state["signed"] else {},200 if state["signed"] else 401)
  if path=="/api/auth/csrf":return reply({"token":"synthetic-csrf","headerName":"X-CSRF-TOKEN"})
  if path=="/api/beta/signup":
   assert req.method=="POST" and req.headers.get("x-csrf-token")=="synthetic-csrf"
-  assert req.post_data_json=={"email":EMAIL,"fullName":"Penny Fictional","inviteToken":"ab"*32,"adult":True,"privacyVersion":"full-v1"},req.post_data_json
+  expected={"email":EMAIL,"fullName":"Pending Fictional" if EMAIL_ONLY else "Penny Fictional","adult":True,"privacyVersion":"full-v1"}
+  if not EMAIL_ONLY:expected["inviteToken"]="ab"*32
+  assert req.post_data_json==expected,req.post_data_json
   state["signup"]=True;return reply({},201)
  if path=="/api/auth/verification/request":
   state["request"]+=1;return reply({})
  if path=="/api/auth/verification/confirm":
-  assert state["signup"] and req.post_data_json=={"token":"a"*43,"newPassword":P}
+  expected={"token":"a"*43,"newPassword":P}
+  if EMAIL_ONLY:expected.update({"fullName":"Penny Fictional","adult":True,"privacyVersion":"full-v1"})
+  assert state["signup"] and req.post_data_json==expected
   state["verified"]=True;return reply({})
  if path=="/api/auth/password/reset/request":
   assert req.post_data_json=={"email":EMAIL};return reply({})
@@ -87,15 +92,17 @@ def run(origin):
       assert page.locator("input[name=password]").count()==0
       expect(page.get_by_role("button",name="Continue to verification")).to_be_disabled()
   page.set_viewport_size({"width":390,"height":844});go(page,origin,"/register","Create your account");mark_theme(page,"light")
-  page.get_by_label("Display name",exact=True).fill("Penny Fictional")
-  page.get_by_label("Private invitation",exact=True).fill("ab"*32);page.get_by_label("Personal email",exact=True).fill(EMAIL)
+  page.get_by_label("Display name",exact=True).fill("Pending Fictional" if EMAIL_ONLY else "Penny Fictional")
+  if EMAIL_ONLY:expect(page.get_by_label("Private invitation",exact=True)).to_have_count(0)
+  else:page.get_by_label("Private invitation",exact=True).fill("ab"*32)
+  page.get_by_label("Personal email",exact=True).fill(EMAIL)
   page.get_by_text("Read privacy and evaluation details",exact=True).click()
   for material in ["Render and MongoDB Atlas","Brevo","within seven days","backups and email-delivery metadata","separate consent"]:
    expect(page.locator(".auth-consents details")).to_contain_text(material)
   page.get_by_label("I confirm I am at least 18.",exact=True).check();page.get_by_label("I agree to the evaluation privacy notice",exact=False).check()
   page.get_by_role("button",name="Continue to verification").click()
   expect(page.get_by_role("heading",name="Verify email",exact=True)).to_be_visible()
-  expect(page.get_by_text("Use your invited email address.",exact=False)).to_be_visible()
+  expect(page.get_by_text("Use your approved email address." if EMAIL_ONLY else "Use your invited email address.",exact=False)).to_be_visible()
   expect(page.get_by_text("The code expires after 30 minutes.",exact=False)).to_be_visible()
   expect(page.get_by_text("Never share a code or use a real student’s email.",exact=False)).to_have_count(0)
   expect(page.get_by_role("button",name="Request verification code")).not_to_be_visible()
@@ -103,6 +110,13 @@ def run(origin):
   capture(page,"verify-390-light")
   toggles(page,"code-new-password","new password");toggles(page,"code-confirm-password","confirmation password")
   page.get_by_label("One-time code").fill("a"*43);page.locator("#code-new-password").fill(P);page.locator("#code-confirm-password").fill(P)
+  if EMAIL_ONLY:
+   expect(page.get_by_label("Your display name",exact=True)).to_have_value("Pending Fictional")
+   expect(page.get_by_role("button",name="Verify and set password")).to_be_disabled()
+   page.get_by_label("Your display name",exact=True).fill("Penny Fictional")
+   page.get_by_label("I confirm I am at least 18.",exact=True).check()
+   page.get_by_label("I agree to the evaluation privacy notice",exact=False).check()
+   assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+3")
   page.get_by_role("button",name="Verify and set password").click();expect(page.get_by_role("heading",name="Welcome back")).to_be_visible()
   assert state["request"]==0
   print("PASS exact passwordless invitation payload, consent and retention disclosures, verify and set password without additional request",flush=True)

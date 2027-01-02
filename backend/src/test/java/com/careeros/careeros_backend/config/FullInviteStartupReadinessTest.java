@@ -26,4 +26,15 @@ class FullInviteStartupReadinessTest {
   reset(ledger);runner.run(null);assertTrue(gate.ready());verify(ledger,atLeast(2)).requireMail(any(),anyString(),anyString(),anyLong(),anyLong(),any());
   var denied=new FullInviteStartupReadiness();when(mongo.getCollectionNames()).thenReturn(Set.of("unknown_private_records"));assertThrows(IllegalStateException.class,()->new FullInviteStartupReadiness.Preflight().fullInviteVerify(mongo,env,ledger,denied).run(null));assertFalse(denied.ready());
  }
+ @Test void approvedEmailPendingAndVerifiedConsentStatesCannotBeConfused(){
+  Instant now=Instant.now();var policy=HostedBetaPolicy.from(HostedFullInvitePolicyTest.valid(now).withProperty("careeros.full-invite.email-allowlisted-signup","true"));
+  Date provisional=Date.from(now.minusSeconds(1)),actual=Date.from(now);
+  Document pending=new Document("betaSignupAttestedAt",provisional).append("isEmailVerified",false);
+  assertTrue(org.springframework.test.util.ReflectionTestUtils.<Boolean>invokeMethod(FullInviteStartupReadiness.Preflight.class,"consentState",policy,pending,null,null));
+  assertFalse(org.springframework.test.util.ReflectionTestUtils.<Boolean>invokeMethod(FullInviteStartupReadiness.Preflight.class,"consentState",policy,pending,actual,actual));
+  Document verified=new Document("betaSignupAttestedAt",provisional).append("isEmailVerified",true);
+  assertTrue(org.springframework.test.util.ReflectionTestUtils.<Boolean>invokeMethod(FullInviteStartupReadiness.Preflight.class,"consentState",policy,verified,actual,actual));
+  assertFalse(org.springframework.test.util.ReflectionTestUtils.<Boolean>invokeMethod(FullInviteStartupReadiness.Preflight.class,"consentState",policy,verified,null,null));
+  assertFalse(org.springframework.test.util.ReflectionTestUtils.<Boolean>invokeMethod(FullInviteStartupReadiness.Preflight.class,"consentState",policy,new Document("isEmailVerified",true),actual,actual));
+ }
 }

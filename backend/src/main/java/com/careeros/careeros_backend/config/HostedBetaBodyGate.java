@@ -32,16 +32,18 @@ public class HostedBetaBodyGate extends RequestBodyAdviceAdapter {
         catch(ResponseStatusException e){throw e;}catch(RuntimeException malformed){throw denied();}
         return new HttpInputMessage(){public HttpHeaders getHeaders(){return message.getHeaders();}public InputStream getBody(){return new ByteArrayInputStream(bytes);}};
     }
-    static void validate(String controller,String method,JsonNode node){
+    static void validate(String controller,String method,JsonNode node){validate(controller,method,node,false);}
+    static void validate(String controller,String method,JsonNode node,boolean emailOnly){
         String key=controller+"."+method;
         if(node==null||!node.isObject())throw denied();
         Set<String> fields=switch(key){
-            case "HostedBetaController.signup" -> Set.of("email","fullName","password","inviteToken","adult","privacyVersion");
+            case "HostedBetaController.signup" -> emailOnly?Set.of("email","fullName","adult","privacyVersion"):Set.of("email","fullName","password","inviteToken","adult","privacyVersion");
             case "HostedBetaController.withdraw" -> Set.of("currentPassword","confirmation");
             case "HostedBetaProfileController.saveOwn","HostedBetaProfileController.editOwn" -> PROFILE;
             case "AuthController.login" -> Set.of("email","password");
             case "AuthController.requestVerification","AuthController.requestReset" -> Set.of("email");
-            case "AuthController.confirmVerification","AuthController.confirmReset" -> Set.of("token","newPassword");
+            case "AuthController.confirmVerification" -> emailOnly?Set.of("token","newPassword","fullName","adult","privacyVersion"):Set.of("token","newPassword");
+            case "AuthController.confirmReset" -> Set.of("token","newPassword");
             case "AuthController.changePassword" -> Set.of("currentPassword","newPassword");
             case "LocalRoadmapController.updateOwnProgress" -> Set.of("planToken","milestoneId","completed");
             case "LocalCareerCopilotController.askOwn" -> Set.of("question");
@@ -49,7 +51,7 @@ public class HostedBetaBodyGate extends RequestBodyAdviceAdapter {
         };
         if(!fields.containsAll(node.propertyNames()))throw denied();
         if(key.equals("HostedBetaController.signup")){
-            Set<String> required=new HashSet<>(fields);required.remove("password");
+            Set<String> required=new HashSet<>(fields);if(!emailOnly)required.remove("password");
             if(!node.propertyNames().containsAll(required))throw denied();
             // Old clients may still send a password. Never require or use it.
             if(node.has("password")&&!node.path("password").isTextual())throw denied();

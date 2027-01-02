@@ -18,21 +18,24 @@ public final class HostedBetaPolicy {
     public static final List<String> FEATURES=List.of("profile","skill-gap","roadmap","learning","explorer","copilot","export","withdraw");
     public static final List<String> FULL_FEATURES=List.of("profile","skill-gap","roadmap","learning","explorer","explorer-saved","copilot","copilot-plans","projects","resume-private","resume-builder","resume-refinement","opportunity-manual","applications","application-resume-association","interview-sessions","professional-records","progress-snapshots","notifications","help-feedback","export","withdraw");
     private static final String PREFIX="careeros.beta.";
-    private final boolean enabled,full;
+    private final boolean enabled,full,emailAllowlistedSignup;
     private final Map<String,String> invites;
     private final String contact,sender,key;
     private final Instant startsAt,expiresAt;
     private final Clock clock;
     private final HostedFullProviderPolicy providers;
-    private HostedBetaPolicy(boolean enabled,boolean full,Map<String,String> invites,String contact,String sender,String key,Instant startsAt,Instant expiresAt,Clock clock,HostedFullProviderPolicy providers){
-        this.enabled=enabled;this.full=full;this.invites=Map.copyOf(invites);this.contact=contact;this.sender=sender;this.key=key;this.startsAt=startsAt;this.expiresAt=expiresAt;this.clock=clock;this.providers=providers;
+    private HostedBetaPolicy(boolean enabled,boolean full,boolean emailAllowlistedSignup,Map<String,String> invites,String contact,String sender,String key,Instant startsAt,Instant expiresAt,Clock clock,HostedFullProviderPolicy providers){
+        this.enabled=enabled;this.full=full;this.emailAllowlistedSignup=emailAllowlistedSignup;this.invites=Map.copyOf(invites);this.contact=contact;this.sender=sender;this.key=key;this.startsAt=startsAt;this.expiresAt=expiresAt;this.clock=clock;this.providers=providers;
     }
-    static HostedBetaPolicy disabled(){return new HostedBetaPolicy(false,false,Map.of(),"","","",Instant.EPOCH,Instant.EPOCH,Clock.systemUTC(),HostedFullProviderPolicy.disabled(Clock.systemUTC()));}
+    static HostedBetaPolicy disabled(){return new HostedBetaPolicy(false,false,false,Map.of(),"","","",Instant.EPOCH,Instant.EPOCH,Clock.systemUTC(),HostedFullProviderPolicy.disabled(Clock.systemUTC()));}
     public static HostedBetaPolicy from(Environment env){return from(env,Clock.systemUTC());}
     static HostedBetaPolicy from(Environment env,Clock clock){
         boolean enabled=env.getProperty(PREFIX+"enabled",Boolean.class,false);
         boolean profile=Arrays.asList(env.getActiveProfiles()).contains("hosted-invite-beta");
         boolean full=env.getProperty("careeros.full-invite.enabled",Boolean.class,false), fullProfile=Arrays.asList(env.getActiveProfiles()).contains("hosted-invite-full");
+        String signupMode=env.getProperty("careeros.full-invite.email-allowlisted-signup","false");
+        if(!Set.of("true","false").contains(signupMode)||("true".equals(signupMode)&&(!full||!fullProfile)))throw invalid();
+        boolean emailAllowlistedSignup="true".equals(signupMode);
         if(!enabled&&!profile&&!full&&!fullProfile){if(HostedFullProviderPolicy.anyRequested(env))throw invalid();return disabled();}
         if(enabled==full||enabled!=profile||full!=fullProfile||!Set.copyOf(Arrays.asList(env.getActiveProfiles())).equals(Set.of("hosted-pilot",full?"hosted-invite-full":"hosted-invite-beta"))||
             !env.getProperty("careeros.hosted-pilot.enabled",Boolean.class,false)||
@@ -67,15 +70,17 @@ public final class HostedBetaPolicy {
         if(start.isAfter(now)||!end.isAfter(now)||!end.isAfter(start)||end.isAfter(start.plus(Duration.ofHours(72)))||
             Math.floorDiv(start.getEpochSecond(),2592000)!=Math.floorDiv(end.minusNanos(1).getEpochSecond(),2592000))throw invalid();
         var providers=HostedFullProviderPolicy.from(env,full,start,end,clock);
-        return new HostedBetaPolicy(true,full,invites,contact,sender,key,start,end,clock,providers);
+        return new HostedBetaPolicy(true,full,emailAllowlistedSignup,invites,contact,sender,key,start,end,clock,providers);
     }
     private static IllegalStateException invalid(){return new IllegalStateException("Invite-only beta prerequisites missing, expired or invalid");}
     private static boolean actual(String email){return email.equals(email.toLowerCase(Locale.ROOT))&&MailValidationPolicy.actualEmail(email)&&!LocalAccountPolicy.isReserved(email);}
     public boolean enabled(){return enabled;}
     public boolean full(){return enabled&&full;}
+    public boolean emailAllowlistedSignup(){return full()&&emailAllowlistedSignup;}
+    public boolean withinCohort(Instant value){return value!=null&&!value.isBefore(startsAt)&&value.isBefore(expiresAt)&&!value.isAfter(clock.instant());}
     public String databasePattern(){return full()?FULL_DATABASE_PATTERN:DATABASE_PATTERN;}
     public List<String> features(){if(!full())return FEATURES;var result=new ArrayList<>(FULL_FEATURES);if(providerHistoryAvailable())result.add("provider-groq-history");for(String name:List.of("github","jsearch","groq"))if(providerActive(name))result.add("provider-"+name);return List.copyOf(result);}
-    public boolean permitsFullAccount(com.careeros.careeros_backend.model.User user){return full()&&user!=null&&permitsAddress(user.getEmail())&&Boolean.TRUE.equals(user.getIsActive())&&Boolean.TRUE.equals(user.getIsEmailVerified())&&!Boolean.TRUE.equals(user.getDeletionPending())&&"STUDENT".equals(user.getRole())&&Integer.valueOf(1).equals(user.getOwnershipSchema())&&privacyVersion().equals(user.getBetaPrivacyVersion())&&user.getBetaConsentAt()!=null&&user.getBetaConsentAt().equals(user.getBetaAdultAcceptedAt())&&!user.getBetaConsentAt().isBefore(startsAt)&&user.getBetaConsentAt().isBefore(expiresAt)&&!user.getBetaConsentAt().isAfter(clock.instant());}
+    public boolean permitsFullAccount(com.careeros.careeros_backend.model.User user){return full()&&user!=null&&permitsAddress(user.getEmail())&&Boolean.TRUE.equals(user.getIsActive())&&Boolean.TRUE.equals(user.getIsEmailVerified())&&!Boolean.TRUE.equals(user.getDeletionPending())&&"STUDENT".equals(user.getRole())&&Integer.valueOf(1).equals(user.getOwnershipSchema())&&privacyVersion().equals(user.getBetaPrivacyVersion())&&(!emailAllowlistedSignup()||withinCohort(user.getBetaSignupAttestedAt())&&user.getBetaConsentAt()!=null&&!user.getBetaConsentAt().isBefore(user.getBetaSignupAttestedAt()))&&user.getBetaConsentAt()!=null&&user.getBetaConsentAt().equals(user.getBetaAdultAcceptedAt())&&!user.getBetaConsentAt().isBefore(startsAt)&&user.getBetaConsentAt().isBefore(expiresAt)&&!user.getBetaConsentAt().isAfter(clock.instant());}
     public boolean providerHistoryAvailable(){return full()&&HostedFullProviderPolicy.supported("groq");}
     public boolean providerConfigured(String name){return full()&&providers.configured(name);}
     public boolean providerActive(String name){return full()&&active()&&providers.active(name);}

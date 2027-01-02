@@ -29,16 +29,23 @@ public final class FullInviteStartupReadiness {
                 var missing=DatabaseIndexReadiness.missing(name->mongo.getCollection(name).listIndexes().maxTime(5,TimeUnit.SECONDS).into(new ArrayList<>()));if(!missing.isEmpty())throw invalid();
                 var names=mongo.getCollectionNames();if(names.size()>128)throw invalid();
                 for(String name:names){Integer cap=COUNTS.get(name);if(cap==null&&!EMPTY.contains(name))throw invalid();long n=mongo.getCollection(name).countDocuments(new Document(),new CountOptions().limit(cap==null?1:cap+1));if(n>(cap==null?0:cap))throw invalid();}
-                Document projection=new Document("_id",1).append("email",1).append("role",1).append("ownershipSchema",1).append("betaPrivacyVersion",1).append("betaAdultAcceptedAt",1).append("betaConsentAt",1).append("isActive",1).append("deletionPending",1);
+                Document projection=new Document("_id",1).append("email",1).append("role",1).append("ownershipSchema",1).append("betaPrivacyVersion",1).append("betaAdultAcceptedAt",1).append("betaConsentAt",1).append("betaSignupAttestedAt",1).append("isEmailVerified",1).append("isActive",1).append("deletionPending",1);
                 for(Document user:mongo.getCollection("users").find().projection(projection).limit(6)){
                     Object email=user.get("email"),at=user.get("betaConsentAt"),adult=user.get("betaAdultAcceptedAt"),schema=user.get("ownershipSchema");
-                    if(!(user.get("_id") instanceof ObjectId)||!(email instanceof String address)||!p.permitsAddress(address)||!"STUDENT".equals(user.get("role"))||!(schema instanceof Integer||schema instanceof Long)||((Number)schema).longValue()!=1||!p.privacyVersion().equals(user.get("betaPrivacyVersion"))||!(at instanceof Date date)||!Objects.equals(adult,at)||date.toInstant().isBefore(p.startsAt())||date.toInstant().isAfter(Instant.now())||!(user.get("isActive") instanceof Boolean active)||!(user.get("deletionPending") instanceof Boolean pending)||active==pending)throw invalid();
+                    if(!(user.get("_id") instanceof ObjectId)||!(email instanceof String address)||!p.permitsAddress(address)||!"STUDENT".equals(user.get("role"))||!(schema instanceof Integer||schema instanceof Long)||((Number)schema).longValue()!=1||!p.privacyVersion().equals(user.get("betaPrivacyVersion"))||!consentState(p,user,at,adult)||!(user.get("isActive") instanceof Boolean active)||!(user.get("deletionPending") instanceof Boolean pending)||active==pending)throw invalid();
                 }
                 Instant now=Instant.now();verifyMail(mongo,ledger,"mail-brevo-global-period",2592000L,200L,now);
                 for(Instant day=now;day.plusSeconds(70).isBefore(p.expiresAt());day=Instant.ofEpochSecond(Math.floorDiv(day.getEpochSecond(),86400L)*86400L+86400L))verifyMail(mongo,ledger,"mail-brevo-global-daily",86400L,20L,day);
                 barrier.markReady();java.util.logging.Logger.getLogger(FullInviteStartupReadiness.class.getName()).info("CAREEROS_FULL_INVITE_PREFLIGHT_OK: index, collection, account and mail ledger scopes observed");
             }catch(RuntimeException e){throw invalid();}
         };}
+        private static boolean consentState(HostedBetaPolicy p,Document user,Object at,Object adult){
+            if(!p.emailAllowlistedSignup())return at instanceof Date date&&Objects.equals(adult,at)&&p.withinCohort(date.toInstant());
+            Object provisional=user.get("betaSignupAttestedAt");
+            if(!(provisional instanceof Date signup)||!p.withinCohort(signup.toInstant()))return false;
+            if(Boolean.FALSE.equals(user.get("isEmailVerified")))return at==null&&adult==null;
+            return Boolean.TRUE.equals(user.get("isEmailVerified"))&&at instanceof Date date&&Objects.equals(adult,at)&&p.withinCohort(date.toInstant())&&!date.before(signup);
+        }
         private static void verifyMail(MongoTemplate mongo,HostedBetaMailLedger ledger,String key,long seconds,long limit,Instant now){long start=Math.floorDiv(now.getEpochSecond(),seconds)*seconds;String id=AuthDigests.sha256(key+"|"+start+"|"+seconds);ledger.requireMail(mongo.getCollection("auth_rate_windows").find(new Document("_id",id)).first(),key,id,limit,seconds,now);}
         private static IllegalStateException invalid(){return new IllegalStateException("CAREEROS_FULL_INVITE_PREFLIGHT_FAILED: required database and mail ledger scope unavailable");}
     }

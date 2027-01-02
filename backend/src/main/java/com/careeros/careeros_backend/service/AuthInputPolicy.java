@@ -30,6 +30,10 @@ final class AuthInputPolicy {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Optional display name must contain a letter and be at most 100 characters");
         return name;
     }
+    static String confirmedSignupName(String raw){
+        if(raw==null||raw.isBlank()||raw.strip().length()>60)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Enter a display name of at most 60 characters");
+        return signupName(raw);
+    }
     static boolean validExistingPassword(String password){
         // Do not impose the new registration minimum on login to an existing account.
         return password!=null&&!password.isEmpty()&&password.getBytes(StandardCharsets.UTF_8).length<=72

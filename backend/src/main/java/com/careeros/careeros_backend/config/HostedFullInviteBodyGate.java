@@ -29,14 +29,15 @@ public class HostedFullInviteBodyGate extends RequestBodyAdviceAdapter {
         if(!beta.active()||cap<=0)throw denied();
         byte[] bytes=message.getBody().readNBytes(cap+1);
         if(bytes.length==0||bytes.length>cap)throw denied();
-        try{validate(controller,method,parameter.getParameterType(),JSON.readTree(bytes));}
+        try{validate(controller,method,parameter.getParameterType(),JSON.readTree(bytes),beta.emailAllowlistedSignup());}
         catch(ResponseStatusException e){throw e;}catch(RuntimeException malformed){throw denied();}
         return new HttpInputMessage(){public HttpHeaders getHeaders(){return message.getHeaders();}public InputStream getBody(){return new ByteArrayInputStream(bytes);}};
     }
-    static void validate(String controller,String method,Class<?> type,JsonNode node){
+    static void validate(String controller,String method,Class<?> type,JsonNode node){validate(controller,method,type,node,false);}
+    static void validate(String controller,String method,Class<?> type,JsonNode node,boolean emailOnly){
         if(HostedFullInviteGate.jsonCap(controller,method)<=0||node==null||!node.isObject())throw denied();
         if(Set.of("AuthController","HostedBetaController","HostedBetaProfileController").contains(controller)){
-            HostedBetaBodyGate.validate(controller,method,node);return;
+            HostedBetaBodyGate.validate(controller,method,node,emailOnly);return;
         }
         Set<String> fields=new HashSet<>();
         if(type.isRecord())for(var component:type.getRecordComponents())fields.add(component.getName());

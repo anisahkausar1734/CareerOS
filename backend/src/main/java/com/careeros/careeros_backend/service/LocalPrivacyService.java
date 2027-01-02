@@ -53,7 +53,7 @@ public class LocalPrivacyService {
         Map.entry("interview_sessions",List.of("company","role","interviewType","questionCount","createdAt","endedAt","finalScore","finalRecommendation","finalStrengths","finalImprovements"))
     );
     static final Set<String> FULL_PRIVATE=Set.of("users","student_profiles","resumes","resume_portfolio","resume_builder_drafts","skill_gap_analysis","local_roadmap_completions","projects","applications","interview_practice_sessions","career_guided_plans","career_progress_snapshots","career_explorer_saved","professional_records","help_feedback_logs","career_notification_state","beta_owned_creation_limits","career_ai_copilot_results");
-    private static final List<String> FULL_CONSENT=List.of("betaPrivacyVersion","betaAdultAcceptedAt","betaConsentAt");
+    private static final List<String> FULL_CONSENT=List.of("betaPrivacyVersion","betaAdultAcceptedAt","betaConsentAt","betaSignupAttestedAt");
     private final MongoTemplate mongo;
     private final UserRepository users;
     private final PasswordEncoder passwords;

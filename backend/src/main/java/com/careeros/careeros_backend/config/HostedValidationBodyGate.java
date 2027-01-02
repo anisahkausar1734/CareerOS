@@ -47,6 +47,7 @@ public class HostedValidationBodyGate extends RequestBodyAdviceAdapter {
         else if(body instanceof SignupRequest r)valid=v.mail()&&v.account().equals(r.getEmail())&&
             allNull(r.getCollege(),r.getBranch(),r.getGraduationYear(),r.getTargetRole());
         else if(body instanceof AuthController.EmailRequest r)valid=v.mail()&&v.account().equals(r.email());
+        else if(body instanceof AuthController.VerificationRequest r)valid=v.mail()&&allNull(r.fullName(),r.adult(),r.privacyVersion());
         else if(body instanceof AuthController.CodeRequest||body instanceof AuthController.ChangeRequest)valid=v.mail();
         else if(v.integration()&&"jsearch".equals(v.provider())&&body instanceof JobSearchRequest r)
             valid="Software Engineer".equals(r.getRole())&&"India".equals(r.getCity())&&blank(r.getWorkMode())&&blank(r.getEmploymentType())&&blank(r.getExperience())&&blank(r.getDreamCompany());

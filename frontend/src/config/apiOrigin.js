@@ -13,7 +13,8 @@ let inviteRelease=null;
 export function installFullInvite(value,now=Date.now()){
  inviteRelease=null;
  if(!IS_HOSTED_BUILD||value?.enabled!==true||value.release!=="full-invite"||value.privacyVersion!=="full-v1"||typeof value.contact!=="string"||!value.contact||!Array.isArray(value.features)||!Number.isFinite(Date.parse(value.expiresAt))||Date.parse(value.expiresAt)<=now)return null;
- inviteRelease=Object.freeze({...value,features:Object.freeze(value.features.filter(x=>FULL_FEATURES.has(x)))});
+ if(value.emailAllowlistedSignup!==undefined&&typeof value.emailAllowlistedSignup!=="boolean")return null;
+ inviteRelease=Object.freeze({...value,emailAllowlistedSignup:value.emailAllowlistedSignup===true,features:Object.freeze(value.features.filter(x=>FULL_FEATURES.has(x)))});
  return inviteRelease;
 }
 export const fullInviteRelease=()=>inviteRelease;

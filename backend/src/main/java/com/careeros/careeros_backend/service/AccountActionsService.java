@@ -41,9 +41,18 @@ public class AccountActionsService {
             // Do not print token, address, delivery errors or provider payloads.
         }
     }
-    public void verify(String token,String newPassword){finish(token,newPassword,VERIFY);}
-    public void reset(String token,String newPassword){finish(token,newPassword,RESET);}
-    private void finish(String token,String newPassword,String purpose){
+    public void verify(String token,String newPassword){verify(token,newPassword,null,null,null);}
+    public void verify(String token,String newPassword,String fullName,Boolean adult,String privacyVersion){
+        boolean emailOnly=policy.emailAllowlistedSignup();
+        // Reject incomplete/foreign consent before consuming the one-time code.
+        if(emailOnly){
+            if(!Boolean.TRUE.equals(adult)||!java.util.Objects.equals(policy.emailSignupPrivacyVersion(),privacyVersion))throw invalid();
+            fullName=AuthInputPolicy.confirmedSignupName(fullName);
+        }else if(fullName!=null||adult!=null||privacyVersion!=null)throw invalid();
+        finish(token,newPassword,VERIFY,fullName,emailOnly?privacyVersion:null);
+    }
+    public void reset(String token,String newPassword){finish(token,newPassword,RESET,null,null);}
+    private void finish(String token,String newPassword,String purpose,String verifiedName,String verifiedPrivacy){
         validatePassword(newPassword);
         if(token==null||!token.matches("[A-Za-z0-9_-]{43}"))throw invalid();
         var digest=AuthDigests.sha256(token);var now=Instant.now();
@@ -53,7 +62,10 @@ public class AccountActionsService {
         boolean verified=Boolean.TRUE.equals(user.getIsEmailVerified());
         if(!OwnerScope.supported(user)||!policy.permitsPending(user)||user.getId()==null||!user.getId().equals(consumed.accountId())||!Boolean.TRUE.equals(user.getIsActive())||AccountCredentialStore.version(user)!=consumed.authVersion()||
            (VERIFY.equals(purpose)&&verified)||(RESET.equals(purpose)&&!verified))throw invalid();
-        if(!credentials.replace(user.getId(),consumed.authVersion(),encoder.encode(newPassword),VERIFY.equals(purpose)))throw invalid();
+        if(verifiedPrivacy!=null){
+            String hash=encoder.encode(newPassword);Instant consent=Instant.now();
+            if(!policy.permitsPending(user)||!credentials.confirmEmailAllowlisted(user,consumed.authVersion(),hash,verifiedName,verifiedPrivacy,consent))throw invalid();
+        }else if(!credentials.replace(user.getId(),consumed.authVersion(),encoder.encode(newPassword),VERIFY.equals(purpose)))throw invalid();
     }
     public void change(String email,String current,String next){
         OwnerScope.Identity owner=OwnerScope.require(email);

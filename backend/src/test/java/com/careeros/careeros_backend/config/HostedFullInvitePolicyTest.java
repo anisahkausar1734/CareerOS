@@ -25,4 +25,11 @@ public class HostedFullInvitePolicyTest {
         Instant now=Instant.now();var clock=new java.util.concurrent.atomic.AtomicReference<>(now);Clock moving=new Clock(){public ZoneId getZone(){return ZoneOffset.UTC;}public Clock withZone(ZoneId z){return this;}public Instant instant(){return clock.get();}};var policy=HostedBetaPolicy.from(valid(now),moving);
         assertTrue(policy.permitsAddress(HostedBetaPolicyTest.EMAIL));assertFalse(policy.permitsAddress("unknown@fixture-college.edu"));assertTrue(policy.acceptsInvite(HostedBetaPolicyTest.EMAIL,HostedBetaPolicyTest.TOKEN));clock.set(policy.expiresAt());assertFalse(policy.active());assertFalse(policy.permitsAddress(HostedBetaPolicyTest.EMAIL));assertFalse(policy.acceptsInvite(HostedBetaPolicyTest.EMAIL,HostedBetaPolicyTest.TOKEN));
     }
+    @Test void emailAllowlistExpiresAndNeverLeaksOrEnablesOutsideFullMode(){
+        Instant now=Instant.now();var instant=new java.util.concurrent.atomic.AtomicReference<>(now);
+        Clock clock=new Clock(){public ZoneId getZone(){return ZoneOffset.UTC;}public Clock withZone(ZoneId z){return this;}public Instant instant(){return instant.get();}};
+        var p=HostedBetaPolicy.from(valid(now).withProperty("careeros.full-invite.email-allowlisted-signup","true"),clock);
+        assertTrue(p.emailAllowlistedSignup());assertTrue(p.permitsAddress(HostedBetaPolicyTest.EMAIL));assertFalse(p.permitsAddress("unknown@fixture-college.edu"));
+        instant.set(p.expiresAt());assertFalse(p.active());assertFalse(p.permitsAddress(HostedBetaPolicyTest.EMAIL));
+    }
 }
