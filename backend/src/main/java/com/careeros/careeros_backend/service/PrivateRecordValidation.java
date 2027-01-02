@@ -29,6 +29,11 @@ final class PrivateRecordValidation {
         if(value.codePoints().anyMatch(Character::isISOControl))throw bad(label+" must be a single line");
         return required?required(value,limit,label):optional(value,limit,label);
     }
+    static String label(String value,int limit,String name,boolean required){
+        String s=line(value,limit,name,required);
+        if(s!=null&&s.codePoints().noneMatch(Character::isLetterOrDigit))throw bad(name+" must contain at least one letter or digit");
+        return s;
+    }
     static String identifier(String value){
         if(value==null||value.length()>128||!value.matches("[A-Za-z0-9._-]+")||value.equals(".")||value.equals(".."))throw bad("Invalid record identifier");
         return value;
@@ -62,8 +67,8 @@ final class PrivateRecordValidation {
         var keys=new java.util.HashSet<String>();
         var result=new java.util.ArrayList<String>();
         for(String raw:values){
-            String value=line(raw,80,label+" tag",true);
-            if(!keys.add(value.replaceAll("\\s+"," ").toLowerCase(Locale.ROOT)))throw bad("Remove duplicate "+label.toLowerCase(Locale.ROOT)+" tags");
+            String value=label(raw,80,label+" tag",true);
+            if(!keys.add(value.replaceAll("(?U)\\s+"," ").trim().toLowerCase(Locale.ROOT)))throw bad("Remove duplicate "+label.toLowerCase(Locale.ROOT)+" tags");
             result.add(value);
         }
         return java.util.List.copyOf(result);

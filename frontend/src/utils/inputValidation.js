@@ -11,6 +11,10 @@ export function textError(value,{label="Field",required=false,max=150,multiline=
  if(s.length>max)return label+" must be at most "+max+" characters.";
  return "";
 }
+export function labelError(value,options={}){
+ const error=textError(value,options),s=clean(value);
+ return error||(!s||/[\p{L}\p{Nd}]/u.test(s)?"":(options.label||"Field")+" must contain at least one letter or digit.");
+}
 export function emailError(value){
  const s=normalizeEmail(value);
  if(!s)return "Enter your email address.";
@@ -29,13 +33,15 @@ export function nameError(value,{required=true,max=150}={}){
  return "";
 }
 export function phoneError(value){
+ if(value!=null&&typeof value!=="string")return "Phone number must be text.";
+ if(typeof value==="string"&&containsControl(value))return "Phone number contains unsupported control characters.";
  const s=clean(value);if(!s)return "";
  const message="Enter a 10-digit Indian phone number (optionally +91), or an international number with +country code and 7–15 digits.";
  if(s.length>32||!/^\+?[0-9]+(?:[ -][0-9]+)*$/.test(s))return message;
  const digits=s.replace(/[^0-9]/g,"");
- if(!s.startsWith("+"))return digits.length===10?"":message;
+ if(!s.startsWith("+"))return digits.length===10&&/[1-9]/.test(digits)?"":message;
  if(!/^\+[1-9]/.test(s)||digits.length<7||digits.length>15)return message;
- return digits.startsWith("91")&&digits.length!==12?message:"";
+ return digits.startsWith("91")&&(digits.length!==12||!/[1-9]/.test(digits.slice(2)))?message:"";
 }
 export function studentIdError(value){
  const s=clean(value);if(!s)return "";
@@ -81,7 +87,7 @@ export function githubUrlError(value,{optional=true}={}){
 }
 export function listError(values,{label="Items",maxItems=12,maxLength=80}={}){
  if(!Array.isArray(values)||values.length>maxItems)return "Use up to "+maxItems+" "+label.toLowerCase()+".";
- if(values.some(v=>textError(v,{label:"Each "+label.toLowerCase().replace(/s$/,""),required:true,max:maxLength})))return "Each "+label.toLowerCase().replace(/s$/,"")+" must contain 1–"+maxLength+" characters without control characters.";
+ if(values.some(v=>labelError(v,{label:"Each "+label.toLowerCase().replace(/s$/,""),required:true,max:maxLength})))return "Each "+label.toLowerCase().replace(/s$/,"")+" must contain 1–"+maxLength+" characters without control characters.";
  const keys=values.map(v=>clean(v).replace(/\s+/g," ").toLowerCase());
  if(new Set(keys).size!==keys.length)return "Remove duplicate "+label.toLowerCase()+".";
  return "";

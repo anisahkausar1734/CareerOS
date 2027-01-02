@@ -58,6 +58,13 @@
 .prep-review-controls button[aria-pressed=true]{background:var(--career-brand);color:white}
 .prep-own-answer{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border:1px solid var(--career-border);border-radius:8px}
 .prep-finish{border-top:1px solid var(--career-border);padding-top:11px}
+.prep-revision-notes h2{scroll-margin-top:16px}
+.prep-note-list{display:grid;gap:8px;padding:0;list-style:none;min-width:0}
+.prep-note-list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid var(--career-border);border-radius:10px;min-width:0}
+.prep-note-list li>span{min-width:0;overflow-wrap:anywhere}
+.prep-note-list button{min-height:44px}
+.prep-note-marker{margin-inline-start:8px;vertical-align:middle}
+.prep-note-editor button{min-height:44px}
 .prep-history{display:grid;gap:10px}
 .prep-history-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid var(--career-border);border-radius:10px}
 .prep-topic-list{list-style:none;padding:0;display:grid;gap:7px}

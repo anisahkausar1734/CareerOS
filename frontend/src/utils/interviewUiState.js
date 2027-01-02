@@ -34,9 +34,21 @@ export function practicePayload({config,context,bank,questionIds,operationId}){
  if(!context||!validBank(bank)||!PRACTICE_MODES.includes(config.mode)||!Array.isArray(questionIds)||!questionIds.length||questionIds.length>20||new Set(questionIds).size!==questionIds.length||!questionIds.every(i=>bank.questions.some(q=>q.id===i)))return null;
  return {operationId,mode:config.mode,bankVersion:bank.version,context,questionIds};
 }
+export function hasRevisionNote(response){return typeof response?.note==="string"&&response.note.trim().length>0;}
+export function savedRevisionNotes(session){
+ const questions=Array.isArray(session?.questions)?session.questions:[];
+ return questions.flatMap((question,index)=>hasRevisionNote(questionResponse(session,question.id))?[{question,index}]:[]);
+}
+export function revisionNoteCount(session){
+ if(Array.isArray(session?.responses)&&Array.isArray(session?.questionIds)){
+  return session.questionIds.filter(id=>hasRevisionNote(questionResponse(session,id))).length;
+ }
+ const count=session?.summary?.savedNoteCount;
+ return Number.isSafeInteger(count)&&count>=0&&count<=(session?.summary?.total??session?.questionIds?.length??20)?count:null;
+}
 export function sessionSummary(session){
  const summary=session?.summary||{},total=Number.isSafeInteger(summary.total)?summary.total:session?.questionIds?.length||0;
- return {total,answered:summary.answered||0,skipped:summary.skipped||0,unanswered:summary.unanswered??Math.max(0,total-(summary.answered||0)-(summary.skipped||0)),objectiveAnswered:summary.objectiveAnswered||0,objectiveCorrect:summary.objectiveCorrect??null,writtenAnswered:summary.writtenAnswered||0,selfReviewed:summary.selfReviewed||0};
+ return {total,answered:summary.answered||0,skipped:summary.skipped||0,unanswered:summary.unanswered??Math.max(0,total-(summary.answered||0)-(summary.skipped||0)),objectiveAnswered:summary.objectiveAnswered||0,objectiveCorrect:summary.objectiveCorrect??null,writtenAnswered:summary.writtenAnswered||0,selfReviewed:summary.selfReviewed||0,savedNoteCount:revisionNoteCount(session)};
 }
 export function practicedStats(sessions){
  const list=Array.isArray(sessions)?sessions:[];
@@ -48,7 +60,7 @@ export function upcomingInterviewRounds(rows,today){
  return out.sort((a,b)=>a.round.date.localeCompare(b.round.date)||String(a.application.id).localeCompare(String(b.application.id)));
 }
 export function questionResponse(session,id){return session?.responses?.find(r=>r.questionId===id)||{questionId:id,state:"UNANSWERED",answer:"",selectedOption:null,objectiveResult:null,selfReview:null,bookmarked:false,note:""};}
-function summarize(session){const responses=session.responses,answered=responses.filter(r=>r.state==="ANSWERED"),objective=answered.filter(r=>session.questions.find(q=>q.id===r.questionId)?.kind==="OBJECTIVE"),evaluated=objective.filter(r=>r.objectiveResult==="CORRECT"||r.objectiveResult==="INCORRECT");return {total:responses.length,answered:answered.length,skipped:responses.filter(r=>r.state==="SKIPPED").length,unanswered:responses.filter(r=>r.state==="UNANSWERED").length,objectiveAnswered:objective.length,objectiveCorrect:session.mode==="SIMULATION"&&session.status!=="COMPLETED"?null:evaluated.length===objective.length?evaluated.filter(r=>r.objectiveResult==="CORRECT").length:null,writtenAnswered:answered.length-objective.length,selfReviewed:answered.filter(r=>r.selfReview).length};}
+function summarize(session){const responses=session.responses,answered=responses.filter(r=>r.state==="ANSWERED"),objective=answered.filter(r=>session.questions.find(q=>q.id===r.questionId)?.kind==="OBJECTIVE"),evaluated=objective.filter(r=>r.objectiveResult==="CORRECT"||r.objectiveResult==="INCORRECT");return {total:responses.length,answered:answered.length,skipped:responses.filter(r=>r.state==="SKIPPED").length,unanswered:responses.filter(r=>r.state==="UNANSWERED").length,objectiveAnswered:objective.length,objectiveCorrect:session.mode==="SIMULATION"&&session.status!=="COMPLETED"?null:evaluated.length===objective.length?evaluated.filter(r=>r.objectiveResult==="CORRECT").length:null,writtenAnswered:answered.length-objective.length,selfReviewed:answered.filter(r=>r.selfReview).length,savedNoteCount:responses.filter(hasRevisionNote).length};}
 export function makeVolatilePractice(bank,payload){
  const now=new Date().toISOString(),questions=payload.questionIds.map(id=>bank.questions.find(q=>q.id===id));
  const session={id:"browser-"+payload.operationId,revision:1,mode:payload.mode,status:"IN_PROGRESS",context:payload.context,bankVersion:bank.version,createdAt:now,updatedAt:now,completedAt:null,questionIds:payload.questionIds,currentIndex:0,questions,responses:questions.map(q=>questionResponse(null,q.id)),canContinue:false,browserOnly:true};
@@ -63,7 +75,7 @@ export function volatileAction(session,input,grade){
  else if(input.action==="REVISIT"&&session.status==="IN_PROGRESS"&&r)next.currentIndex=next.questionIds.indexOf(r.questionId);
  else if(input.action==="COMPLETE"&&session.status==="IN_PROGRESS"){next.status="COMPLETED";next.completedAt=next.updatedAt;}
  else if(input.action==="BOOKMARK"&&r)r.bookmarked=input.bookmark===true;
- else if(input.action==="NOTE"&&r)r.note=input.note||"";
+ else if(input.action==="NOTE"&&r)r.note=String(input.note||"").trim();
  else if(input.action==="REVIEW"&&r?.state==="ANSWERED"&&REVIEW_STATES.includes(input.selfReview)&&next.questions.find(q=>q.id===r.questionId)?.kind==="WRITTEN"&&(session.mode==="GUIDED"||session.status==="COMPLETED"))r.selfReview=input.selfReview;
  else return session;
  next.canContinue=next.status==="IN_PROGRESS"&&questionResponse(next,next.questions[next.currentIndex]?.id).state!=="UNANSWERED";

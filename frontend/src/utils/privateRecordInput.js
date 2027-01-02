@@ -1,9 +1,9 @@
-import {textError,httpsUrlError,githubUrlError} from "./inputValidation.js";
+import {textError,labelError,httpsUrlError,githubUrlError} from "./inputValidation.js";
 import {normalizeSkills} from "./skillSuggestions.js";
 const allowedStatuses=(value,states)=>states.includes(value)?"":"Choose a supported status.";
 export function technologyError(values){
  if(!Array.isArray(values)||values.length>30)return "Use at most 30 technology tags.";
- if(values.some(value=>typeof value!=="string"||textError(value,{label:"Technology",required:true,max:80})))return "Each technology must be a nonblank single-line label of at most 80 characters.";
+ if(values.some(value=>typeof value!=="string"||labelError(value,{label:"Technology",required:true,max:80})))return "Each technology must be a nonblank single-line label of at most 80 characters.";
  const keys=values.map(value=>value.trim().replace(/\s+/g," ").toLocaleLowerCase("en"));
  return new Set(keys).size===values.length?"":"Remove duplicate technology tags (case-insensitive).";
 }
@@ -17,7 +17,7 @@ export function repositoryError(value){
 }
 export function projectInputErrors(form,states){
  return {
-  projectName:textError(form.projectName,{label:"Project name",required:true,max:150}),
+  projectName:labelError(form.projectName,{label:"Project name",required:true,max:150}),
   status:allowedStatuses(form.status,states),
   description:textError(form.description,{label:"Project description",max:3000,multiline:true}),
   techStack:technologyError(form.techStack),
@@ -41,7 +41,7 @@ export function applicationDateError(value,today=todayIndia()){
 }
 export function trackerInputErrors(form,states,today=todayIndia()){
  return {
- company:textError(form.company,{label:"Company",required:true,max:150}),role:textError(form.role,{label:"Role",required:true,max:150}),
+ company:labelError(form.company,{label:"Company",required:true,max:150}),role:labelError(form.role,{label:"Role",required:true,max:150}),
  status:allowedStatuses(form.status,states),notes:textError(form.notes,{label:"Notes",max:2000,multiline:true}),
  listingUrl:httpsUrlError(form.listingUrl,{label:"Listing URL"}),applicationDate:applicationDateError(form.applicationDate,today)
  };

@@ -11,7 +11,6 @@ function InterviewPage() {
     const [company, setCompany] = useState("");
     const [role, setRole] = useState("");
     const [interviewType, setInterviewType] = useState("");
-    const [resume, setResume] = useState("");
     const [customPrompt, setCustomPrompt] = useState("");
 
     const [sessionId, setSessionId] = useState(null);
@@ -57,7 +56,6 @@ const fetchHistory = async () => {
         company,
         role,
         interviewType,
-        resume,
         customPrompt,
         email: getIdentity("email")
     }
@@ -90,7 +88,7 @@ const fetchHistory = async () => {
 const [resumeFile, setResumeFile] =
     useState(null);
 
-const [history, setHistory] =
+const [, setHistory] =
     useState([]);    
 
 const navigate = useNavigate();    

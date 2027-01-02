@@ -60,7 +60,7 @@ class AiFeatureContextTest {
         String id=UUID.randomUUID().toString();
         var row=new InterviewPracticeService.SessionView(id,3L,"SIMULATION","IN_PROGRESS",null,"interview-practice-v1",Instant.now(),Instant.now(),null,
             List.of("q1","q2"),0,List.of(),List.of(new InterviewPracticeState.Response("q1","ANSWERED",null,"2",null,null,false,"SECRET NOTE")),
-            new InterviewPracticeState.Summary(2,1,0,1,1,null,0,0),true);
+            new InterviewPracticeState.Summary(2,1,0,1,1,null,0,0,0),true);
         when(practice.get(EMAIL,id)).thenReturn(row);
         var out=context.build(OwnerScope.require(EMAIL),input("INTERVIEW",true,id,3L));
         assertEquals(1,out.get("authoredObjectiveAnswered"));assertFalse(out.containsKey("authoredObjectiveCorrect"));assertFalse(json(out).contains(id));

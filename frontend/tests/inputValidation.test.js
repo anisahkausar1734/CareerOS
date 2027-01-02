@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {emailError,nameError,phoneError,studentIdError,passwordError,codeError,textError,integerError,httpsUrlError,githubUrlError,listError,normalizeEmail,fieldErrorProps} from "../src/utils/inputValidation.js";
+import {emailError,nameError,phoneError,studentIdError,passwordError,codeError,textError,labelError,integerError,httpsUrlError,githubUrlError,listError,normalizeEmail,fieldErrorProps} from "../src/utils/inputValidation.js";
 const source=p=>readFileSync(new URL("../src/"+p,import.meta.url),"utf8");
 
 test("practical ASCII email syntax and normalized case; no network or ownership assertion",()=>{
@@ -15,9 +15,15 @@ test("international display names, optional phone and self-reported ID",()=>{
  for(const v of ["","1234","...","Name\nBreak"])assert.ok(nameError(v),v);
  assert.equal(nameError("",{required:false}),"");
  for(const v of ["","9876543210","98765 43210","+91 98765-43210","+1 415 555 2671","+44 20 1234 5678"])assert.equal(phoneError(v),"",v);
- for(const v of ["123","+0000000","+91 1234567","+9198765432100","91 9876543210","--","12++34567890","98765--43210","(98765) 43210","9876543210-","abc1234567"])assert.ok(phoneError(v),v);
+ for(const v of [1234567890,{},"0000000000","+91 00000-00000","123","+0000000","+91 1234567","+9198765432100","91 9876543210","--","12++34567890","98765--43210","(98765) 43210","9876543210-","abc1234567"])assert.ok(phoneError(v),v);
  assert.equal(studentIdError(""),"");assert.equal(studentIdError("CSE/2028-01"),"");
  for(const v of ["---","ID SPACE","ID!".repeat(20)])assert.ok(studentIdError(v),v);
+});
+
+test("meaningful labels allow international names, numbers and punctuation-rich titles",()=>{
+ for(const v of ["C++ / .NET","R&D","東京","شركة، ٢","3M","Remote / Hybrid",""])assert.equal(labelError(v),"",v);
+ for(const v of ["...","---","& / +"])assert.ok(labelError(v),v);
+ assert.equal(phoneError(null),"");assert.ok(phoneError("9876543210\n"));
 });
 
 test("auth password length by Unicode code point and UTF8 bytes; preserve shorter existing credentials",()=>{

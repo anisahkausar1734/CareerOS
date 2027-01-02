@@ -11,7 +11,7 @@ export function guidanceTiming(profile,calendarYear=new Date().getFullYear()){
  if(!profile)return null;
  const year=Object.hasOwn(yearFocus,profile.currentYear)?profile.currentYear:"Unknown";
  const reason=yearFocus[year];
- const expected=Number.isInteger(profile.graduationYear)?profile.graduationYear:null;
+ const expected=Number.isInteger(profile.graduationYear)&&profile.graduationYear>=1900&&profile.graduationYear<=2100?profile.graduationYear:null;
  let graduation="No expected graduation year recorded; an exact time remaining is not assumed.";
  if(expected!==null){
    const difference=expected-calendarYear;
@@ -20,6 +20,6 @@ export function guidanceTiming(profile,calendarYear=new Date().getFullYear()){
    else if(difference===0)graduation="Your expected graduation is in this calendar year ("+expected+"). The month and exact time remaining are not recorded.";
    else graduation="Your expected graduation year is "+expected+" — "+difference+" calendar year"+(difference===1?"":"s")+" after "+calendarYear+". The month and exact time remaining are not recorded.";
  }
- const availability=profile.weeklyHours===0?"You have recorded zero study hours this week; these are optional ideas, not a schedule.":Number.isInteger(profile.weeklyHours)&&profile.weeklyHours>0?"Suggestions respect your recorded "+profile.weeklyHours+" hours per week.":"Weekly time is unspecified, so use these suggestions at your own pace.";
+ const availability=profile.weeklyHours===0?"You have recorded zero study hours this week; these are optional ideas, not a schedule.":Number.isInteger(profile.weeklyHours)&&profile.weeklyHours>0&&profile.weeklyHours<=40?"Suggestions respect your recorded "+profile.weeklyHours+" hours per week.":"Weekly time is unspecified, so use these suggestions at your own pace.";
  return {reason,graduation,availability};
 }

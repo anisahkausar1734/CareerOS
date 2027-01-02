@@ -6,30 +6,16 @@ import axios from "axios";
 function CompanyReadinessPage() {
 
   const [data, setData] = useState(null);
+  const [failed,setFailed]=useState(false);
 
   useEffect(() => {
-    loadData();
+    let active=true;
+    const email=getIdentity("email");
+    axios.get(`${API_ORIGIN}/api/career/company-readiness/${encodeURIComponent(email)}`).then(({data})=>{if(active)setData(data)}).catch(()=>{if(active)setFailed(true)});
+    return ()=>{active=false};
   }, []);
 
-  const loadData = async () => {
-
-    try {
-
-      const email =
-        getIdentity("email");
-
-      const response =
-        await axios.get(
-          `${API_ORIGIN}/api/career/company-readiness/${email}`
-        );
-
-      setData(response.data);
-
-    } catch (error) {
-
-      console.log(error);
-    }
-  };
+  if(failed)return <p role="alert" className="p-8">Company readiness is unavailable. Return to your plan and try again.</p>;
 
   if (!data) {
 

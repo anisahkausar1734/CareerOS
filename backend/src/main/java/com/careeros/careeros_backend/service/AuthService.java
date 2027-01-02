@@ -24,21 +24,33 @@ public class AuthService {
     public record LoginResult(AuthResponse response,long authVersion,String userId){}
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, LocalAccountPolicy policy, AccountActionsService actions) {
         this.userRepository = userRepository; this.passwordEncoder = passwordEncoder;this.policy=policy;this.actions=actions;
-        this.dummyHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
+        this.dummyHash = java.util.Objects.requireNonNull(
+                unusablePasswordHash(passwordEncoder),
+                "Password encoder must produce a dummy hash for timing-safe login checks");
+    }
+    /** Random 256-bit value is never returned or retained; verification alone installs the final credential. */
+    static String unusablePasswordHash(PasswordEncoder encoder) {
+        byte[] random=new byte[32];
+        new java.security.SecureRandom().nextBytes(random);
+        try {
+            String encoded=encoder.encode(java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(random));
+            if(encoded==null||encoded.isBlank())throw new IllegalStateException("Password encoder returned no hash");
+            return encoded;
+        } finally { java.util.Arrays.fill(random,(byte)0); }
     }
     public String testConnection() { return "Auth Service Working!"; }
     public AuthResponse signup(SignupRequest request) {
         if(policy.betaEnabled())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Invite-only beta registration requires the reviewed invitation form.");
         String email = AccountAccess.normalize(request.getEmail());
         String fullName = AuthInputPolicy.signupName(request.getFullName());
-        String password = request.getPassword();
         if(policy.mailValidationEnabled())fullName="Mail validation"; // do not persist a real display name in the inbox test
-        if (!validEmail(email) || !AuthInputPolicy.validNewPassword(password))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid email and a password of at least 12 characters (maximum 72 UTF-8 bytes)");
-        String hashed=passwordEncoder.encode(password);
+        // Signup proves neither mailbox ownership nor a final credential. The
+        // password is established only when the one-time verification token is consumed.
+        if (!validEmail(email))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid email address.");
         if(!policy.permitsMailValidationAddress(email))return signupResponse();
         if (userRepository.existsByEmail(email)) { actions.requestVerification(email);return signupResponse(); }
-        User user = User.builder().fullName(fullName).email(email).password(hashed)
+        User user = User.builder().fullName(fullName).email(email).password(unusablePasswordHash(passwordEncoder))
                 .role("STUDENT").experienceLevel("Beginner").skills(new ArrayList<>()).interests(new ArrayList<>())
                 .isActive(true).isEmailVerified(false).authVersion(0L).ownershipSchema(OwnerScope.CURRENT_SCHEMA).createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build();
         try { userRepository.save(user); } catch (DuplicateKeyException e) { /* same response for existing accounts */ }
@@ -49,10 +61,11 @@ public class AuthService {
         String password = request.getPassword();
         if (!validEmail(email) || !AuthInputPolicy.validExistingPassword(password)) throw invalidLogin();
         User user = policy.permitsMailValidationAddress(email)?userRepository.findByEmail(email).orElse(null):null;
-        String stored = user == null || user.getPassword() == null ? dummyHash : user.getPassword();
+        boolean hasCredential=user!=null&&user.getPassword()!=null&&!user.getPassword().isBlank();
+        String stored = hasCredential ? user.getPassword() : dummyHash;
         boolean matches = false;
         try { matches = passwordEncoder.matches(password, stored); } catch (IllegalArgumentException ignored) { /* generic failure */ }
-        if (!OwnerScope.supported(user) || !matches || user.getId()==null || user.getId().isBlank() || !Boolean.TRUE.equals(user.getIsActive())||!policy.permits(user)) throw invalidLogin();
+        if (!OwnerScope.supported(user) || !hasCredential || !matches || user.getId()==null || user.getId().isBlank() || !Boolean.TRUE.equals(user.getIsActive())||!policy.permits(user)||!Boolean.TRUE.equals(user.getIsEmailVerified())) throw invalidLogin();
         return new LoginResult(response(user, "Login successful"),AccountCredentialStore.version(user),user.getId());
     }
     public AuthResponse me(String email) {

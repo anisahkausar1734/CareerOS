@@ -6,27 +6,15 @@ import Navbar from "../components/Navbar";
 function AdminDashboardPage() {
 
   const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    loadDashboard();
+    let active=true;
+    axios.get(`${API_ORIGIN}/api/admin/dashboard`).then(({data})=>{if(active)setData(data)}).catch(()=>{if(active)setFailed(true)});
+    return ()=>{active=false};
   }, []);
 
-  const loadDashboard = async () => {
-
-    try {
-
-      const response =
-        await axios.get(
-          `${API_ORIGIN}/api/admin/dashboard`
-        );
-
-      setData(response.data);
-
-    } catch (error) {
-
-      console.log(error);
-    }
-  };
+  if(failed)return <h2 role="alert" className="text-center mt-10">Dashboard unavailable. Return to the workspace and try again.</h2>;
 
   if (!data) {
 

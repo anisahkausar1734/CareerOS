@@ -72,9 +72,9 @@ class MailValidationWorkflowMvcTest {
    u.setPassword(i.getArgument(2));u.setAuthVersion(previous+1);if(Boolean.TRUE.equals(i.getArgument(3)))u.setIsEmailVerified(true);return true;
   });
   Session first=csrf(null);
-  mvc.perform(post("/api/auth/signup").session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(payload(Map.of("email",OTHER,"password",PASSWORD,"fullName","Test")))).andExpect(status().isCreated());
+  mvc.perform(post("/api/auth/signup").session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(payload(Map.of("email",OTHER,"fullName","Test")))).andExpect(status().isCreated());
   assertNull(user.get());verifyNoInteractions(users,mail);
-  mvc.perform(post("/api/auth/signup").session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(payload(Map.of("email",EMAIL,"password",PASSWORD,"fullName","Do not persist this name")))).andExpect(status().isCreated());
+  mvc.perform(post("/api/auth/signup").session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(payload(Map.of("email",EMAIL,"fullName","Do not persist this name")))).andExpect(status().isCreated());
   assertEquals("Mail validation",user.get().getFullName());
   assertFalse(Boolean.TRUE.equals(user.get().getIsEmailVerified()));
   assertNotNull(captured.get("VERIFY"));

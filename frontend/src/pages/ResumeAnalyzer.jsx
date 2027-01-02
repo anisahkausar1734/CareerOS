@@ -17,24 +17,12 @@ function ResumeAnalyzer() {
     useState(null);
 
   useEffect(() => {
-    loadResume();
-  }, []);
-
-  const loadResume = async () => {
-
-    try {
-
-      const response =
-        await axios.get(
-          `${API_ORIGIN}/api/resumes/${email}`
-        );
-
-      setResume(response.data);
-
-    } catch (error) {
-
-    }
-  };
+    let active=true;
+    axios.get(`${API_ORIGIN}/api/resumes/${encodeURIComponent(email)}`)
+      .then(({data})=>{if(active)setResume(data)})
+      .catch(()=>{if(active)setResume(null)});
+    return ()=>{active=false};
+  }, [email]);
 
   const uploadResume = async () => {
 
@@ -80,7 +68,7 @@ function ResumeAnalyzer() {
         "Resume Uploaded Successfully"
       );
 
-    } catch (error) {
+    } catch {
 
       alert(
         "Upload Failed"

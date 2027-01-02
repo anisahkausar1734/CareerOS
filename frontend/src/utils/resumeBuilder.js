@@ -1,4 +1,4 @@
-import {emailError,nameError,phoneError,httpsUrlError} from "./inputValidation.js";
+import {emailError,nameError,phoneError,httpsUrlError,labelError} from "./inputValidation.js";
 import {normalizeSkills} from "./skillSuggestions.js";
 
 export const BUILDER_ENDPOINT="/api/resume-builder/draft";
@@ -34,19 +34,23 @@ export function builderDraftError(draft,{checkContact=true}={}){
  const c=draft.contact;
  if(!keysOnly(c,["name","email","phone","location","headline","links"])||textIssue(c.name,150)||textIssue(c.email,150)||textIssue(c.phone,40)||textIssue(c.location,120)||textIssue(c.headline,120)||!Array.isArray(c.links)||c.links.length>4)return "Check contact details and link limits.";
  if(checkContact){
+  if([draft.title,draft.targetRole,c.location,c.headline].some(v=>labelError(v)))return "Use meaningful labels for title, target role, location and headline.";
   const err=nameError(c.name,{required:false,max:150})||(c.email.trim()?emailError(c.email):"")||phoneError(c.phone);if(err)return err;
  }
  for(const l of c.links){
   if(!keysOnly(l,["label","url"])||textIssue(l.label,40)||textIssue(l.url,300))return "Check contact link limits.";
+  if(checkContact&&labelError(l.label))return "Use a meaningful contact-link label.";
   if(checkContact&&l.url.trim()&&httpsUrlError(l.url,{max:300}))return "Use a valid HTTPS contact link, or leave it blank.";
  }
  if(!Array.isArray(draft.sections)||draft.sections.length>12)return "Use at most twelve sections.";
  const sectionIds=new Set(),entryIds=new Set();
  for(const section of draft.sections){
   if(!keysOnly(section,["id","kind","title","hidden","entries"])||!idPattern.test(section.id)||sectionIds.has(section.id)||!own(BUILDER_KINDS,section.kind)||textIssue(section.title,80)||typeof section.hidden!=="boolean"||!Array.isArray(section.entries)||section.entries.length>12)return "Check section fields, unique IDs and the twelve-entry limit.";
+  if(checkContact&&labelError(section.title))return "Use a meaningful section title.";
   sectionIds.add(section.id);
   for(const e of section.entries){
    if(!keysOnly(e,["id","title","subtitle","dates","location","bullets"])||!idPattern.test(e.id)||entryIds.has(e.id)||textIssue(e.title,150)||textIssue(e.subtitle,150)||textIssue(e.dates,80)||textIssue(e.location,120)||!Array.isArray(e.bullets)||e.bullets.length>8||e.bullets.some(b=>textIssue(b,500,true)))return "Check entry fields and the eight-bullet limit.";
+   if(checkContact&&[e.title,e.subtitle,e.location].some(v=>labelError(v)))return "Use meaningful entry titles, subtitles and locations.";
    entryIds.add(e.id);
   }
  }
@@ -86,7 +90,7 @@ export function mergeBuilderProfile(draft,profile,groups=["contact","education",
   else if(index>=0&&!sections[index].entries.some(nonemptyEntry))sections[index]={...sections[index],entries};
  }
  const college=bounded(profile.collegeName,150),degree=[bounded(profile.degree,100),bounded(profile.branch,80)].filter(Boolean).join(" · ");
- const year=Number.isInteger(profile.graduationYear)&&profile.graduationYear>=1900&&profile.graduationYear<=2200?String(profile.graduationYear):"";
+ const year=Number.isInteger(profile.graduationYear)&&profile.graduationYear>=1900&&profile.graduationYear<=2100?String(profile.graduationYear):"";
  if(groups.includes("education")&&(college||degree||year))update("EDUCATION",[{...emptyBuilderEntry(),title:bounded(degree,150),subtitle:college,dates:year?"Graduation year: "+year:""}]);
  const skills=normalizeSkills(profile.skills).filter(s=>!textIssue(s,80));
  if(groups.includes("skills")&&skills.length){const groups=[];for(let i=0;i<skills.length;i+=8)groups.push({...emptyBuilderEntry(),title:skills.length<=8?"Practiced skills":"Practiced skills "+(i/8+1),bullets:skills.slice(i,i+8)});update("SKILLS",groups.slice(0,12));}

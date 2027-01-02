@@ -20,7 +20,7 @@ const contextGuidanceMap={
  "Higher studies":{text:"Prioritize accurate academic details, coursework and genuine research or project evidence, methods and outcomes. Check the program's actual eligibility and documents; no admission likelihood is inferred.",order:["education","graduation","projects","result_wording","skills","action_wording","experience"]}
 };
 export function applicationGuidance(value){return contextGuidanceMap[normalizeResumeContext(value)]?.text||"General review first. You can select a more specific application type later without changing your profile.";}
-export const companyContextError=value=>journeyTextError(value,{label:"Company",max:150});
+export const companyContextError=value=>journeyTextError(value,{label:"Company",max:150,meaningful:true});
 export const COMPANY_DESCRIPTION_LIMIT=500;
 export const companyDescriptionError=value=>journeyTextError(value,{label:"Company description",max:COMPANY_DESCRIPTION_LIMIT,multiline:true});
 /** A confirmed server response is the only way to know current PDF presence. */

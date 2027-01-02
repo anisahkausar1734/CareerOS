@@ -93,10 +93,10 @@ class HostedFullInviteWorkflowMvcTest {
   var statusResult=mvc.perform(authorized(get("/api/beta/status"))).andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(true)).andExpect(jsonPath("$.release").value("full-invite")).andExpect(jsonPath("$.privacyVersion").value("full-v1")).andReturn();
   assertFalse(statusResult.getResponse().getContentAsString().contains(EMAIL));assertFalse(statusResult.getResponse().getContentAsString().contains(INVITE));
   Session first=csrf(null);
-  String signup=payload(Map.of("email",EMAIL,"password",PASSWORD,"fullName","Beta student","adult",true,"privacyVersion","full-v1","inviteToken",INVITE));
+  String signup=payload(Map.of("email",EMAIL,"fullName","Beta student","adult",true,"privacyVersion","full-v1","inviteToken",INVITE));
   mvc.perform(authorized(post("/api/auth/signup")).session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(signup)).andExpect(status().isForbidden());
   mvc.perform(authorized(post("/api/beta/signup")).session(first.session()).contentType("application/json").content(signup)).andExpect(status().isForbidden());
-  mvc.perform(authorized(post("/api/beta/signup")).session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(payload(Map.of("email",OTHER,"password",PASSWORD,"fullName","Beta student","adult",true,"privacyVersion","full-v1","inviteToken",INVITE)))).andExpect(status().isBadRequest());
+  mvc.perform(authorized(post("/api/beta/signup")).session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(payload(Map.of("email",OTHER,"fullName","Beta student","adult",true,"privacyVersion","full-v1","inviteToken",INVITE)))).andExpect(status().isBadRequest());
   assertNull(user.get());verifyNoInteractions(mail);
   mvc.perform(authorized(post("/api/beta/signup")).session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(signup)).andExpect(status().isCreated());
   mvc.perform(authorized(post("/api/beta/signup")).session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(signup)).andExpect(status().isBadRequest());

@@ -159,9 +159,15 @@ class AccountIsolationTests {
     }
     private Session registerAndLogin(String email) throws Exception {
         Session guest=csrf(null);
-        String signup=mapper.writeValueAsString(Map.of("fullName","Fictional student","email",email,"password",PASS,"role","ADMIN"));
+        when(accountMail.availableFor(email)).thenReturn(true);
+        String signup=mapper.writeValueAsString(Map.of("fullName","Fictional student","email",email,"role","ADMIN"));
         mvc.perform(post("/api/auth/signup").with(r->{r.setRemoteAddr(testAddress);return r;}).session(guest.cookie()).header("X-CSRF-TOKEN",guest.csrf()).contentType("application/json").content(signup)).andExpect(status().isCreated()).andExpect(jsonPath("$.role").value("STUDENT")).andExpect(jsonPath("$.password").doesNotExist());
-        assertEquals("STUDENT", userMap.get(email).getRole());assertTrue(encoder.matches(PASS,userMap.get(email).getPassword()));assertNotEquals(PASS,userMap.get(email).getPassword());
+        assertEquals("STUDENT", userMap.get(email).getRole());assertNotNull(userMap.get(email).getPassword());assertFalse(encoder.matches(PASS,userMap.get(email).getPassword()));
+        assertFalse(userMap.get(email).getIsEmailVerified());
+        String code=mailCodes.get(email+"|VERIFY");assertNotNull(code);
+        guestPost("/api/auth/verification/confirm",guest,Map.of("token",code,"newPassword",PASS),200);
+        assertTrue(userMap.get(email).getIsEmailVerified());assertTrue(encoder.matches(PASS,userMap.get(email).getPassword()));
+        guest=csrf(null);
         String login=mapper.writeValueAsString(Map.of("email",email,"password",PASS));
         MvcResult logged=mvc.perform(post("/api/auth/login").with(r->{r.setRemoteAddr(testAddress);return r;}).session(guest.cookie()).header("X-CSRF-TOKEN",guest.csrf()).contentType("application/json").content(login)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email)).andReturn();
         MockHttpSession signed=(MockHttpSession)logged.getRequest().getSession(false);assertNotEquals(guest.cookie().getId(),signed.getId());
@@ -1125,7 +1131,7 @@ class AccountIsolationTests {
         when(accountMail.availableFor(email)).thenReturn(true);
         Session guest=csrf(null);
         String signup=guestPost("/api/auth/signup",guest,Map.of("email",email,"password",PASS),201).getResponse().getContentAsString();
-        assertFalse(userMap.get(email).getIsEmailVerified());String first=mailCodes.get(email+"|VERIFY");assertNotNull(first);
+        assertFalse(userMap.get(email).getIsEmailVerified());assertNotNull(userMap.get(email).getPassword());assertFalse(encoder.matches(PASS,userMap.get(email).getPassword()));String first=mailCodes.get(email+"|VERIFY");assertNotNull(first);
         assertFalse(signup.contains(first));assertNotEquals(first,tokenMap.get(email+"|VERIFY").digest());
         guestPost("/api/auth/login",guest,Map.of("email",email,"password",PASS),401);
         String duplicate=guestPost("/api/auth/signup",guest,Map.of("email",email,"password",PASS),201).getResponse().getContentAsString();assertEquals(signup,duplicate);
@@ -1228,6 +1234,9 @@ class AccountIsolationTests {
             "{\"fullName\":\"Synthetic\",\"weeklyHours\":2.7}",
             "{\"fullName\":\"Synthetic\",\"skills\":[123]}",
             "{\"fullName\":\"Synthetic\",\"phoneNumber\":\"+++\"}",
+            "{\"fullName\":\"Synthetic\",\"phoneNumber\":1234567890}",
+            "{\"fullName\":\"Synthetic\",\"phoneNumber\":\"0000000000\"}",
+            "{\"fullName\":\"Synthetic\",\"graduationYear\":2101}",
             "{\"fullName\":\"Synthetic\",\"currentYear\":\"9th Year\"}",
             "{\"fullName\":\"Synthetic\",\"exploring\":\"true\"}",
             "{\"fullName\":\"Synthetic\",\"skills\":[\"Java\",\"java\"]}"
@@ -1244,6 +1253,10 @@ class AccountIsolationTests {
              .content("{\"company\":\"Synthetic\",\"role\":\"Developer\",\"status\":\"SAVED\",\"listingUrl\":\"http://example.test/apply\"}")).andExpect(status().isBadRequest());
         mvc.perform(post("/api/project-evidence/analyze").session(owner.cookie()).header("X-CSRF-TOKEN",owner.csrf()).contentType("application/json")
              .content("{\"repositoryUrl\":\"https://github.com/fakeowner/fakerepo\",\"inspectArchive\":\"true\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post(tracker).session(owner.cookie()).header("X-CSRF-TOKEN",owner.csrf()).contentType("application/json")
+             .content("{\"company\":\"...\",\"role\":\"Developer\",\"status\":\"SAVED\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post(tracker).session(owner.cookie()).header("X-CSRF-TOKEN",owner.csrf()).contentType("application/json")
+             .content("{\"company\":\"Synthetic\",\"role\":\"---\",\"status\":\"SAVED\"}")).andExpect(status().isBadRequest());
         assertTrue(projectMap.isEmpty());assertTrue(appMap.isEmpty());verifyNoInteractions(publicEvidence,jobProvider);
         // Normal optional blanks and declared +91 phone remain valid.
         mvc.perform(post(profile).session(owner.cookie()).header("X-CSRF-TOKEN",owner.csrf()).contentType("application/json")

@@ -280,8 +280,8 @@ public Integer calculateReadiness(
         String name=PrivateRecordValidation.line(request.getFullName(),150,"Display name",true);
         if(name.codePoints().noneMatch(Character::isLetter))throw PrivateRecordValidation.bad("Display name must include at least one letter");
         for (String value : new String[] {request.getCollegeName(),request.getDegree(),request.getBranch(),request.getDreamRole()})
-            PrivateRecordValidation.line(value,150,"Profile field",false);
-        if(Boolean.FALSE.equals(request.getExploring()))PrivateRecordValidation.line(request.getDreamRole(),150,"Target role",true);
+            PrivateRecordValidation.label(value,150,"Profile field",false);
+        if(Boolean.FALSE.equals(request.getExploring()))PrivateRecordValidation.label(request.getDreamRole(),150,"Target role",true);
         String enteredYear=request.getCurrentYear();
         if(enteredYear!=null&&!enteredYear.isBlank()&&!enteredYear.strip().equalsIgnoreCase("Unknown")&&normalizeYearup(enteredYear).equals("Unknown"))
             throw PrivateRecordValidation.bad("Choose a valid academic year or Unknown");
@@ -301,14 +301,23 @@ public Integer calculateReadiness(
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Student ID must be 1–40 letters, digits or . _ / -");
         return value;
     }
-    static String normalizeOptionalPhone(String phone) {
-        if (phone == null || phone.isBlank()) return null;
+    static String normalizeOptionalPhone(String phone) { return normalizeOptionalPhone(phone,true); }
+    // Previously saved drafts may still be opened for correction; enforce the
+    // new nonzero rule on every new save and profile mutation.
+    static String normalizeOptionalPhone(String phone,boolean strict) {
+        if (phone == null) return null;
+        if(strict&&phone.codePoints().anyMatch(Character::isISOControl))throw PrivateRecordValidation.bad("Phone number contains unsupported control characters");
+        if(phone.isBlank()) return null;
         String value=phone.strip();
         if(value.length()>32 || !value.matches("\\+?[0-9]+(?:[ -][0-9]+)*"))
             throw PrivateRecordValidation.bad("Use a 10-digit Indian number, optionally +91, or an international number beginning +");
         String digits=value.replaceAll("[ +\\-]","");
         boolean valid=value.startsWith("+")?(digits.startsWith("91")?digits.length()==12:digits.matches("[1-9][0-9]{6,14}")):digits.length()==10;
-        if(!valid)throw PrivateRecordValidation.bad("Use a 10-digit Indian number, optionally +91, or an international number beginning + with 7–15 digits");
+        if(strict&&valid&&(!value.startsWith("+")||digits.startsWith("91"))){
+            String national=value.startsWith("+")?digits.substring(2):digits;
+            if(national.chars().noneMatch(c->c>='1'&&c<='9'))valid=false;
+        }
+        if(!valid)throw PrivateRecordValidation.bad("Use a 10-digit Indian number, optionally +91, or an international number beginning + with 7–15 digits; the Indian number cannot be all zeros");
         return value; // preserve the student's formatting; this is not phone verification.
     }
     private StudentProfileResponse mapToResponse(

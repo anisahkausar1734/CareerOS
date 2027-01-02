@@ -39,6 +39,7 @@
 .home-purple{background:#efebff;color:#7367f0}.home-green{background:#ecf9f0;color:#31966b}.home-blue{background:#eaf2ff;color:#4c79cf}.home-amber{background:#fff3e7;color:#cf8636}.home-teal{background:#e7f7f7;color:#268c91}
 .home-section{display:grid;gap:12px;scroll-margin-top:16px}
 .home-section-header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.home-feature-directory>summary{cursor:pointer;list-style:none}.home-feature-directory>summary::-webkit-details-marker{display:none}.home-feature-directory>summary>span{display:grid;gap:3px}.home-feature-directory[open]>summary{margin-bottom:14px}
 .home-kicker{color:#7367f0;text-transform:uppercase;letter-spacing:.09em;font-size:10px;font-weight:700}
 .home-heading{font-size:18px;line-height:1.4;font-weight:650;letter-spacing:-.016em;color:#24273c}
 .home-subtitle{font-size:12px;color:#6e748a;margin-top:2px}

@@ -88,7 +88,13 @@ public class StrictRequestJsonAdvice extends RequestBodyAdviceAdapter {
                 com.careeros.careeros_backend.service.ProfessionalRecordsData.validateRequest(root);
             else if(parameter.getParameterType()==com.careeros.careeros_backend.service.CareerExplorerData.SaveRequest.class)
                 com.careeros.careeros_backend.service.CareerExplorerData.validateRequest(root);
-            else validateObject(root,parameter.getParameterType());
+            else {
+                if(parameter.getParameterType()==com.careeros.careeros_backend.service.HostedBetaAccountService.Signup.class){
+                    var legacy=root.get("password");
+                    if(legacy!=null&&!legacy.isTextual())throw invalid();
+                }
+                validateObject(root,parameter.getParameterType());
+            }
         }catch(ResponseStatusException known){throw known;}
         catch(RuntimeException malformed){throw invalid();}
         return new HttpInputMessage(){

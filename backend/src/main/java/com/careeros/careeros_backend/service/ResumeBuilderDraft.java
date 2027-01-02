@@ -88,18 +88,21 @@ public final class ResumeBuilderDraft {
         return list;
     }
     /** Validate even when called directly, and normalize only omitted optional fields. */
-    static Draft checked(Draft d){
+    static Draft checked(Draft d){return checked(d,true);}
+    private static Draft checked(Draft d,boolean strictLabels){
         if(d==null||d.contact()==null)throw bad();
         Budget b=new Budget();
         String title=b.text(d.title(),80,false),template=b.choice(d.template(),TEMPLATES),purpose=b.choice(d.purpose(),PURPOSES),role=b.text(d.targetRole(),80,false);
         Contact c=d.contact();String name=b.text(c.name(),150,false),email=b.text(c.email(),150,false),phone=b.text(c.phone(),40,false),location=b.text(c.location(),120,false),headline=b.text(c.headline()==null?"":c.headline(),120,false);
+        if(strictLabels)for(String label:List.of(title,role,location,headline))PrivateRecordValidation.label(label,150,"Resume label",false);
         if(!name.isBlank()&&name.codePoints().noneMatch(Character::isLetter))throw bad();
         if(!email.isBlank()&&!AuthInputPolicy.validEmail(email.strip().toLowerCase(Locale.ROOT)))throw bad();
         // A typed international number is a formatting check only, not ownership.
-        if(!phone.isBlank())StudentProfileService.normalizeOptionalPhone(phone);
+        if(!phone.isBlank())StudentProfileService.normalizeOptionalPhone(phone,strictLabels);
         List<Link> links=new ArrayList<>();
         for(Link l:bounded(c.links(),4)){
             String label=b.text(l.label(),40,false),url=b.text(l.url(),300,false);
+            if(strictLabels)PrivateRecordValidation.label(label,40,"Resume link label",false);
             if(!url.isBlank())PrivateRecordValidation.https(url,"Resume link");
             links.add(new Link(label,url));
         }
@@ -108,11 +111,13 @@ public final class ResumeBuilderDraft {
         for(Section s:bounded(d.sections(),12)){
             String id=b.id(s.id());if(!sectionIds.add(id))throw bad();
             String kind=b.choice(s.kind(),KINDS),sectionTitle=b.text(s.title(),80,false);
+            if(strictLabels)PrivateRecordValidation.label(sectionTitle,80,"Resume section title",false);
             var entries=new ArrayList<Entry>();
             for(Entry e:bounded(s.entries(),12)){
                 String entryId=b.id(e.id());if(!entryIds.add(entryId))throw bad();
                 String entryTitle=b.text(e.title(),150,false),subtitle=b.text(e.subtitle(),150,false),
                     dates=b.text(e.dates(),80,false),entryLocation=b.text(e.location(),120,false);
+                if(strictLabels)for(String label:List.of(entryTitle,subtitle,entryLocation))PrivateRecordValidation.label(label,150,"Resume entry label",false);
                 var bullets=new ArrayList<String>();
                 for(String bullet:bounded(e.bullets(),8))bullets.add(b.text(bullet,500,true));
                 entries.add(new Entry(entryId,entryTitle,subtitle,dates,entryLocation,List.copyOf(bullets)));
@@ -133,7 +138,7 @@ public final class ResumeBuilderDraft {
             throw unavailable();
         try{
             JsonNode node=JSON.readTree(json);shape(node,Draft.class);
-            return checked(JSON.treeToValue(node,Draft.class));
+            return checked(JSON.treeToValue(node,Draft.class),false);
         }catch(RuntimeException ex){throw unavailable();}
     }
     static ResponseStatusException bad(){return new ResponseStatusException(HttpStatus.BAD_REQUEST,"Check the private resume draft fields and limits.");}

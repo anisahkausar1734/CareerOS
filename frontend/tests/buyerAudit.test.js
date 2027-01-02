@@ -31,7 +31,7 @@ test("hosted controls explain pilot restriction before selecting/pasting private
  assert.match(source("pages/ProjectIntelligence/ProjectIntelligencePage.jsx"),/Public repository review is disabled/);
  assert.match(source("components/jobs/OpportunityPage.jsx"),/Live search is currently unavailable\./);
  assert.match(source("components/jobs/OpportunityPage.jsx"),/to="\/application-tracker"/);
- assert.match(source("pages/LoginPage.jsx"),/Closed pilot: use your approved synthetic account/);
+ assert.match(source("pages/LoginPage.jsx"),/Closed pilot\. Use your approved synthetic account/);
 });
 test("profile recovery and single source of document/progress evidence",()=>{
  const profile=source("pages/StudentProfilePage.jsx");

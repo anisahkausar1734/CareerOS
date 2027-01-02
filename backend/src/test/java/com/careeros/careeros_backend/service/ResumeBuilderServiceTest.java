@@ -95,6 +95,11 @@ class ResumeBuilderServiceTest {
         assertThrows(ResponseStatusException.class,()->ResumeBuilderDraft.validateRequestShape(mapper.readTree("{\"draftId\":null,\"revision\":0,\"draft\":"+raw.substring(0,raw.length()-1)+",\"jobDescription\":\"not stored\"}}")));
         assertThrows(ResponseStatusException.class,()->ResumeBuilderDraft.decode(raw.substring(0,raw.length()-1)+",\"unexpected\":\"private\"}"));
         assertThrows(ResponseStatusException.class,()->ResumeBuilderDraft.encode(draft("x".repeat(81))));
+        assertThrows(ResponseStatusException.class,()->ResumeBuilderDraft.encode(draft("::")));
+        String legacy=raw.replace("+91 99999 99999","0000000000");
+        var corrected=ResumeBuilderDraft.decode(legacy);
+        assertEquals("0000000000",corrected.contact().phone());
+        assertThrows(ResponseStatusException.class,()->ResumeBuilderDraft.encode(corrected));
         var badContact=new ResumeBuilderDraft.Contact("","not-an-email","","","",List.of());
         assertThrows(ResponseStatusException.class,()->ResumeBuilderDraft.encode(new ResumeBuilderDraft.Draft("","MODERN","GENERAL","",badContact,"",List.of())));
         var duplicate=new ResumeBuilderDraft.Draft("","MODERN","GENERAL","",valid.contact(),"",List.of(valid.sections().get(0),valid.sections().get(0)));

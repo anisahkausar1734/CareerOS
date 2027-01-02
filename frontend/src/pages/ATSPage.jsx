@@ -25,7 +25,16 @@ export default function ATSPage(){
   }catch(e){if(!controller.signal.aborted)setError(e.response?.status===401||e.response?.status===403?"Please sign in again before reviewing your document.":"Unable to load your document evidence. Check the local backend and retry.");}
   finally{if(!controller.signal.aborted&&request.current===controller)setLoading(false);}
  }
- useEffect(()=>{analyze();return ()=>request.current?.abort();},[]);
+ useEffect(()=>{
+  const controller=new AbortController();request.current=controller;
+  axios.get(API_ORIGIN+resumeReviewEndpoint,{signal:controller.signal}).then(({data})=>{
+   if(controller.signal.aborted)return;
+   if(!data||typeof data.status!=="string")throw Error("Unavailable review");
+   setData(data);
+  }).catch(e=>{if(!controller.signal.aborted)setError(e.response?.status===401||e.response?.status===403?"Please sign in again before reviewing your document.":"Unable to load your document evidence. Check the local backend and retry.");})
+    .finally(()=>{if(!controller.signal.aborted)setLoading(false)});
+  return ()=>controller.abort();
+ },[]);
  const view=atsPresentation(data);
  const jdError=journeyTextError(jd,{label:"Job description",max:JD_LIMIT,multiline:true});
  function downloadReport(){

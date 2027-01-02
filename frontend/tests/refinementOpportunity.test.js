@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {classifyOpportunity,documentedCriteria,requirementReview,eligibilityReview,candidateEvidence,opportunityContext,opportunityLinkError} from "../src/utils/refinementOpportunity.js";
-import {textRequirementComparison} from "../src/utils/refinementWorkflow.js";
+import {builderToText,textRequirementComparison} from "../src/utils/refinementWorkflow.js";
+import {mergeBuilderProfile,newResumeDraft} from "../src/utils/resumeBuilder.js";
 const listing="Required qualifications:\nJava or Python\nGraduation batch: 2027 or 2028\nMinimum CGPA 8 / 10\nAllowed degrees: B.Tech or B.E.\nAllowed branches: CSE or IT\nPreferred qualifications:\nDocker\nResponsibilities:\nMaintain APIs\nHow to apply:\nSubmit PDF";
 test("classified source heading, alternatives, preferred, submission and exact academic cues",()=>{
  const c=classifyOpportunity(listing);
@@ -88,4 +89,28 @@ test("candidate document is applicant evidence, not an employer condition",()=>{
  const checked=eligibilityReview(context,"",null,false,{},"","CGPA: 8.5/10\nCertification: AWS");
  assert.equal(checked.rows[0].status,"SATISFIED");assert.equal(checked.rows[0].candidates[0].source,"Supporting candidate document (user supplied)");
  assert.equal(eligibilityReview({},"",null,false,{},"","CGPA: 8.5/10").rows.length,0);
+});
+
+
+test("Create Resume handoff retains explicit graduation-year evidence and reveals profile conflict",()=>{
+ const oldProfile={fullName:"Synthetic Student",email:"student@example.test",collegeName:"Synthetic College",degree:"B.Tech",branch:"CSE",graduationYear:2028,skills:[]};
+ const original=builderToText(mergeBuilderProfile(newResumeDraft(),oldProfile));
+ assert.match(original,/B\.Tech · CSE · Synthetic College · Graduation year: 2028/);
+ const currentProfile={...oldProfile,graduationYear:2027};
+ const candidates=candidateEvidence(original,currentProfile,true).actualBatch;
+ assert.deepEqual(candidates,[{value:"2027",scale:"",source:"Recorded profile"},{value:"2028",scale:"",source:"Original Resume text"}]);
+ const row=eligibilityReview({jd:"Eligibility:\nGraduation batch: 2027"},original,currentProfile,true).rows[0];
+ assert.equal(row.actual,"");assert.equal(row.status,"REQUIRES_CONFIRMATION");
+ assert.equal(eligibilityReview({jd:"Eligibility:\nGraduation batch: 2027"},original,null,false).rows[0].status,"NOT_SATISFIED");
+});
+
+test("explicit labelled inline education facts preserve their own fields; unrelated text is not reclassified",()=>{
+ const original="Synthetic Student\nEducation\nDegree: B.Tech · Branch: CSE · CGPA: 7.5/10 · Graduation year: 2028\n\nProjects\nDemo record · Graduation year: 2029 · Branch: ECE\nReferences\nReference record · CGPA: 9/10";
+ const candidates=candidateEvidence(original,{degree:"MBA",branch:"ECE",graduationYear:2027},false);
+ assert.deepEqual(candidates.actualDegree,[{value:"B.Tech",scale:"",source:"Original Resume text"}]);
+ assert.deepEqual(candidates.actualBranch,[{value:"CSE",scale:"",source:"Original Resume text"}]);
+ assert.deepEqual(candidates.actualBatch,[{value:"2028",scale:"",source:"Original Resume text"}]);
+ assert.deepEqual(candidates.cgpaActual,[{value:"7.5",scale:"10",source:"Original Resume text"}]);
+ assert.equal(candidateEvidence("Education\nB.Tech · CSE · Synthetic College",null,false).actualDegree.length,0);
+ assert.equal(candidateEvidence("Education\nB.Tech · CSE · Synthetic College",null,false).actualBranch.length,0);
 });

@@ -32,33 +32,12 @@ function ProfilePage() {
         getIdentity("email");
 
     useEffect(() => {
-
-        fetchProfile();
-
-    }, []);
-
-    const fetchProfile = async () => {
-
-        try {
-
-            const response =
-                await axios.get(
-                    `${API_ORIGIN}/api/student-profile/${email}`
-                );
-
-            setProfile(
-                response.data
-            );
-
-        }
-
-        catch (error) {
-
-            console.error(error);
-
-        }
-
-    };
+        let active=true;
+        axios.get(`${API_ORIGIN}/api/student-profile/${encodeURIComponent(email)}`)
+            .then(({data})=>{if(active)setProfile(data)})
+            .catch(()=>{if(active)setProfile(null)});
+        return ()=>{active=false};
+    }, [email]);
 
     if (!profile) {
 

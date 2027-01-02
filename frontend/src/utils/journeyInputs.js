@@ -11,11 +11,12 @@ export function containsControl(value,multiline=false){
  }
  return false;
 }
-export function journeyTextError(value,{label="Text",max,required=false,multiline=false}={}){
+export function journeyTextError(value,{label="Text",max,required=false,multiline=false,meaningful=false}={}){
  if(typeof value!=="string")return label+" must be text.";
  if(value.length>max)return label+" can contain up to "+max+" characters.";
  if(containsControl(value,multiline))return label+" contains unsupported control characters.";
  if(required&&!value.trim())return "Enter "+label.toLowerCase()+".";
+ if(meaningful&&value.trim()&&!/[\p{L}\p{Nd}]/u.test(value))return label+" must contain at least one letter or digit.";
  return "";
 }
 export const roleInputError=value=>journeyTextError(value,{label:"A target role",max:ROLE_INPUT_LIMIT,required:true});

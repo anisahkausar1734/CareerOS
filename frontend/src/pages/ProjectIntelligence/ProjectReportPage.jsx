@@ -24,34 +24,17 @@ export default function ProjectReportPage() {
     const [project, setProject] = useState(null);
 
     const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
 
     useEffect(() => {
 
-        loadProject();
-
+        let active=true;
+        getProjectById(projectId)
+            .then(data=>{if(active)setProject(data)})
+            .catch(()=>{if(active)setFailed(true)})
+            .finally(()=>{if(active)setLoading(false)});
+        return ()=>{active=false};
     }, [projectId]);
-
-    const loadProject = async () => {
-
-        try {
-
-            const data = await getProjectById(projectId);
-
-            console.log("Project Report", data);
-
-            setProject(data);
-
-        } catch (error) {
-
-            console.error(error);
-
-        } finally {
-
-            setLoading(false);
-
-        }
-
-    };
 
     if (loading) {
 
@@ -61,6 +44,10 @@ export default function ProjectReportPage() {
             </div>
         );
 
+    }
+
+    if (failed) {
+        return <div role="alert" className="min-h-screen flex items-center justify-center">Could not load this project review. Return to Project Intelligence and try again.</div>;
     }
 
     if (!project) {

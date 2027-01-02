@@ -77,8 +77,8 @@ public class ApplicationService {
     }
     private static ResponseStatusException conflict(){return new ResponseStatusException(HttpStatus.CONFLICT,"Already saved in your application tracker");}
     private static void apply(Application a,ApplicationRequest r){
-        String company=PrivateRecordValidation.line(r.getCompany(),150,"Company",true);
-        String role=PrivateRecordValidation.line(r.getRole(),150,"Role",true);
+        String company=PrivateRecordValidation.label(r.getCompany(),150,"Company",true);
+        String role=PrivateRecordValidation.label(r.getRole(),150,"Role",true);
         String notes=PrivateRecordValidation.optional(r.getNotes(),2000,"Notes");
         String link=PrivateRecordValidation.https(r.getListingUrl(),"Listing URL");
         String status=ApplicationLifecycle.status(r.getStatus());

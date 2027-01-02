@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
     Code2,
-    ArrowRight,
     X
 } from "lucide-react";
 

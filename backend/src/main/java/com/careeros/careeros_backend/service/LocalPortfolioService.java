@@ -128,7 +128,7 @@ public class LocalPortfolioService {
     }
     private static ResponseStatusException missing(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"Project not found");}
     private static void apply(Project p,Request r){
-        String name=PrivateRecordValidation.line(r.projectName(),150,"Project name",true);
+        String name=PrivateRecordValidation.label(r.projectName(),150,"Project name",true);
         String description=PrivateRecordValidation.optional(r.description(),3000,"Description");
         String repo=PrivateRecordValidation.repository(r.githubUrl());
         String live=PrivateRecordValidation.https(r.liveUrl(),"Demo URL");

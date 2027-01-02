@@ -25,7 +25,7 @@ def respond(route):
     if path=="/api/auth/me":return reply(ACCOUNT) if state["signed"] else reply({},401)
     if path=="/api/auth/csrf":return reply({"token":"synthetic-csrf","headerName":"X-CSRF-TOKEN"})
     if path=="/api/beta/signup":
-        assert json.loads(req.post_data)=={"email":ACCOUNT["email"],"password":PASSWORD,"fullName":"Fictional Student","inviteToken":INVITE,"adult":True,"privacyVersion":"full-v1"}
+        assert json.loads(req.post_data)=={"email":ACCOUNT["email"],"fullName":"Fictional Student","inviteToken":INVITE,"adult":True,"privacyVersion":"full-v1"}
         assert req.headers.get("x-csrf-token")=="synthetic-csrf";state["signup"]=True;return reply({},201)
     if path=="/api/auth/verification/confirm":
         assert state["signup"] and json.loads(req.post_data)=={"token":"a"*43,"newPassword":PASSWORD};return reply({})
@@ -39,7 +39,8 @@ def respond(route):
     if path.startswith(("/api/ai/","/api/jobs/search","/api/internships/search","/api/project-evidence","/api/resume-analysis/preview")):
         unexpected.append(path);return reply({},403)
     if path in ["/api/career/skill-gap/me","/api/roadmap/me"]:return reply({"status":"NEEDS_PROFILE","message":"Synthetic"})
-    if path in ["/api/applications/me","/api/interview-practice/sessions","/api/copilot/plans","/api/career-progress/snapshots"]:return reply([])
+    if path=="/api/notifications/me":return reply({"revision":0,"observedAt":expiry,"today":"2027-01-02","timeZone":"Asia/Kolkata","preferences":{"applications":True,"guidedPlans":True,"credentials":True,"interview":True,"progress":True,"leadDays":3,"timeZone":"Asia/Kolkata"},"entries":[],"unreadCount":0,"unavailableCategories":[],"truncated":False})
+    if path in ["/api/applications/me","/api/interview-practice/sessions","/api/copilot/plans","/api/career-progress/snapshots","/api/resume-portfolio"]:return reply([])
     if path=="/api/career-explorer/saved":return reply({"revision":0,"entries":[],"preferences":[]})
     if path=="/api/resources/me":return reply({"status":"READY","cards":[],"message":"Synthetic learning resources"})
     if path in ["/api/professional-records/me","/api/help-feedback/me","/api/interview-practice/bank","/api/career-progress/current","/api/opportunities/context"]:return reply({},503)
@@ -49,14 +50,21 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CAREEROS_BROWSER_EXECUTABLE","/usr/bin/chromium"),headless=True,args=base.FLAGS)
     ctx=browser.new_context(viewport={"width":1366,"height":900},accept_downloads=True);ctx.route("**/*",respond);page=ctx.new_page();page.clock.install();page.on("pageerror",lambda e:errors.append(str(e)))
     page.goto(origin+"/register",wait_until="domcontentloaded")
-    expect(page.get_by_role("heading",name="Create your CareerOS account")).to_be_visible(timeout=30000)
+    expect(page.get_by_role("heading",name="Create your account")).to_be_visible(timeout=30000)
     page.get_by_label("Display name",exact=True).fill("Fictional Student")
     page.get_by_label("Private invitation").fill(INVITE)
     page.get_by_label("Personal email").fill(ACCOUNT["email"])
-    page.get_by_label("Password (at least 12 characters)").fill(PASSWORD)
-    page.get_by_label("I confirm I am at least 18 years old.").check();page.get_by_label("I read the evaluation privacy notice",exact=False).check()
-    page.get_by_role("button",name="Create account").click()
+    expect(page.locator("input[name=password]")).to_have_count(0)
+    expect(page.get_by_role("button",name="Continue to verification")).to_be_disabled()
+    page.get_by_text("Read privacy and evaluation details",exact=True).click()
+    for material in ["Render and MongoDB Atlas","Brevo","within seven days","backups and email-delivery metadata"]:
+        expect(page.locator(".auth-consents details")).to_contain_text(material)
+    page.get_by_label("I confirm I am at least 18.",exact=True).check();page.get_by_label("I agree to the evaluation privacy notice",exact=False).check()
+    page.get_by_role("button",name="Continue to verification").click()
     expect(page.get_by_role("heading",name="Verify email",exact=True)).to_be_visible()
+    expect(page.get_by_role("button",name="Request verification code")).not_to_be_visible()
+    expect(page.get_by_text("Use your invited email address.",exact=False)).to_be_visible()
+    assert not any(path=="/api/auth/verification/request" for _,path in calls)
     page.get_by_label("One-time code").fill("a"*43);page.get_by_label("New password (at least 12 characters)").fill(PASSWORD);page.get_by_label("Confirm password").fill(PASSWORD)
     page.get_by_role("button",name="Verify and set password").click()
     expect(page.get_by_role("button",name="Sign in",exact=True)).to_be_visible()

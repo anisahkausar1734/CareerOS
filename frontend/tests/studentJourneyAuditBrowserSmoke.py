@@ -23,6 +23,7 @@ def respond(route,origin):
     if path in ("/api/auth/signup","/api/auth/verification/request","/api/auth/verification/confirm","/api/auth/login"):
         assert not base.HOSTED and method=="POST" and req.headers.get("x-csrf-token")=="synthetic-csrf"
         AUTH.append(path)
+        if path=="/api/auth/signup":assert json.loads(req.post_data)=={"email":base.ACCOUNT["email"]}
         if path=="/api/auth/login":
             base.STATE["auth"]=True;return fulfill(route,200,base.ACCOUNT)
         return fulfill(route,200,{"message":"Synthetic accepted"})
@@ -64,16 +65,15 @@ def run(origin):
             base.STATE["auth"]=False
             goto(page,origin,"/register")
             page.get_by_label("Personal email").fill("bad-email")
-            page.get_by_label("Password (at least 12 characters)").fill("FictionalTestPass123!")
-            page.get_by_role("button",name="Create account",exact=True).click()
+            expect(page.locator("input[name=password]")).to_have_count(0)
+            page.get_by_role("button",name="Continue to verification",exact=True).click()
             expect(page.get_by_label("Personal email")).to_have_attribute("aria-invalid","true")
             assert not AUTH
             page.get_by_label("Personal email").fill(base.ACCOUNT["email"])
-            page.get_by_role("button",name="Create account",exact=True).click()
+            page.get_by_role("button",name="Continue to verification",exact=True).click()
             expect(page).to_have_url(origin+"/verify-email",timeout=45000)
-            page.get_by_label("Email",exact=True).fill(base.ACCOUNT["email"])
-            page.get_by_role("button",name="Request verification code",exact=True).click()
-            expect(page.get_by_role("status")).to_contain_text("one-time code")
+            expect(page.get_by_role("button",name="Request verification code",exact=True)).not_to_be_visible()
+            assert "/api/auth/verification/request" not in AUTH
             page.get_by_label("One-time code").fill("Z"*43)
             page.get_by_label("New password (at least 12 characters)").fill("FictionalTestPass123!")
             page.get_by_label("Confirm password",exact=True).fill("FictionalTestPass123!")
@@ -89,7 +89,7 @@ def run(origin):
             page.get_by_role("button",name="Start my plan").click()
             expect(page).to_have_url(origin+"/dashboard",timeout=45000)
             assert PROFILE["currentYear"]=="1st Year" and PROFILE["exploring"] and PROFILE["dreamRole"] is None
-            base.check(True,"synthetic registration validation, verification request/confirm, sign-in and first-year onboarding without required target/Resume")
+            base.check(True,"synthetic registration validation, one-time verification confirm, sign-in and first-year onboarding without required target/Resume")
         else:
             PROFILE=persona("1st Year",skills=[])
         hero=home(page,origin,"Finding my direction")

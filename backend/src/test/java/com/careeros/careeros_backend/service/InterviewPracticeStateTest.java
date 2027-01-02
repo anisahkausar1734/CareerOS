@@ -50,6 +50,20 @@ class InterviewPracticeStateTest {
         d=apply(d,mutation("ANSWER","apt-pct-1",null,"1",null,null,null),bank);
         assertEquals(0,summary(d).objectiveCorrect());assertEquals(0,summary(d).skipped());assertTrue(d.responses().get(1).bookmarked());
     }
+    @Test void savedNoteCountReflectsOnlyCurrentNotesAndSurvivesRoundTrip(){
+        var d=initial(bank.version(),"GUIDED",context(),List.of("apt-pct-1","be-b1"));
+        assertEquals(0,summary(d).savedNoteCount());
+        d=apply(d,mutation("NOTE","be-b1",null,null,null,null,"  Fictional revision  "),bank);
+        assertEquals(1,summary(d).savedNoteCount());
+        assertNull(d.responses().get(0).note());
+        assertEquals("Fictional revision",d.responses().get(1).note());
+        d=apply(d,mutation("COMPLETE",null,null,null,null,null,null),bank);
+        d=decode(encode(d));
+        assertEquals(1,summary(d).savedNoteCount());
+        d=apply(d,mutation("NOTE","be-b1",null,null,null,null,"   "),bank);
+        assertNull(d.responses().get(1).note());
+        assertEquals(0,summary(d).savedNoteCount());
+    }
     @Test void strictJsonRejectsClientScoresAndRawDocumentContext(){
         var mapper=new ObjectMapper();
         for(String bad:List.of("{\"expectedRevision\":1,\"action\":\"ANSWER\",\"score\":100}","{\"expectedRevision\":1,\"action\":\"BOOKMARK\",\"bookmark\":\"true\"}"))

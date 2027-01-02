@@ -90,7 +90,7 @@ export function analyzeListing(data,view,{jd="",required="",preferred="",respons
 }
 
 export const EMPTY_ELIGIBILITY=Object.freeze({confirmedCriteria:false,confirmedActual:false,batches:"",actualBatch:"",cgpaMin:"",requiredScale:"10",cgpaActual:"",actualScale:"10",degrees:"",actualDegree:"",branches:"",actualBranch:"",experienceMin:"",experienceActual:""});
-const validYear=v=>/^\d{4}$/.test(v)&&Number(v)>=1900&&Number(v)<=2200;
+const validYear=v=>/^\d{4}$/.test(v)&&Number(v)>=1900&&Number(v)<=2100;
 const num=(v,max)=>/^\d+(?:\.\d{1,3})?$/.test(v)&&Number(v)<=max?Number(v):null;
 const values=value=>value.split(/[,;\n]/u).map(x=>x.trim()).filter(Boolean);
 export function compareEligibility(input={}){

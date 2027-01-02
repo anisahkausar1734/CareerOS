@@ -2,10 +2,6 @@ import {
 
     FileText,
 
-    Upload,
-
-    ArrowRight
-
 } from "lucide-react";
 
 import ResumeCard from "../resume/ResumeCard";

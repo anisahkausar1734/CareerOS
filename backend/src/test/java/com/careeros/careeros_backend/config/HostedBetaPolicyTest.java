@@ -89,6 +89,14 @@ public class HostedBetaPolicyTest {
             .mapToInt(r->r.foundation().size()+r.later().size()+2).sum();
         assertTrue(total<=250,"All possible role milestones must fit one owner export");
     }
+    @Test void passwordlessSignupRequiresConsentInviteAndRejectsUnexpectedFields() {
+        var j=JsonMapper.builder().build();
+        String request="{\"email\":\"student@fixture-college.edu\",\"fullName\":\"Fictional student\",\"adult\":true,\"privacyVersion\":\"beta-v1\",\"inviteToken\":\"fixture\"}";
+        assertDoesNotThrow(()->HostedBetaBodyGate.validate("HostedBetaController","signup",j.readTree(request)));
+        assertDoesNotThrow(()->HostedBetaBodyGate.validate("HostedBetaController","signup",j.readTree(request.substring(0,request.length()-1)+",\"password\":\"legacy-ignored\"}")));
+        for(String bad:List.of(request.replace(",\"adult\":true",""),request.substring(0,request.length()-1)+",\"role\":\"ADMIN\"}",request.substring(0,request.length()-1)+",\"password\":123}"))
+            assertThrows(ResponseStatusException.class,()->HostedBetaBodyGate.validate("HostedBetaController","signup",j.readTree(bad)));
+    }
     @Test void onlyMinimalProfileAndFixedLocalGuidanceBodiesAllowed(){
         var j=JsonMapper.builder().build();
         assertDoesNotThrow(()->HostedBetaBodyGate.validate("HostedBetaProfileController","saveOwn",j.readTree("{\"fullName\":\"Beta student\",\"skills\":[\"Python\"],\"weeklyHours\":0}")));

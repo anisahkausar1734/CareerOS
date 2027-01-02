@@ -44,6 +44,23 @@ class InterviewPracticeServiceTest {
         Context additional=new Context(null,"Mixed",null,null,null,null,null,"PORTFOLIO",id,"2026-12-01T12:00:00.1200");
         assertEquals(fractional.toString(),service.start(EMAIL,new StartRequest(UUID.randomUUID().toString(),"GUIDED",bank.version(),additional,List.of("be-b1"))).context().resumeUploadedAt());
     }
+    @Test void historyIncludesOnlyNoteCountAndOwnedDetailIncludesTheNote(){
+        String id=UUID.randomUUID().toString();
+        Data d=initial(bank.version(),"GUIDED",InterviewPracticeStateTest.context(),List.of("be-b1"));
+        d=apply(d,InterviewPracticeStateTest.mutation("NOTE","be-b1",null,null,null,null,"Fictional revision detail"),bank);
+        d=apply(d,InterviewPracticeStateTest.mutation("COMPLETE",null,null,null,null,null,null),bank);
+        Instant now=Instant.now();
+        var row=InterviewPracticeRecord.builder().id("practice:owner:1").email(EMAIL).ownerAccountId("owner").sessionId(id).revision(3L)
+            .createdAt(now).updatedAt(now).completedAt(now).sessionJson(encode(d)).build();
+        when(mongo.find(any(Query.class),eq(InterviewPracticeRecord.class))).thenReturn(List.of(row));
+        when(mongo.findOne(any(Query.class),eq(InterviewPracticeRecord.class))).thenReturn(row);
+        var history=service.list(EMAIL).get(0);
+        assertEquals(1,history.summary().savedNoteCount());
+        String json=new tools.jackson.databind.ObjectMapper().writeValueAsString(history);
+        assertTrue(json.contains("savedNoteCount"));
+        assertFalse(json.contains("Fictional revision detail"));
+        assertEquals("Fictional revision detail",service.get(EMAIL,id).responses().get(0).note());
+    }
     @Test void idempotentSameOperationReturnsSavedStateButDifferentPayloadRejected(){
         String id=UUID.randomUUID().toString();
         Data data=initial(bank.version(),"GUIDED",InterviewPracticeStateTest.context(),List.of("be-b1"));

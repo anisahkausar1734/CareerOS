@@ -27,7 +27,8 @@ def respond(route):
     elif path=="/api/auth/me":status=200 if state["signed"] else 401;result=account if state["signed"] else {}
     elif path=="/api/auth/signup":
         data=req.post_data_json
-        state["registered"]=data["email"]==EMAIL
+        assert data=={"email":EMAIL}
+        state["registered"]=True
         status=201;result={"success":True}
     elif path=="/api/auth/verification/confirm":
         data=req.post_data_json
@@ -61,21 +62,23 @@ try:
         context=browser.new_context(viewport={"width":1200,"height":900});context.route("**/*",respond)
         page=context.new_page();page.on("pageerror",lambda exc:errors.append(str(exc)))
         page.goto(origin+"/",wait_until="networkidle")
-        page.get_by_role("link",name="Register",exact=True).click()
+        page.get_by_role("link",name="Create an account",exact=True).click()
         page.get_by_label("Personal email").fill("a..b@example.test")
-        page.get_by_label("Password (at least 12 characters)").fill(PASSWORD)
+        expect(page.locator("input[name=password]")).to_have_count(0)
         before=len([p for m,p in calls if p=="/api/auth/signup"])
-        page.get_by_role("button",name="Create account",exact=True).click()
+        page.get_by_role("button",name="Continue to verification",exact=True).click()
         expect(page.get_by_label("Personal email")).to_have_attribute("aria-invalid","true")
         assert len([p for m,p in calls if p=="/api/auth/signup"])==before
         page.get_by_label("Personal email").fill(EMAIL)
-        page.get_by_label("Password (at least 12 characters)").fill("é"*37)
-        page.get_by_role("button",name="Create account",exact=True).click()
-        expect(page.get_by_label("Password (at least 12 characters)")).to_have_attribute("aria-invalid","true")
-        assert len([p for m,p in calls if p=="/api/auth/signup"])==before
-        page.get_by_label("Password (at least 12 characters)").fill(PASSWORD)
-        page.get_by_role("button",name="Create account",exact=True).click()
+        page.get_by_role("button",name="Continue to verification",exact=True).click()
         page.wait_for_url("**/verify-email")
+        expect(page.get_by_role("button",name="Request verification code")).not_to_be_visible()
+        page.get_by_label("One-time code").fill(VERIFY)
+        page.get_by_label("New password (at least 12 characters)").fill("é"*37)
+        page.get_by_label("Confirm password").fill("é"*37)
+        page.get_by_role("button",name="Verify and set password").click()
+        expect(page.get_by_label("New password (at least 12 characters)")).to_have_attribute("aria-invalid","true")
+        assert not state["verified"]
         page.get_by_label("One-time code").fill("INVALID")
         page.get_by_label("New password (at least 12 characters)").fill(PASSWORD)
         page.get_by_label("Confirm password").fill(PASSWORD)

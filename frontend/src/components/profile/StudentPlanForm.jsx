@@ -17,7 +17,7 @@ import {initialStudentPlanName} from "../../utils/profileSetupName.js";
 import {markInitialHomeWelcome} from "../../utils/initialHomeWelcome.js";
 import {optionalPrivateDetails} from "../../utils/privacyDetails.js";
 import FormFieldError from "../FormFieldError.jsx";
-import {fieldErrorProps,nameError,textError,phoneError,studentIdError,integerError,listError} from "../../utils/inputValidation.js";
+import {fieldErrorProps,nameError,textError,labelError,phoneError,studentIdError,integerError,listError} from "../../utils/inputValidation.js";
 const endpoint=API_ORIGIN+"/api/student-profile";
 const years=["1st Year","2nd Year","3rd Year","4th Year","Unknown"];
 const blank={fullName:"",phoneNumber:"",studentId:"",collegeName:"",degree:"",branch:"",currentYear:"Unknown",graduationYear:"",dreamRole:"",exploring:true,nextGoal:"",skills:[],interests:"",weeklyHours:""};
@@ -37,11 +37,11 @@ export default function StudentPlanForm({edit=false}){
  const input=(k,props={})=><><input className={box} value={form[k]} {...fieldErrorProps("plan-"+k,fieldErrors[k])} {...props} onChange={e=>{if(props.onChange)props.onChange(e);else set(k,e.target.value);setFieldErrors(f=>({...f,[k]:""}));}}/><FormFieldError id={"plan-"+k} message={fieldErrors[k]}/></>;
  const skillsIssue=listError(form.skills,{label:"Skills",maxItems:80,maxLength:80});
  function validate(){
-  return {fullName:nameError(form.fullName),collegeName:textError(form.collegeName,{label:"College",max:150}),
-   degree:textError(form.degree,{label:"Degree",max:150}),branch:textError(form.branch,{label:"Branch",max:150}),
+  return {fullName:nameError(form.fullName),collegeName:labelError(form.collegeName,{label:"College",max:150}),
+   degree:labelError(form.degree,{label:"Degree",max:150}),branch:labelError(form.branch,{label:"Branch",max:150}),
    currentYear:validYear(form.currentYear)?"":"Choose a recognized academic year or Unknown.",
    graduationYear:parseGraduationYear(form.graduationYear).error,
-   dreamRole:form.exploring?"":textError(form.dreamRole,{label:"Target role",required:true,max:150}),
+   dreamRole:form.exploring?"":labelError(form.dreamRole,{label:"Target role",required:true,max:150}),
    nextGoal:!form.nextGoal||nextGoal(form.nextGoal)?"":"Choose a supported priority or clear the previous value.",
    weeklyHours:integerError(form.weeklyHours,{label:"Weekly availability",min:0,max:40}),
    phoneNumber:phoneError(form.phoneNumber),studentId:studentIdError(form.studentId),

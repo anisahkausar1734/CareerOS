@@ -31,7 +31,7 @@ class CareerProgressMetricsTest {
         when(variants.list(EMAIL)).thenReturn(List.of(new ResumePortfolioService.Metadata(UUID.randomUUID().toString(),"PRIVATE PDF",LocalDateTime.now(),1,1,true)));
         var project=new LocalPortfolioService.Entry("private-project","PRIVATE PROJECT","PRIVATE DESCRIPTION",List.of("Java"),"COMPLETED","https://private.example",null,LocalDateTime.now(),LocalDateTime.now(),"PRIVATE CONTRIBUTION","PRIVATE ACHIEVEMENT",List.of("readme"),null);
         when(projects.list(EMAIL)).thenReturn(List.of(project));
-        var session=new InterviewPracticeService.History(UUID.randomUUID().toString(),2L,"GUIDED","COMPLETED",null,"interview-practice-v1",Instant.now(),Instant.now(),Instant.now(),List.of("q1","q2"),0,new InterviewPracticeState.Summary(2,2,0,0,1,1,1,1),false);
+        var session=new InterviewPracticeService.History(UUID.randomUUID().toString(),2L,"GUIDED","COMPLETED",null,"interview-practice-v1",Instant.now(),Instant.now(),Instant.now(),List.of("q1","q2"),0,new InterviewPracticeState.Summary(2,2,0,0,1,1,1,1,0),false);
         when(interviews.list(EMAIL)).thenReturn(List.of(session));
         var a=Application.builder().id("private-app-one").company("PRIVATE COMPANY").status("APPLIED").applicationDate(LocalDate.of(2026,12,28)).build();
         var b=Application.builder().id("private-app-two").status("INTERVIEW").statusHistory(List.of(new Application.StatusTransition("SAVED","APPLIED",Instant.now()))).build();

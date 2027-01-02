@@ -1,9 +1,17 @@
-"""Synthetic interview workspace fixture; intercepts all owner/auth/practice requests."""
-import os,json,urllib.parse,uuid
+"""Synthetic interview workspace fixture; intercepts all owner/auth/practice requests.
+Run with --hosted for browser-only production; add --full-invite for persisted production.
+"""
+import os,json,urllib.parse,uuid,sys
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 import resumeCenterBrowserSmoke as base
+
+# --hosted uses the production bundle. Add --full-invite to exercise the
+# same persisted owner-scoped API path used by real invitees, with mocks only.
+FULL_INVITE=base.HOSTED and "--full-invite" in sys.argv
+BROWSER_ONLY=base.HOSTED and not FULL_INVITE
+FEATURES=["profile","projects","resume-private","applications","application-resume-association","interview-sessions"]
 
 BANK_PATH=Path(os.getenv("CAREEROS_PRACTICE_BANK",str(base.ROOT.parent/"backend/src/main/resources/interview-practice-bank.json")))
 bank=json.loads(BANK_PATH.read_text())
@@ -21,7 +29,7 @@ def response(session,ident):
 def view(session,detail=True):
     active=session["status"]=="IN_PROGRESS";reveal=session["mode"]=="GUIDED" or not active
     r=session["responses"];a=[x for x in r if x["state"]=="ANSWERED"];obj=[x for x in a if bank_by_id[x["questionId"]]["kind"]=="OBJECTIVE"]
-    summary={"total":len(r),"answered":len(a),"skipped":sum(x["state"]=="SKIPPED" for x in r),"unanswered":sum(x["state"]=="UNANSWERED" for x in r),"objectiveAnswered":len(obj),"objectiveCorrect":sum(x["objectiveResult"]=="CORRECT" for x in obj) if reveal else None,"writtenAnswered":len(a)-len(obj),"selfReviewed":sum(bool(x["selfReview"]) for x in a)}
+    summary={"total":len(r),"answered":len(a),"skipped":sum(x["state"]=="SKIPPED" for x in r),"unanswered":sum(x["state"]=="UNANSWERED" for x in r),"objectiveAnswered":len(obj),"objectiveCorrect":sum(x["objectiveResult"]=="CORRECT" for x in obj) if reveal else None,"writtenAnswered":len(a)-len(obj),"selfReviewed":sum(bool(x["selfReview"]) for x in a),"savedNoteCount":sum(bool((x.get("note") or "").strip()) for x in r)}
     out={k:v for k,v in session.items() if k!="responses"}
     out.update(summary=summary,canContinue=response(session,session["questionIds"][session["currentIndex"]])["state"]!="UNANSWERED")
     if detail:
@@ -35,17 +43,21 @@ def view(session,detail=True):
     return out
 def respond(route,origin):
     req=route.request;u=urllib.parse.urlsplit(req.url);path=u.path;method=req.method
+    if f"{u.scheme}://{u.netloc}"!=origin:base.UNEXPECTED.append(req.url);return route.abort()
+    if path=="/api/beta/status":
+        if not FULL_INVITE:return fulfill(route,200,{"enabled":False})
+        return fulfill(route,200,{"enabled":True,"release":"full-invite","expiresAt":(datetime.now(timezone.utc)+timedelta(minutes=15)).isoformat(),"contact":"operator@example.test","privacyVersion":"full-v1","features":FEATURES})
     if path=="/api/applications/me":return fulfill(route,200,[APP])
-    if path=="/api/portfolio/me":return fulfill(route,200,[] if base.HOSTED else [{"id":"p-fictional","projectName":"Fictional project","techStack":["Java"]}])
+    if path=="/api/portfolio/me":return fulfill(route,200,[] if BROWSER_ONLY else [{"id":"p-fictional","projectName":"Fictional project","techStack":["Java"]}])
     if path=="/api/applications/fictional-app/resume-association":
-        assert not base.HOSTED;calls.append((method,path,None))
+        assert not BROWSER_ONLY;calls.append((method,path,None))
         return fulfill(route,200,{"revision":3,"selected":REF,"selectedAvailable":True,"submitted":None,"submittedAvailable":False,"choices":[]})
     if not path.startswith("/api/interview-practice/"):return base.response(route,origin)
     assert req.url.startswith(origin+"/")
     body=json.loads(req.post_data or "null")
     calls.append((method,path,body))
     if path.endswith("/bank") and method=="GET":return fulfill(route,200,public)
-    assert not base.HOSTED,"Hosted private session endpoints must never be called"
+    assert not BROWSER_ONLY,"Hosted private session endpoints must never be called"
     if method!="GET":assert req.headers.get("x-csrf-token")=="synthetic-csrf"
     if path.endswith("/sessions"):
         if method=="GET":return fulfill(route,200,[view(s,False) for s in reversed(list(sessions.values()))])
@@ -67,7 +79,11 @@ def respond(route,origin):
     elif action=="REVISIT":s["currentIndex"]=s["questionIds"].index(q["questionId"])
     elif action=="REVIEW":q["selfReview"]=body["selfReview"]
     elif action=="BOOKMARK":q["bookmarked"]=body["bookmark"]
-    elif action=="NOTE":q["note"]=body["note"]
+    elif action=="NOTE":
+        if body["note"]=="Synthetic stale revision note":
+            q["note"]="Another synthetic saved edit";s["revision"]+=1;s["updatedAt"]=now()
+            return fulfill(route,409,{"message":"Synthetic conflict"})
+        q["note"]=body["note"]
     elif action=="COMPLETE":s.update(status="COMPLETED",completedAt=now())
     else:raise AssertionError(action)
     s["revision"]+=1;s["updatedAt"]=now();return fulfill(route,200,view(s))
@@ -91,7 +107,7 @@ def run(origin):
         page.get_by_role("radio",name=correct,exact=True).check()
         page.get_by_role("button",name="Submit answer",exact=True).click()
         expect(page.get_by_text("Correct objective answer",exact=False)).to_be_visible(timeout=45000)
-        page.get_by_role("button",name="Back to overview" if base.HOSTED else "Save and exit",exact=True).click()
+        page.get_by_role("button",name="Back to overview" if BROWSER_ONLY else "Save and exit",exact=True).click()
         page.get_by_role("button",name="Continue session",exact=True).click()
         expect(page.get_by_text("Correct objective answer",exact=False)).to_be_visible(timeout=45000)
         page.get_by_role("button",name="End practice and review",exact=True).click()
@@ -145,6 +161,50 @@ def run(origin):
         expect(page.get_by_role("heading",name="Practice review",exact=True)).to_be_visible()
         expect(page.get_by_text("1/1",exact=True)).to_be_visible()
         base.check(True,"written self-review, bookmark and note with no automated written score")
+        notes=page.get_by_role("region",name="Revision notes")
+        expect(notes.get_by_text("1 saved note",exact=True)).to_be_visible()
+        expect(page.get_by_text("Saved note",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Back to overview",exact=True).click()
+        page.get_by_role("button",name="Performance & History",exact=True).click()
+        if not BROWSER_ONLY:
+            page.reload(wait_until="domcontentloaded")
+            expect(page.get_by_role("heading",name="Interview & Placement Prep",exact=True)).to_be_visible(timeout=45000)
+            page.get_by_role("button",name="Performance & History",exact=True).click()
+        shortcut=page.get_by_role("button",name="Revision notes (1)",exact=True)
+        expect(shortcut).to_be_visible(timeout=45000)
+        shortcut.press("Enter")
+        notes=page.get_by_role("region",name="Revision notes")
+        expect(notes.get_by_role("heading",name="Revision notes",exact=True)).to_be_focused()
+        expect(notes.get_by_text("1 saved note",exact=True)).to_be_visible()
+        notes.get_by_role("button",name="Open note for question 1",exact=False).press("Enter")
+        opened_editor=page.locator(".prep-note-editor[open]")
+        editor=opened_editor.get_by_label("Revision note",exact=True)
+        expect(editor).to_be_visible()
+        expect(editor).to_have_value("Review fictional explanation")
+        expect(page.locator(".prep-note-editor[open] summary")).to_be_focused()
+        page.set_viewport_size({"width":320,"height":844})
+        page.evaluate("document.documentElement.dataset.careerTheme='dark'")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+3")
+        if not BROWSER_ONLY:
+            editor.fill("Synthetic stale revision note")
+            opened_editor.get_by_role("button",name="Save note",exact=True).click()
+            expect(opened_editor.get_by_text("Update not confirmed. Your note is still here.",exact=True)).to_be_visible(timeout=45000)
+            expect(editor).to_have_value("Synthetic stale revision note")
+            page.get_by_role("button",name="Refresh session",exact=True).click()
+            expect(opened_editor.get_by_role("button",name="Save note",exact=True)).to_be_enabled(timeout=45000)
+            expect(editor).to_have_value("Synthetic stale revision note")
+            expect(opened_editor.get_by_text("Saved note changed. Your draft is kept; saving replaces the latest note.",exact=True)).to_be_visible()
+        editor.fill("Updated fictional review")
+        opened_editor.get_by_role("button",name="Save note",exact=True).click()
+        expect(page.get_by_text("Note kept in this browser session" if BROWSER_ONLY else "Note saved",exact=True)).to_be_visible(timeout=45000)
+        expect(editor).to_have_value("Updated fictional review")
+        editor.fill("")
+        opened_editor.get_by_role("button",name="Save note",exact=True).click()
+        expect(notes.get_by_text("0 saved notes",exact=True)).to_be_visible(timeout=45000)
+        expect(opened_editor.get_by_text("No note saved",exact=True)).to_be_visible()
+        page.set_viewport_size({"width":1366,"height":900})
+        page.evaluate("document.documentElement.dataset.careerTheme='light'")
+        base.check(True,"history note count, keyboard shortcut, exact saved note after refresh, mobile dark edit and clear")
         page.get_by_role("button",name="Back to overview",exact=True).click()
         page.get_by_role("button",name="Question Bank",exact=True).click()
         appended=next(q for q in bank["questions"][111:] if q["kind"]=="OBJECTIVE")
@@ -159,7 +219,7 @@ def run(origin):
         topics=page.get_by_role("region",name="Practice evidence by topic")
         expect(topics.get_by_text("1 / 1 assessed objective answers correct",exact=True)).to_be_visible(timeout=45000)
         base.check(True,"appended objective question selected from real bank, exact key and per-topic completed evidence")
-        if not base.HOSTED:
+        if not BROWSER_ONLY:
             page.goto(origin+"/interview-prep?application=fictional-app&round=round-a",wait_until="domcontentloaded")
             expect(page.get_by_label("Choose an owned application")).to_have_value("fictional-app",timeout=45000)
             expect(page.get_by_label("Recruitment round (optional)")).to_have_value("round-a")

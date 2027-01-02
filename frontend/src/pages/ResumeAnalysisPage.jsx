@@ -13,32 +13,14 @@ function ResumeAnalysisPage() {
     useState(true);
 
   useEffect(() => {
-    loadAnalysis();
+    let active=true;
+    const email=getIdentity("email");
+    axios.get(`${API_ORIGIN}/api/resumes/analyze/${encodeURIComponent(email)}`)
+      .then(({data})=>{if(active)setAnalysis(data)})
+      .catch(()=>{if(active)setAnalysis(null)})
+      .finally(()=>{if(active)setLoading(false)});
+    return ()=>{active=false};
   }, []);
-
-  const loadAnalysis = async () => {
-
-    try {
-
-      const email =
-        getIdentity("email");
-
-      const response =
-        await axios.get(
-          `${API_ORIGIN}/api/resumes/analyze/${email}`
-        );
-
-      setAnalysis(response.data);
-
-    } catch (error) {
-
-      console.log(error);
-
-    } finally {
-
-      setLoading(false);
-    }
-  };
 
   if (loading) {
 

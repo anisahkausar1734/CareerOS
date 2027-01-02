@@ -5,7 +5,6 @@ import { toast } from "react-hot-toast";
 import {
     Upload,
     FileText,
-    Trash2,
     ExternalLink
 } from "lucide-react";
 
@@ -55,7 +54,7 @@ if (
 }
     }
 
-   catch (error) {
+   catch {
 
     setResume(null);
 
@@ -172,10 +171,20 @@ const uploadResume = async () => {
 };
 
 useEffect(() => {
-
-    loadResume();
-
-}, []);
+    let active = true;
+    axios.get(`${API_ORIGIN}/api/resumes/${email}`)
+        .then(({ data }) => {
+            if (!active) return;
+            setResume(data?.resumeFileName ? data : null);
+        })
+        .catch(() => {
+            if (active) setResume(null);
+        })
+        .finally(() => {
+            if (active) setLoading(false);
+        });
+    return () => { active = false; };
+}, [email]);
 
 
 return (

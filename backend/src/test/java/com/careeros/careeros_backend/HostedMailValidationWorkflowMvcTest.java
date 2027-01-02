@@ -86,9 +86,9 @@ class HostedMailValidationWorkflowMvcTest {
   verifyNoInteractions(users,mail);
   mvc.perform(authorized(get("/api/hosted-validation/capabilities"))).andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("mail"));
   Session first=csrf(null);
-  mvc.perform(authorized(post("/api/auth/signup")).session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(payload(Map.of("email",OTHER,"password",PASSWORD,"fullName","Test")))).andExpect(status().isForbidden());
+  mvc.perform(authorized(post("/api/auth/signup")).session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(payload(Map.of("email",OTHER,"fullName","Test")))).andExpect(status().isForbidden());
   assertNull(user.get());verifyNoInteractions(users,mail);
-  mvc.perform(authorized(post("/api/auth/signup")).session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(payload(Map.of("email",EMAIL,"password",PASSWORD,"fullName","Do not persist this name")))).andExpect(status().isCreated());
+  mvc.perform(authorized(post("/api/auth/signup")).session(first.session()).header("X-CSRF-TOKEN",first.csrf()).contentType("application/json").content(payload(Map.of("email",EMAIL,"fullName","Do not persist this name")))).andExpect(status().isCreated());
   assertEquals("Mail validation",user.get().getFullName());
   assertFalse(Boolean.TRUE.equals(user.get().getIsEmailVerified()));
   assertNotNull(captured.get("VERIFY"));

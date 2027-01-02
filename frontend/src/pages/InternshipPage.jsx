@@ -6,24 +6,16 @@ import Navbar from "../components/Navbar";
 
 function InternshipPage() {
   const [data, setData] = useState(null);
+  const [failed,setFailed]=useState(false);
 
   useEffect(() => {
-    fetchReadiness();
+    let active=true;
+    const email=getIdentity("email");
+    axios.get(`${API_ORIGIN}/api/internship/${encodeURIComponent(email)}`).then(({data})=>{if(active)setData(data)}).catch(()=>{if(active)setFailed(true)});
+    return ()=>{active=false};
   }, []);
 
-  const fetchReadiness = async () => {
-    try {
-      const email = getIdentity("email");
-
-      const response = await axios.get(
-        `${API_ORIGIN}/api/internship/${email}`
-      );
-
-      setData(response.data);
-    } catch (error) {
-      console.error(error);
-    }
-  };
+  if(failed)return <><Navbar/><p role="alert" className="p-6">Internship information is unavailable. Return to your plan and try again.</p></>;
 
   if (!data) {
     return (

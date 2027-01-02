@@ -8,7 +8,7 @@ export const APPLICANT_DESCRIPTION_LIMIT=750,BRANCH_LIMIT=100;
 export const CAREER_PHASES=Object.freeze(["Not specified","Current student","Recent graduate","Early-career professional","Career transition"]);
 export const normalizeCareerPhase=value=>CAREER_PHASES.includes(value)?value:CAREER_PHASES[0];
 export const applicantDescriptionError=value=>journeyTextError(value,{label:"Applicant description",max:APPLICANT_DESCRIPTION_LIMIT,multiline:true});
-export const applicantBranchError=value=>journeyTextError(value,{label:"Branch or field",max:BRANCH_LIMIT});
+export const applicantBranchError=value=>journeyTextError(value,{label:"Branch or field",max:BRANCH_LIMIT,meaningful:true});
 const key=value=>typeof value==="string"?value.normalize("NFKC").trim().toLowerCase().replace(/\s+/gu," "):"";
 const safeField=(value,max)=>typeof value==="string"&&!journeyTextError(value,{max})?value.trim():"";
 const academicYears=["1st Year","2nd Year","3rd Year","4th Year"];

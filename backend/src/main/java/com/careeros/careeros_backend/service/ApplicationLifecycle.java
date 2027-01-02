@@ -42,6 +42,11 @@ final class ApplicationLifecycle {
         return raw.isBlank()?null:raw.strip();
     }
     static String line(String raw,int max,boolean required){String v=rawText(raw,max,false);if(required&&v==null)throw PrivateRecordValidation.bad("Enter a title.");return v;}
+    static String label(String raw,int max,boolean required){
+        String value=line(raw,max,required);
+        if(value!=null&&value.codePoints().noneMatch(Character::isLetterOrDigit))throw PrivateRecordValidation.bad("Enter a label containing a letter or digit.");
+        return value;
+    }
     static String multiline(String raw,int max){return rawText(raw,max,true);}
     static String id(String value){if(value==null||!value.matches("[A-Za-z0-9_-]{1,64}"))throw PrivateRecordValidation.bad("Invalid tracker detail identifier.");return value;}
     static List<Application.Task> tasks(List<Application.Task> values){
@@ -50,7 +55,7 @@ final class ApplicationLifecycle {
         Set<String> ids=new HashSet<>();List<Application.Task> out=new ArrayList<>();
         for(var t:values){
             if(t==null||t.completed()==null||!ids.add(id(t.id())))throw PrivateRecordValidation.bad("Check task details and duplicate IDs.");
-            out.add(new Application.Task(t.id(),line(t.title(),160,true),date(t.dueDate()),t.completed()));
+            out.add(new Application.Task(t.id(),label(t.title(),160,true),date(t.dueDate()),t.completed()));
         }
         return List.copyOf(out);
     }
@@ -60,7 +65,7 @@ final class ApplicationLifecycle {
         Set<String> ids=new HashSet<>();List<Application.Round> out=new ArrayList<>();
         for(var r:values){
             if(r==null||!ids.add(id(r.id())))throw PrivateRecordValidation.bad("Check round details and duplicate IDs.");
-            out.add(new Application.Round(r.id(),line(r.title(),160,true),PrivateRecordValidation.status(r.type(),ROUND_TYPES),
+            out.add(new Application.Round(r.id(),label(r.title(),160,true),PrivateRecordValidation.status(r.type(),ROUND_TYPES),
                 date(r.date()),PrivateRecordValidation.status(r.status(),ROUND_STATUSES),multiline(r.notes(),1000)));
         }
         return List.copyOf(out);
@@ -75,7 +80,7 @@ final class ApplicationLifecycle {
     static void initialize(Application row,ApplicationRequest input){
         if(input.getExpectedRevision()!=null)throw PrivateRecordValidation.bad("A new record does not accept a revision.");
         row.setOpportunityType(choice(input.getOpportunityType(),TYPES));row.setPriority(choice(input.getPriority(),PRIORITIES));
-        row.setDeadline(date(input.getDeadline()));row.setLocation(line(input.getLocation(),150,false));row.setSource(line(input.getSource(),100,false));
+        row.setDeadline(date(input.getDeadline()));row.setLocation(label(input.getLocation(),150,false));row.setSource(label(input.getSource(),100,false));
         row.setArchived(Boolean.TRUE.equals(input.getArchived()));row.setTasks(tasks(input.getTasks()));row.setRounds(rounds(input.getRounds()));row.setOffer(offer(input.getOffer()));
         row.setRequirements(multiline(input.getRequirements(),5000));
         if(input.has("tags"))row.setTags(tags(input.getTags()));
@@ -87,8 +92,8 @@ final class ApplicationLifecycle {
         if(input.has("opportunityType"))changes.set("opportunityType",choice(input.getOpportunityType(),TYPES));
         if(input.has("priority"))changes.set("priority",choice(input.getPriority(),PRIORITIES));
         if(input.has("deadline"))changes.set("deadline",date(input.getDeadline()));
-        if(input.has("location"))changes.set("location",line(input.getLocation(),150,false));
-        if(input.has("source"))changes.set("source",line(input.getSource(),100,false));
+        if(input.has("location"))changes.set("location",label(input.getLocation(),150,false));
+        if(input.has("source"))changes.set("source",label(input.getSource(),100,false));
         if(input.has("archived"))changes.set("archived",Boolean.TRUE.equals(input.getArchived()));
         if(input.has("tasks"))changes.set("tasks",tasks(input.getTasks()));
         if(input.has("rounds"))changes.set("rounds",rounds(input.getRounds()));

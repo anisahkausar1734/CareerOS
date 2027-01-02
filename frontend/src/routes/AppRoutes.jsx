@@ -38,7 +38,12 @@ import ProfileSetupPage from "../pages/ProfileSetupPage";
 
 
 
-function StandaloneThemeToggle(){const {pathname,key}=useLocation();const standalone=["/","/register","/verify-email","/reset-password","/profile-setup"].includes(pathname);useLayoutEffect(()=>{if(standalone)forgetWorkspaceEntry(window.history.state?.idx);},[standalone,key]);return standalone?<ThemeToggle standalone/>:null;}
+function StandaloneThemeToggle(){
+ const {pathname,key}=useLocation(),publicPage=["/","/register","/verify-email","/reset-password","/profile-setup"].includes(pathname);
+ const ownsToggle=pathname==="/"||pathname==="/register"&&(!IS_HOSTED_BUILD||isFullInvite());
+ useLayoutEffect(()=>{if(publicPage)forgetWorkspaceEntry(window.history.state?.idx);},[publicPage,key]);
+ return publicPage&&!ownsToggle?<ThemeToggle standalone/>:null;
+}
 function AppRoutes() {
   return (
     <BrowserRouter>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {emptyPractice,resumeChoices,resumeKey,validBank,ownedPracticeContext,practicePayload,sessionSummary,practicedStats,upcomingInterviewRounds,makeVolatilePractice,volatileAction} from "../src/utils/interviewUiState.js";
+import {emptyPractice,resumeChoices,resumeKey,validBank,ownedPracticeContext,practicePayload,sessionSummary,savedRevisionNotes,revisionNoteCount,practicedStats,upcomingInterviewRounds,makeVolatilePractice,volatileAction} from "../src/utils/interviewUiState.js";
 const bank={version:"interview-practice-v1",questions:[{id:"apt-1",category:"APTITUDE",topic:"Aptitude",level:"Beginner",prompt:"Choose one.",kind:"OBJECTIVE",hint:"Think",checkpoints:["Explanation"],options:[{id:"a",label:"A"},{id:"b",label:"B"}]},{id:"hr-1",category:"HR",topic:"Teamwork",level:"Beginner",prompt:"Explain.",kind:"WRITTEN",hint:"Example",checkpoints:["Situation"],options:[]}]};
 const resumes=resumeChoices({resumeFileName:"my.pdf",uploadedAt:"2026-12-27T12:00:00"},[{recordId:"f01a0265-8d2c-4bbd-96b4-bf02d7ac1abb",fileName:"other.pdf",uploadedAt:"2026-12-26T11:00:00"}]);
 test("only exact owned context IDs and selected Resume timestamp enter payload, not private text",()=>{
@@ -37,4 +37,22 @@ test("upcoming rounds only actual dated active interview records",()=>{
  const a={id:"a",rounds:[{id:"r",type:"TECHNICAL_INTERVIEW",status:"SCHEDULED",date:"2026-12-28"},{id:"other",type:"CODING_ASSESSMENT",status:"SCHEDULED",date:"2026-12-28"}]};
  assert.equal(upcomingInterviewRounds([a,{...a,id:"archived",archived:true}],"2026-12-27").length,1);
  assert.equal(upcomingInterviewRounds([a],"2026-12-29").length,0);
+});
+
+test("revision note shortcuts use only saved notes associated with existing questions",()=>{
+ const config=emptyPractice(),context=ownedPracticeContext(config,{});
+ let s=makeVolatilePractice(bank,practicePayload({config,context,bank,questionIds:["apt-1","hr-1"],operationId:"operation"}));
+ assert.equal(revisionNoteCount(s),0);
+ assert.deepEqual(savedRevisionNotes(s),[]);
+ s=volatileAction(s,{expectedRevision:s.revision,action:"NOTE",questionId:"hr-1",note:"  Review teamwork  "});
+ assert.equal(revisionNoteCount(s),1);
+ assert.equal(s.responses[1].note,"Review teamwork");
+ assert.deepEqual(savedRevisionNotes(s).map(({question,index})=>[question.id,index]),[["hr-1",1]]);
+ assert.equal(sessionSummary({questionIds:s.questionIds,summary:s.summary}).savedNoteCount,1);
+ assert.equal(sessionSummary({questionIds:s.questionIds,summary:{total:2}}).savedNoteCount,null);
+ assert.equal(sessionSummary({questionIds:s.questionIds,summary:{total:2,savedNoteCount:3}}).savedNoteCount,null);
+ s=volatileAction(s,{expectedRevision:s.revision,action:"COMPLETE"});
+ s=volatileAction(s,{expectedRevision:s.revision,action:"NOTE",questionId:"hr-1",note:"   "});
+ assert.equal(revisionNoteCount(s),0);
+ assert.deepEqual(savedRevisionNotes(s),[]);
 });

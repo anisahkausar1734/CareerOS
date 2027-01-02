@@ -32,7 +32,8 @@ public class HostedBetaAccountService {
     HostedBetaAccountService(HostedBetaPolicy beta,MongoTemplate mongo,UserRepository users,PasswordEncoder passwords,AccountActionsService actions,LocalAccountPolicy accounts){
         this.beta=beta;this.mongo=mongo;this.users=users;this.passwords=passwords;this.actions=actions;this.accounts=accounts;
     }
-    public record Signup(String email,String fullName,String password,String inviteToken,Boolean adult,String privacyVersion){@Override public String toString(){return "BetaSignup[redacted]";}}
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"password"})
+    public record Signup(String email,String fullName,String inviteToken,Boolean adult,String privacyVersion){@Override public String toString(){return "BetaSignup[redacted]";}}
     public record Withdrawal(String currentPassword,String confirmation){@Override public String toString(){return "BetaWithdrawal[redacted]";}}
     public record Status(boolean enabled,Instant expiresAt,String privacyVersion,String contact,List<String> features,String release){}
     public Status status(){
@@ -44,20 +45,20 @@ public class HostedBetaAccountService {
         active();
         if(request==null||!Boolean.TRUE.equals(request.adult())||!Objects.equals(beta.privacyVersion(),request.privacyVersion()))throw rejected();
         String email=AccountAccess.normalize(request.email());
-        if(!AuthInputPolicy.validEmail(email)||!beta.permitsAddress(email)||!beta.acceptsInvite(email,request.inviteToken())||!AuthInputPolicy.validNewPassword(request.password()))throw rejected();
+        if(!AuthInputPolicy.validEmail(email)||!beta.permitsAddress(email)||!beta.acceptsInvite(email,request.inviteToken()))throw rejected();
         String name=AuthInputPolicy.signupName(request.fullName());
         String digest=beta.inviteDigest(email);
         if(digest==null||!digest.matches("[a-f0-9]{64}"))throw rejected();
         Instant accepted=Instant.now();
-        // A unique _id reservation before expensive hashing/user insertion is never
+        // A unique _id reservation before user insertion is never
         // automatically undone, even if outcome is ambiguous. A separately audited
         // operator action can resolve a failed reservation; retries cannot reuse it.
         try{mongo.insert(new Document("_id",AuthDigests.sha256("beta-invite|"+email)).append("inviteDigest",digest).append("recipientHash",AuthDigests.sha256(email)).append("claimedAt",Date.from(accepted)),CLAIMS);}
         catch(DuplicateKeyException replay){throw rejected();}
         active();
-        String hash=passwords.encode(request.password());
+        String pendingHash=AuthService.unusablePasswordHash(passwords);
         active();
-        User user=User.builder().fullName(name).email(email).password(hash).role("STUDENT")
+        User user=User.builder().fullName(name).email(email).password(pendingHash).role("STUDENT")
             .experienceLevel("Beginner").skills(new ArrayList<>()).interests(new ArrayList<>())
             .isActive(true).isEmailVerified(false).authVersion(0L).ownershipSchema(OwnerScope.CURRENT_SCHEMA)
             .deletionPending(false).betaPrivacyVersion(beta.privacyVersion()).betaAdultAcceptedAt(accepted).betaConsentAt(accepted)

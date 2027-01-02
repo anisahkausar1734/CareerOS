@@ -12,15 +12,12 @@ import {
   Phone,
   GraduationCap,
   User,
-  Info,
   Trophy,
   Target,
   CheckCircle2,
   Check,
   Circle,
-  Map,
   FileText,
-  BriefcaseBusiness,
   TrendingUp,
   ArrowRight,
   Zap,
@@ -1424,218 +1421,6 @@ hover:shadow-md
 
 
 
-function InfoRow({
-
-    label,
-
-    value
-
-}) {
-
-    return (
-
-        <div
-            className="
-                grid
-                grid-cols-[140px_1fr]
-                gap-4
-                items-center
-                py-3
-                border-b
-                border-[#F1F2F6]
-                last:border-none
-            "
-        >
-
-            <p
-                className="
-                    text-slate-500
-                    text-[15px]
-font-medium
-                "
-            >
-                {label}
-            </p>
-
-            <p
-                className="
-                    text-[#1E2340]
-                    text-[15px]
-font-semibold
-                    break-words
-                "
-            >
-                {value || "Not Added"}
-            </p>
-
-        </div>
-
-    );
-
-}
-
-function JourneyStep({
-
-    title,
-    completed,
-    first,
-    last
-
-}) {
-
-    const getIcon = () => {
-
-        switch (title) {
-
-            case "Skill Gap":
-                return <Target size={16} />;
-
-            case "Roadmap":
-                return <Map size={16} />;
-
-            case "Resume":
-                return <FileText size={16} />;
-
-            case "Interview":
-                return <Users size={16} />;
-
-            default:
-                return <BriefcaseBusiness size={16} />;
-
-        }
-
-    };
-
-    return (
-
-        <div
-            className="
-                relative
-                flex-1
-                flex
-                justify-center
-            "
-        >
-
-            {/* Connector */}
-
-            {!last && (
-
-                <div
-                    className="
-                        absolute
-                        top-[34px]
-                        left-[70%]
-                        w-full
-                        border-t-2
-                        border-dashed
-                        border-[#DDD8FF]
-                    "
-                />
-
-            )}
-
-            {/* Tile */}
-
-            <div
-                className={`
-                    relative
-                    z-10
-                    w-[138px]
-                    h-[82px]
-                    rounded-xl
-                    border
-                    px-3
-                    py-3
-                    transition-all
-                    ${
-                        completed
-                            ? "bg-[#F2FFF8] border-[#D8F5E6]"
-                            : "bg-white border-[#ECEAF5]"
-                    }
-                `}
-            >
-
-                <div className="flex items-center gap-2">
-
-                    <div
-                        className={`
-                            w-8
-                            h-8
-                            rounded-lg
-                            flex
-                            items-center
-                            justify-center
-                            ${
-                                completed
-                                    ? "bg-emerald-100 text-emerald-600"
-                                    : "bg-violet-100 text-[#6B5CF6]"
-                            }
-                        `}
-                    >
-
-                        {
-
-                            completed
-
-                                ? <CheckCircle2 size={16} />
-
-                                : getIcon()
-
-                        }
-
-                    </div>
-
-                    <div className="min-w-0">
-
-                        <p
-                            className="
-                                text-[16px]
-                                font-semibold
-                                text-[#1E2340]
-                                truncate
-                            "
-                        >
-                            {title}
-                        </p>
-
-                        <p
-                            className={`
-                                mt-1
-                                text-[13px]
-                                font-medium
-                                ${
-                                    completed
-                                        ? "text-emerald-600"
-                                        : "text-slate-500"
-                                }
-                            `}
-                        >
-
-                            {
-
-                                completed
-
-                                    ? "Completed"
-
-                                    : "Pending"
-
-                            }
-
-                        </p>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    );
-
-}
-
 function CompletionCheck({
 
     title,
@@ -1846,5 +1631,6 @@ function QuickActionCard({
     );
 
 }
+
 
 export default ProfilePage;

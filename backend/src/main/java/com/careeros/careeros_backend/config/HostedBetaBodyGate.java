@@ -48,7 +48,12 @@ public class HostedBetaBodyGate extends RequestBodyAdviceAdapter {
             default -> throw denied();
         };
         if(!fields.containsAll(node.propertyNames()))throw denied();
-        if(!key.startsWith("HostedBetaProfileController.")&&!new HashSet<>(node.propertyNames()).equals(fields))throw denied();
+        if(key.equals("HostedBetaController.signup")){
+            Set<String> required=new HashSet<>(fields);required.remove("password");
+            if(!node.propertyNames().containsAll(required))throw denied();
+            // Old clients may still send a password. Never require or use it.
+            if(node.has("password")&&!node.path("password").isTextual())throw denied();
+        }else if(!key.startsWith("HostedBetaProfileController.")&&!new HashSet<>(node.propertyNames()).equals(fields))throw denied();
         if(key.equals("LocalCareerCopilotController.askOwn")&&(!node.path("question").isTextual()||!QUESTIONS.contains(node.path("question").asText())))throw denied();
         if(key.startsWith("HostedBetaProfileController.")){
             if(!node.path("fullName").isTextual())throw denied();

@@ -14,5 +14,5 @@ test("project add/edit form orders description, technologies, URLs and optional 
  const form=page.split('<form id="portfolio-editor"')[1].split("</form>")[0];
  const labels=["Project description",'<SkillPicker variant="technology"',"Repository HTTPS link","Live demo HTTPS link","Individual contribution","Actual achievements / results"];
  const positions=labels.map(label=>form.indexOf(label));assert.ok(positions[0]>=0);assert.deepEqual(positions,[...positions].sort((a,b)=>a-b));
- for(const field of ["description","techStack","githubUrl","liveUrl","individualContribution","achievements"])assert.match(form,new RegExp("value=\{form\."+field+"\}"));
+ for(const field of ["description","techStack","githubUrl","liveUrl","individualContribution","achievements"])assert.ok(form.includes(`value={form.${field}}`));
 });

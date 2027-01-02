@@ -26,6 +26,7 @@ export function addSkill(values,value,limit=SKILL_LIMIT,noun="skill"){
  const list=normalizeSkills(values,limit),label=clean(value);
  if(typeof value!=="string"||containsControl(value))return {values:list,error:"Use a single-line "+noun+" without control characters."};
  if(!label)return {values:list,error:"Type a "+noun+" first."};
+ if(!/[\p{L}\p{Nd}]/u.test(label))return {values:list,error:"Enter a "+noun+" containing at least one letter or digit."};
  if(label.length>SKILL_LENGTH)return {values:list,error:"Each "+noun+" can contain up to 80 characters."};
  if(list.some(x=>key(x)===key(label)))return {values:list,error:"That "+noun+" is already added."};
  if(list.length>=limit)return {values:list,error:"You can add up to "+limit+" "+(noun==="technology"?"technologies":"skills")+"."};

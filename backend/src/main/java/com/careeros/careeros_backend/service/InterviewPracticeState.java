@@ -31,7 +31,7 @@ public final class InterviewPracticeState {
     public record Mutation(Long expectedRevision,String action,String questionId,String answer,String selectedOption,String selfReview,Boolean bookmark,String note){
         @Override public String toString(){return "PracticeMutation[redacted]";}
     }
-    public record Summary(int total,int answered,int skipped,int unanswered,int objectiveAnswered,Integer objectiveCorrect,int writtenAnswered,int selfReviewed){}
+    public record Summary(int total,int answered,int skipped,int unanswered,int objectiveAnswered,Integer objectiveCorrect,int writtenAnswered,int selfReviewed,int savedNoteCount){}
     static Context normalize(Context input){
         if(input==null)throw invalid();
         String level=ApplicationLifecycle.line(input.level(),40,true).toLowerCase(Locale.ROOT);
@@ -110,12 +110,13 @@ public final class InterviewPracticeState {
     }
     static boolean reveal(Data d){return "GUIDED".equals(d.mode())||"COMPLETED".equals(d.status());}
     static Summary summary(Data d){
-        int answered=0,skipped=0,objective=0,correct=0,written=0,reviewed=0;
+        int answered=0,skipped=0,objective=0,correct=0,written=0,reviewed=0,notes=0;
         for(Response r:d.responses()){
+            if(r.note()!=null&&!r.note().isBlank())notes++;
             if("SKIPPED".equals(r.state()))skipped++;
             if("ANSWERED".equals(r.state())){answered++;if(r.selectedOption()!=null){objective++;if("CORRECT".equals(r.objectiveResult()))correct++;}else{written++;if(r.selfReview()!=null)reviewed++;}}
         }
-        return new Summary(d.questionIds().size(),answered,skipped,d.questionIds().size()-answered-skipped,objective,reveal(d)?correct:null,written,reviewed);
+        return new Summary(d.questionIds().size(),answered,skipped,d.questionIds().size()-answered-skipped,objective,reveal(d)?correct:null,written,reviewed,notes);
     }
     static List<Response> visibleResponses(Data d){
         if(reveal(d))return d.responses();

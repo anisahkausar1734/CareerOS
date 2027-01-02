@@ -49,8 +49,8 @@ export function documentedCriteria(lines){
   let found=false;
   const add=(field,value,scale="")=>{found=true;items.push({field,label:criteriaFields[field][0],actualField:criteriaFields[field][1],value,scale,source,provenance,mandatory:true});};
   const statement=source.replace(/^(?:eligibility|required|mandatory)\s*:\s*/i,"").replace(/^(?:applicants?|candidates?|students?)\s+/i,"");
-  const batch=statement.match(/^(?:(?:eligible|allowed)\s+)?(?:graduation(?: year| batch)?|batch|graduating class)\s*[:=-]?\s*((?:20\d{2})(?:\s*(?:,|or)\s*20\d{2})*)\s*\.?$/i)
-    ||statement.match(/^(?:must (?:be )?)?(?:graduat(?:e|ing) (?:in|by)|graduation year\s+must be)\s+(20\d{2}(?:\s+or\s+20\d{2})*)\s*\.?$/i);
+  const batch=statement.match(/^(?:(?:eligible|allowed)\s+)?(?:graduation(?: year| batch)?|batch|graduating class)\s*[:=-]?\s*((?:(?:19\d{2}|20\d{2}|2100))(?:\s*(?:,|or)\s*(?:19\d{2}|20\d{2}|2100))*)\s*\.?$/i)
+    ||statement.match(/^(?:must (?:be )?)?(?:graduat(?:e|ing) (?:in|by)|graduation year\s+must be)\s+((?:19\d{2}|20\d{2}|2100)(?:\s+or\s+(?:19\d{2}|20\d{2}|2100))*)\s*\.?$/i);
   if(batch&&!/\bby\b/i.test(source))add("batches",alternatives(batch[1]).join(", "));
   const score=statement.match(/^(?:minimum\s+|at least\s+|required\s+)?(?:academic score|CGPA|GPA)\s*(?:of\s+|minimum\s+|at least\s+|>=\s*|:\s*)?(\d+(?:\.\d{1,3})?)\s*(?:\/\s*(\d{1,3})|(?:out of|on a?\s*)\s*(\d{1,3})(?:[- ]point scale)?)?\s*\.?$/i)
     ||source.match(/^(?:minimum|at least)\s+(\d+(?:\.\d{1,3})?)\s*(?:\/\s*(\d{1,3})|(?:out of|on a?\s*)\s*(\d{1,3})(?:[- ]point scale)?)?\s*(?:CGPA|GPA)\s*\.?$/i);
@@ -78,14 +78,36 @@ export function documentedCriteria(lines){
  // Different conditions of the same type are not silently intersected or unioned.
  return [...new Map(items.map(item=>[item.field+"|"+key(item.source),item])).values()].slice(0,24).map((row,i)=>({...row,id:"condition-"+i,conflict:row.field!=="manual"&&items.some(other=>other.field===row.field&&(key(other.value)!==key(row.value)||other.scale!==row.scale))}));
 }
+/** The Create Resume handoff joins the education entry's editable fields with
+ * " · ". Recover explicit labelled education facts without interpreting an
+ * unlabeled degree/title or splitting arbitrary project/reference text. A blank
+ * boundary and recognized section headings end the education block. */
+function originalCandidateLines(text){
+ const lines=[];let education=false;
+ const educationHeading=/^(?:education|academic background|academic qualifications|educational qualifications|educational background|academics|qualifications)\s*:?$/i;
+ const otherHeading=/^(?:summary|professional summary|profile|objective|career objective|contact|contact information|skills|technical skills|technical competencies|technologies|projects|personal projects|academic projects|selected projects|experience|work experience|internships?|employment|research|coursework|publications|presentations|certifications?|achievements|awards|honou?rs|activities|leadership|volunteering|hackathons?|competitions?|languages|references|additional information|other|interests|portfolio)\s*:?$/i;
+ const labelledEducation=/^(?:(?:expected graduation(?: year)?|graduation year|graduation batch)\s*[:=-]|(?:degree|branch|field of study|percentage|aggregate marks)\s*[:=-]|(?:CGPA|GPA|academic score)\s*[:=-])/i;
+ for(const raw of text.split(/\r?\n/)){
+  const line=raw.trim();
+  if(!line){education=false;continue;}
+  if(educationHeading.test(line)){education=true;continue;}
+  if(otherHeading.test(line)){education=false;continue;}
+  lines.push(raw);
+  if(education&&/\s+·\s+/u.test(line)){
+   // Each candidate still must satisfy the existing exact labelled-value parser.
+   for(const segment of line.split(/\s+·\s+/u).map(value=>value.trim()))if(labelledEducation.test(segment))lines.push(segment);
+  }
+ }
+ return lines;
+}
 export function candidateEvidence(original,profile,own,additional="",document=""){
  const text=String(original||"").slice(0,12000);
  const values={actualBatch:[],cgpaActual:[],actualDegree:[],actualBranch:[],experienceActual:[],actualBacklogs:[],actualAvailability:[],actualTeamSize:[],actualStudentStatus:[],actualCertification:[]};
  const add=(field,value,source,scale="")=>{if(value)values[field].push({value:String(value),scale,source});};
- if(own&&profile){if(Number.isInteger(profile.graduationYear))add("actualBatch",profile.graduationYear,"Recorded profile");if(typeof profile.branch==="string")add("actualBranch",profile.branch,"Recorded profile");if(typeof profile.degree==="string")add("actualDegree",profile.degree,"Recorded profile");}
- for(const [raw,source] of [...text.split(/\r?\n/).map(line=>[line,"Original Resume text"]),...String(additional||"").slice(0,1000).split(/\r?\n/).map(line=>[line,"Additional applicant information"]),...String(document||"").slice(0,4000).split(/\r?\n/).map(line=>[line,"Supporting candidate document (user supplied)"])]){
+ if(own&&profile){if(Number.isInteger(profile.graduationYear)&&profile.graduationYear>=1900&&profile.graduationYear<=2100)add("actualBatch",profile.graduationYear,"Recorded profile");if(typeof profile.branch==="string")add("actualBranch",profile.branch,"Recorded profile");if(typeof profile.degree==="string")add("actualDegree",profile.degree,"Recorded profile");}
+ for(const [raw,source] of [...originalCandidateLines(text).map(line=>[line,"Original Resume text"]),...String(additional||"").slice(0,1000).split(/\r?\n/).map(line=>[line,"Additional applicant information"]),...String(document||"").slice(0,4000).split(/\r?\n/).map(line=>[line,"Supporting candidate document (user supplied)"])]){
   const line=raw.trim();
-  let m=line.match(/^(?:expected graduation(?: year)?|graduation year|graduation batch)\s*[:=-]\s*(20\d{2})\s*$/i);
+  let m=line.match(/^(?:expected graduation(?: year)?|graduation year|graduation batch)\s*[:=-]\s*((?:19\d{2}|20\d{2}|2100))\s*$/i);
   if(m)add("actualBatch",m[1],source);
   m=line.match(/^(?:CGPA|GPA|academic score)\s*[:=-]?\s*(\d+(?:\.\d{1,3})?)\s*(?:\/\s*(\d{1,3})|(?:out of|on a?\s*)\s*(\d{1,3})(?:[- ]point scale)?)?\s*$/i);
   if(m)add("cgpaActual",m[1],source,m[2]||m[3]||"");

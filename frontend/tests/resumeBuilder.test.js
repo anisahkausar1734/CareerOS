@@ -7,6 +7,7 @@ test("structured draft shape, bounds and exact revision envelope",()=>{
  const d=newResumeDraft();assert.equal(builderDraftError(d),"");assert.equal(Object.keys(BUILDER_TEMPLATES).length,3);assert.equal(Object.keys(BUILDER_PURPOSES).length,7);assert.equal(Object.keys(BUILDER_KINDS).length,12);
  assert.equal(builderEnvelope({draftId:null,revision:0,draft:null,updatedAt:null}).draft,null);
  assert.equal(builderEnvelope({draftId:id,revision:1,draft:d}).revision,1);assert.equal(builderEnvelope({draftId:id,revision:0,draft:d}),null);
+ assert.ok(builderDraftError({...d,contact:{...d.contact,phone:"0000000000"}}));assert.ok(builderDraftError({...d,targetRole:"---"}));
  assert.ok(builderDraftError({...d,contact:{...d.contact,email:"not-email"}}));assert.ok(builderDraftError({...d,contact:{...d.contact,links:[{label:"bad",url:"http://example.com"}]}}));
  assert.ok(builderDraftError({...d,summary:"x".repeat(1201)}));assert.ok(builderDraftError({...d,sections:Array.from({length:13},()=>newBuilderSection("CUSTOM"))}));
  assert.ok(builderDraftError({...d,sections:[d.sections[0],d.sections[0]]}));assert.ok(builderDraftError({...d,sections:[{...d.sections[0],entries:[{...emptyBuilderEntry(),bullets:Array(9).fill("x")}]}]}));

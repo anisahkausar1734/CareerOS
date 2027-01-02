@@ -14,11 +14,14 @@ test("password reveal is an explicit independent, initially masked and non-submi
   assert.match(field, /removeEventListener\("submit", hide\)/);
   assert.doesNotMatch(field, /localStorage|sessionStorage|console\.|fetch\(|axios/);
 });
-test("ordinary auth password fields use the shared visibility control, codes and console secrets do not", () => {
+test("verification-first registration has no password; sign-in and account password fields use shared visibility controls", () => {
   const login = source("pages/LoginPage.jsx"), register=source("pages/RegisterPage.jsx"), account=source("pages/AccountSecurityPages.jsx");
-  assert.match(login, /<PasswordField\s+\{\.\.\.fieldErrorProps\("login-password"/);
-  assert.match(register, /<PasswordField[^>]+fieldErrorProps\("register-password"/);
+  assert.match(login, /<PasswordField id="login-password"[\s\S]*?passwordLabel="password"/);
+  assert.doesNotMatch(register, /register-password|<PasswordField/);
+  assert.match(register,/one-time code/i);
+  assert.match(register,/Continue to verification/);
   assert.equal((account.match(/<PasswordField /g)||[]).length, 6);
+  assert.match(account,/passwordLabel="confirmation password"/);
   assert.match(account, /One-time code<input type="password"/);
   assert.doesNotMatch(source("pages/HostedValidationConsole.jsx"), /PasswordField/);
 });

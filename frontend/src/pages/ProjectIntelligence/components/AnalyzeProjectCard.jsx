@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-    ArrowRight,
     BarChart3,
     Briefcase,
     CheckCircle2,

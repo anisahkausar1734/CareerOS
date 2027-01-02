@@ -22,6 +22,8 @@ def respond(route):
     req=route.request; path=urllib.parse.urlsplit(req.url).path
     if not req.url.startswith(ORIGIN+"/"):
         unexpected.append("outside loopback");route.abort();return
+    if path=="/api/beta/status":
+        route.fulfill(status=200,content_type="application/json",body='{"enabled":false}');return
     if path=="/api/auth/me":
         route.fulfill(status=200 if state["signed"] else 401,content_type="application/json",body=json.dumps(base.ACCOUNT if state["signed"] else {}));return
     if path=="/api/auth/login" and req.method=="POST":
@@ -56,8 +58,8 @@ def check_control(page,field_id,label,*,touch):
     return field,button
 
 def run():
-    server=ThreadingHTTPServer(("127.0.0.1",PORT),SPA)
-    threading.Thread(target=server.serve_forever,daemon=True).start()
+    global ORIGIN
+    ORIGIN,cleanup=base.serve()
     try:
       with sync_playwright() as p:
         count=0
@@ -70,7 +72,7 @@ def run():
           ctx.route("**/*",respond);page=ctx.new_page();page.on("pageerror",lambda e: base.ERRORS.append(str(e)))
           def go(path):
             page.goto(ORIGIN+path,wait_until="domcontentloaded")
-            page.locator("h1").first.wait_for()
+            page.locator("h1").first.wait_for(state="attached")
             page.evaluate("(theme)=>{document.documentElement.dataset.careerTheme=theme}",theme)
           go("/")
           field,show=check_control(page,"login-password","password",touch=mobile)
@@ -92,9 +94,10 @@ def run():
               expect(page.get_by_role("heading",name="Private synthetic pilot",exact=True)).to_be_visible()
               expect(page.locator(".password-field-toggle")).to_have_count(0)
             elif path=="/register":
-              f,b=check_control(page,"register-password","password",touch=mobile)
-              b.click();page.get_by_role("button",name="Create account",exact=True).click()
-              expect(f).to_have_attribute("type","password")
+              expect(page.locator("input[name=password]")).to_have_count(0)
+              expect(page.locator(".password-field-toggle")).to_have_count(0)
+              page.get_by_role("button",name="Continue to verification",exact=True).click()
+              expect(page.get_by_label("Personal email")).to_have_attribute("aria-invalid","true")
             else:
               first,b=check_control(page,"code-new-password","new password",touch=mobile)
               second,c=check_control(page,"code-confirm-password","confirmation password",touch=mobile)
@@ -117,5 +120,5 @@ def run():
             check_control(page,"erase-current-password","current password",touch=mobile)
           assert not unexpected and not base.ERRORS and not base.UNEXPECTED
           browser.close();print("PASS",width,theme,"hosted" if HOSTED else "local",flush=True)
-    finally:server.shutdown()
+    finally:cleanup()
 if __name__=="__main__": run()

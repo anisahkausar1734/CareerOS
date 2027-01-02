@@ -18,7 +18,7 @@ test("reusable accessible brand uses source-specific viewport crops with no exte
  const css=text("src/styles/careerBrand.css"),brand=text("src/components/CareerOSBrand.jsx");
  assert.match(css,/careeros-light\.png/);assert.match(css,/careeros-dark\.png/);assert.match(css,/data-career-theme="dark"/);assert.match(css,/aspect-ratio:/);assert.doesNotMatch(css,/https?:\/\//);
  assert.match(brand,/role="img" aria-label="CareerOS"/);
- for(const p of ["src/components/Sidebar.jsx","src/pages/LoginPage.jsx","src/pages/RegisterPage.jsx","src/components/profile/StudentPlanForm.jsx","src/pages/AccountSecurityPages.jsx","src/components/ClosedHostedAccountPage.jsx"])assert.match(text(p),/<CareerOSBrand\b/,p);
+ for(const p of ["src/components/Sidebar.jsx","src/components/AuthPageLayout.jsx","src/components/profile/StudentPlanForm.jsx","src/pages/AccountSecurityPages.jsx","src/components/ClosedHostedAccountPage.jsx"])assert.match(text(p),/<CareerOSBrand\b/,p);
  assert.match(text("src/components/dashboard/HomeTopbar.jsx"),/CareerOSBrand className="careeros-collapsed-brand" symbolOnly/);
 });
 
@@ -49,10 +49,11 @@ test("exact readable tagline appears once under auth-only logo, with no sidebar 
  assert.match(brand,/export function CareerOSTagline\(\)/);
  assert.match(brand,/className="careeros-auth-tagline"[^\n]+Built for What's Next\./);
  assert.match(css,/\.careeros-auth-tagline\{[^}]+color:var\(--career-secondary-ink/);
- for(const p of ["src/pages/LoginPage.jsx","src/pages/RegisterPage.jsx","src/pages/AccountSecurityPages.jsx","src/components/ClosedHostedAccountPage.jsx"]){
+ for(const p of ["src/pages/AccountSecurityPages.jsx","src/components/ClosedHostedAccountPage.jsx"]){
   const page=text(p);
   assert.equal((page.match(/<CareerOSTagline\s*\/>/g)||[]).length,1,p);
   assert.match(page,/<CareerOSBrand className="careeros-auth-brand"\/><\/h1>\s*<CareerOSTagline\s*\/>|<CareerOSBrand className="careeros-auth-brand"\/>\s*<\/h1>\s*<CareerOSTagline\s*\/>|<CareerOSBrand className="careeros-auth-brand"\/>\s*<CareerOSTagline\s*\/>/,p);
  }
+const authLayout=text("src/components/AuthPageLayout.jsx");assert.equal((authLayout.match(/<CareerOSTagline\s*\/>/g)||[]).length,1);assert.match(authLayout,/<CareerOSBrand className="careeros-auth-brand"\/>[\s\S]*?<CareerOSTagline\s*\/>/);
  for(const p of ["src/components/Sidebar.jsx","src/components/dashboard/HomeTopbar.jsx","src/components/profile/StudentPlanForm.jsx"])assert.doesNotMatch(text(p),/CareerOSTagline/);
 });

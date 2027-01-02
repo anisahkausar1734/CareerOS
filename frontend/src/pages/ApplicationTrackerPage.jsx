@@ -10,7 +10,7 @@ import {getOpportunitySessionRevision} from "../utils/opportunityHandoff.js";
 import {safeApplyUrl} from "../components/jobs/opportunityUtils.js";
 import {RecordField,RecordNotice,field,primary,secondary} from "../components/private-records/RecordLayout.jsx";
 import {trackerInputErrors,todayIndia} from "../utils/privateRecordInput.js";
-import {textError} from "../utils/inputValidation.js";
+import {textError,labelError} from "../utils/inputValidation.js";
 import {APPLICATION_STATUSES,statusLabel,statusGroup,BOARD_GROUPS,applicationType,trackerMetrics,trackerEvents,trackerPriorities,trackerReminderEvents,trackerWeekDays,trackerInsights,filterApplications,downloadTrackerCsv,downloadTrackerCalendar} from "../utils/applicationTracker.js";
 import ApplicationResumeAssociation from "./ApplicationResumeAssociation.jsx";
 import {OpportunityDetailsEditor,TaskSuggestions,ContactsCommunicationEditor,RoundReflections,OfferDetailsEditor,OfferComparison} from "./TrackerLifecycleEditor.jsx";
@@ -38,11 +38,11 @@ const optional=x=>x||null;
 const revision=row=>Number.isSafeInteger(row?.revision)?row.revision:0;
 function dateIssue(value){if(!value)return "";if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<"1900-01-01"||value>"2100-12-31")return "Use a date from 1900 to 2100.";const d=new Date(value+"T00:00:00Z");return Number.isNaN(d.valueOf())||d.toISOString().slice(0,10)!==value?"Choose a real calendar date.":"";}
 function validation(form){
- const issues={...trackerInputErrors(form,APPLICATION_STATUSES),location:textError(form.location,{label:"Location",max:150}),source:textError(form.source,{label:"Source",max:100}),deadline:dateIssue(form.deadline),...organizationErrors(form),...(!hostedFeatureUnavailable("application-resume-association")?lifecycleValidation(form):{})};
+ const issues={...trackerInputErrors(form,APPLICATION_STATUSES),location:labelError(form.location,{label:"Location",max:150}),source:labelError(form.source,{label:"Source",max:100}),deadline:dateIssue(form.deadline),...organizationErrors(form),...(!hostedFeatureUnavailable("application-resume-association")?lifecycleValidation(form):{})};
  if(form.opportunityType&&!["INTERNSHIP","JOB","OTHER"].includes(form.opportunityType))issues.opportunityType="Choose a supported opportunity type.";
  if(form.priority&&!PRIORITIES.includes(form.priority))issues.priority="Choose a supported priority.";
- for(const t of form.tasks){issues["task-"+t.id]=textError(t.title,{label:"Task",required:true,max:160})||dateIssue(t.dueDate);}
- for(const r of form.rounds){issues["round-"+r.id]=textError(r.title,{label:"Round",required:true,max:160})||dateIssue(r.date)||textError(r.notes,{label:"Round notes",max:1000,multiline:true})||(!ROUND_TYPES.includes(r.type)||!ROUND_STATES.includes(r.status)?"Choose a supported round type and status.":"");}
+ for(const t of form.tasks){issues["task-"+t.id]=labelError(t.title,{label:"Task",required:true,max:160})||dateIssue(t.dueDate);}
+ for(const r of form.rounds){issues["round-"+r.id]=labelError(r.title,{label:"Round",required:true,max:160})||dateIssue(r.date)||textError(r.notes,{label:"Round notes",max:1000,multiline:true})||(!ROUND_TYPES.includes(r.type)||!ROUND_STATES.includes(r.status)?"Choose a supported round type and status.":"");}
  if(form.offer)issues.offer=textError(form.offer.compensation,{label:"Compensation",max:120})||dateIssue(form.offer.decisionDeadline)||dateIssue(form.offer.joiningDate)||textError(form.offer.terms,{label:"Offer terms",max:2000,multiline:true});
  return issues;
 }

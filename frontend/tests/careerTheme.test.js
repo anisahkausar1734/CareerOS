@@ -27,8 +27,8 @@ test("active student pages opt into a common layout while shared record and oppo
   assert.match(read("pages/CareerIntelligencePage.jsx"), /career-panel/);
   assert.match(read("pages/CopilotPage.jsx"), /CareerInsights/);
   assert.match(read("components/profile/StudentPlanForm.jsx"), /career-onboarding/);
-  assert.match(read("pages/LoginPage.jsx"), /career-auth-card/);
-  assert.match(read("pages/RegisterPage.jsx"), /career-auth-card/);
+  assert.match(read("components/AuthPageLayout.jsx"), /auth-form-panel/);
+  assert.match(read("components/AuthPageLayout.jsx"), /AuthPageLayout/);
   assert.match(read("components/private-records/RecordLayout.jsx"), /career-panel/);
   assert.match(read("components/jobs/JobCard.jsx"), /career-panel/);
 });
