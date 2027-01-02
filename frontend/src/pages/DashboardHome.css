@@ -187,3 +187,8 @@ html:not([data-career-theme="dark"]) :is(.home-number,.home-journey-status).home
 html:not([data-career-theme="dark"]) :is(.home-number,.home-journey-status).home-amber{color:#8a521a}
 html:not([data-career-theme="dark"]) :is(.home-number,.home-journey-status).home-teal{color:#17666b}
 html:not([data-career-theme="dark"]) :is(.home-next-primary,.home-journey-active):hover{background:#5145cd;border-color:#5145cd;color:#fff}
+
+.home-secondary-goals{grid-column:1/-1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;font-size:.875rem;color:var(--career-secondary-ink)}
+.home-secondary-goals>span{font-weight:600}
+.home-secondary-goals>div{display:flex;flex-wrap:wrap;gap:.5rem;min-width:0}
+.home-secondary-goals a{display:inline-flex;align-items:center;gap:.35rem;min-height:44px;max-width:100%;padding:.35rem .7rem;border-radius:8px;border:1px solid var(--career-border);color:var(--career-brand-ink);font-weight:600}

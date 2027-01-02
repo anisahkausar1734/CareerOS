@@ -131,7 +131,8 @@ def run(origin):
         expect(page.get_by_role("button",name="Continue refinement")).to_be_disabled()
         count=len(CALLS)
         # A synthetic one-pixel PNG is enough to check local-only preview and style controls.
-        png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XioAAAAASUVORK5CYII=")
+        png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNoKEgAAALEAVECMwqQAAAAAElFTkSuQmCC")
+        page.get_by_label("I have permission to use this redacted reference for style only.").check()
         reference.set_input_files({"name":"redacted-reference.png","mimeType":"image/png","buffer":png})
         expect(page.get_by_alt_text("Local reference layout")).to_be_visible()
         page.get_by_label("Reference font family").select_option("MONO")

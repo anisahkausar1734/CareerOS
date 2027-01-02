@@ -122,6 +122,31 @@ class ResumePrivacyMongoIT {
             var newApp=tracker.addApplication(appRequest);assertEquals(fresh.getId(),apps.findById(newApp.getId()).orElseThrow().getOwnerAccountId());
             appRequest.setStatus("APPLIED");assertEquals("APPLIED",tracker.editApplication(A,newApp.getId(),appRequest).getStatus());
             assertTrue(projects.findById(orphanProject.getId()).isPresent());assertEquals("SAVED",apps.findById(orphanApp.getId()).orElseThrow().getStatus());
+            // Real Mongo BSON mapping must preserve exact revision identity from
+            // creation through immediate review/list and idempotent retry.
+            var archive=new ResumePortfolioService(db,profiles,users,resumes);
+            String archiveId=java.util.UUID.randomUUID().toString();
+            byte[] archiveBytes;
+            try(var doc=new PDDocument();var out=new ByteArrayOutputStream()){
+                var page=new PDPage();doc.addPage(page);
+                try(var stream=new PDPageContentStream(doc,page)){
+                    stream.beginText();
+                    stream.setFont(new org.apache.pdfbox.pdmodel.font.PDType1Font(org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName.HELVETICA),12);
+                    stream.newLineAtOffset(50,720);
+                    stream.showText("Fictional portfolio resume");
+                    stream.endText();
+                }
+                doc.save(out);
+                archiveBytes=out.toByteArray();
+            }
+            var initial=archive.create(A,new MockMultipartFile("file","archive.pdf","application/pdf",archiveBytes.clone()),"Fictional archive",archiveId);
+            var archived=archive.review(A,archiveId,"");
+            assertEquals("READY",archived.status());
+            assertEquals(initial.uploadedAt(),archived.uploadedAt());
+            assertEquals(initial.fileName(),archived.fileName());
+            assertEquals(initial,archive.list(A).get(0));
+            assertEquals(initial,archive.create(A,new MockMultipartFile("file","archive.pdf","application/pdf",archiveBytes.clone()),"Fictional archive",archiveId));
+            archive.delete(A,archiveId);
             // Actual legacy null-owner query and conditional edit keep owner unbound.
             OwnerTestContext.bind(users.findByEmail(B).orElseThrow());
             Project legacy=projects.insert(Project.builder().email(B).projectName("Legacy project").portfolioStatus("PLANNED").build());

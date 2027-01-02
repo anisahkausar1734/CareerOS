@@ -80,6 +80,11 @@ def run(origin):
         expect(page.get_by_text("2 selected",exact=True)).to_be_visible()
         partial=True
         page.get_by_role("button",name="Archive selected (2)",exact=True).click()
+        expect(page.get_by_role("alertdialog")).to_be_visible()
+        page.get_by_role("alertdialog").get_by_role("button",name="Cancel",exact=True).click()
+        assert a["archived"] is False and b["archived"] is False
+        page.get_by_role("button",name="Archive selected (2)",exact=True).click()
+        page.locator("dialog .career-confirmation-approve").click()
         expect(page.get_by_text("1 of 2 selected records archived.",exact=True)).to_be_visible(timeout=45000)
         expect(page.get_by_role("alert").filter(has_text="1 changed records skipped")).to_be_visible()
         assert a["archived"] is True and b["archived"] is False
@@ -87,6 +92,7 @@ def run(origin):
         page.get_by_label("Archive filter").select_option("archived")
         page.get_by_role("button",name="Select visible",exact=True).click()
         page.get_by_role("button",name="Restore selected (1)",exact=True).click()
+        page.locator("dialog .career-confirmation-approve").click()
         expect(page.get_by_text("1 of 1 selected records restored.",exact=True)).to_be_visible()
         assert a["archived"] is False and b["archived"] is False
         base.check(True,"exact filters and selection pruning, private safe selected downloads, partial CAS bulk conflict and restore")

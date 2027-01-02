@@ -103,7 +103,7 @@ public class ApplicationResumeAssociationService {
         var owner=OwnerScope.require(email);if(request==null)throw invalid();
         Application row=applications.owned(owner,id);
         long revision=ApplicationLifecycle.expected(row,request.expectedRevision(),true);
-        return applications.modify(owner,row,revision,new Update().set("requirements",ApplicationLifecycle.multiline(request.requirements(),5000)).set("updatedDate",LocalDate.now()));
+        return applications.modify(owner,row,revision,new Update().set("requirements",OpportunityManualInputQuality.requirements(request.requirements())).set("updatedDate",LocalDate.now()));
     }
     public byte[] download(String email,String id,String slot,Long expectedRevision){
         var owner=OwnerScope.require(email);

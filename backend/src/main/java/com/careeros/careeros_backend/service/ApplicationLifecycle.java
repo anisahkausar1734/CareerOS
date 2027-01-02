@@ -80,9 +80,9 @@ final class ApplicationLifecycle {
     static void initialize(Application row,ApplicationRequest input){
         if(input.getExpectedRevision()!=null)throw PrivateRecordValidation.bad("A new record does not accept a revision.");
         row.setOpportunityType(choice(input.getOpportunityType(),TYPES));row.setPriority(choice(input.getPriority(),PRIORITIES));
-        row.setDeadline(date(input.getDeadline()));row.setLocation(label(input.getLocation(),150,false));row.setSource(label(input.getSource(),100,false));
+        row.setDeadline(date(input.getDeadline()));row.setLocation(OpportunityManualInputQuality.label(input.getLocation(),"Location",false,Boolean.TRUE.equals(input.getManualMetadataConfirmed())));row.setSource(label(input.getSource(),100,false));
         row.setArchived(Boolean.TRUE.equals(input.getArchived()));row.setTasks(tasks(input.getTasks()));row.setRounds(rounds(input.getRounds()));row.setOffer(offer(input.getOffer()));
-        row.setRequirements(multiline(input.getRequirements(),5000));
+        row.setRequirements(OpportunityManualInputQuality.requirements(input.getRequirements()));
         if(input.has("tags"))row.setTags(tags(input.getTags()));
         if(input.has("pinned"))row.setPinned(Boolean.TRUE.equals(input.getPinned()));
         if(input.has("reminderLeadDays"))row.setReminderLeadDays(reminderLeadDays(input.getReminderLeadDays()));
@@ -92,13 +92,13 @@ final class ApplicationLifecycle {
         if(input.has("opportunityType"))changes.set("opportunityType",choice(input.getOpportunityType(),TYPES));
         if(input.has("priority"))changes.set("priority",choice(input.getPriority(),PRIORITIES));
         if(input.has("deadline"))changes.set("deadline",date(input.getDeadline()));
-        if(input.has("location"))changes.set("location",label(input.getLocation(),150,false));
+        if(input.has("location"))changes.set("location",OpportunityManualInputQuality.label(input.getLocation(),"Location",false,Boolean.TRUE.equals(input.getManualMetadataConfirmed())));
         if(input.has("source"))changes.set("source",label(input.getSource(),100,false));
         if(input.has("archived"))changes.set("archived",Boolean.TRUE.equals(input.getArchived()));
         if(input.has("tasks"))changes.set("tasks",tasks(input.getTasks()));
         if(input.has("rounds"))changes.set("rounds",rounds(input.getRounds()));
         if(input.has("offer"))changes.set("offer",offer(input.getOffer()));
-        if(input.has("requirements"))changes.set("requirements",multiline(input.getRequirements(),5000));
+        if(input.has("requirements"))changes.set("requirements",OpportunityManualInputQuality.requirements(input.getRequirements()));
         if(input.has("tags"))changes.set("tags",tags(input.getTags()));
         if(input.has("pinned"))changes.set("pinned",Boolean.TRUE.equals(input.getPinned()));
         if(input.has("reminderLeadDays"))changes.set("reminderLeadDays",reminderLeadDays(input.getReminderLeadDays()));

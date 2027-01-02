@@ -54,7 +54,23 @@ def respond(route):
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CAREEROS_BROWSER_EXECUTABLE","/usr/bin/chromium"),headless=True,args=base.FLAGS)
     ctx=browser.new_context(viewport={"width":1366,"height":900});ctx.route("**/*",respond);page=ctx.new_page();page.on("pageerror",lambda e:errors.append(str(e)))
-    page.goto(origin+"/jobs?mode=explore",wait_until="domcontentloaded")
+    # A closed provider window must not silently change a student's chosen tab.
+    state["provider"]=None
+    for path,title,button in [("/jobs","Job Opportunities","Find Jobs"),("/internships","Internship Opportunities","Find Internships")]:
+        page.goto(origin+path,wait_until="domcontentloaded")
+        expect(page.get_by_role("heading",name=title,exact=True)).to_be_visible(timeout=30000)
+        expect(page.get_by_role("tab",name="Explore Opportunities")).to_have_attribute("aria-selected","true")
+        expect(page.get_by_text("Live search is currently unavailable.",exact=True)).to_be_visible()
+        expect(page.get_by_role("button",name=button,exact=True)).to_be_disabled()
+        page.goto(origin+path+"?mode=analyze",wait_until="domcontentloaded")
+        expect(page.get_by_role("tab",name="Analyze an Opportunity")).to_have_attribute("aria-selected","true",timeout=30000)
+        expect(page.locator("#opp-panel-manual")).to_be_visible()
+        page.get_by_role("tab",name="Explore Opportunities").click()
+        expect(page.locator("#opp-panel-search")).to_be_visible()
+    assert state["jobs"]==0
+    print("PASS provider-off direct Jobs/Internships Explore default, explicit Analyze deep links, no search dispatch",flush=True)
+    state["provider"]="provider-jsearch"
+    page.goto(origin+"/jobs",wait_until="domcontentloaded")
     expect(page.get_by_role("heading",name="Job Opportunities",exact=True)).to_be_visible(timeout=30000)
     page.locator(".opportunity-combo input").nth(0).fill("Backend Engineer")
     page.locator(".opportunity-combo input").nth(1).fill("India")

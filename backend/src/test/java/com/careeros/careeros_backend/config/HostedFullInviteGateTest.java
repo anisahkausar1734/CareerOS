@@ -75,6 +75,27 @@ class HostedFullInviteGateTest {
         var defaultGate=new MockHttpServletResponse();new ResumePreviewAdmission.Early(true,true).doFilter(req,defaultGate,(r,s)->((MockHttpServletResponse)s).setStatus(204));
         assertEquals(403,defaultGate.getStatus());
     }
+    @Test void refinedEditableSaveUsesStrictOwnConsentAndRevisionGates()throws Exception{
+        var beta=full();String create="/api/resume-portfolio/refined",item="/api/resume-portfolio/11111111-1111-4111-8111-111111111111/refined";
+        assertEquals(204,call(beta,"GET",item,null,null,null,null));
+        assertEquals(204,call(beta,"POST",create,null,"application/json",json("{}"),"true"));
+        assertEquals(400,call(beta,"POST",create,null,"application/json",json("{}"),null));
+        assertEquals(400,call(beta,"PUT",item,null,"application/json",json("{}"),"false"));
+        assertEquals(204,call(beta,"PUT",item,null,"application/json",json("{}"),"true"));
+        assertEquals(400,call(beta,"POST",create,null,"application/json",new byte[128*1024+1],"true"));
+        assertEquals(204,call(beta,"DELETE",item,"expectedRevision=1",null,null,null));
+        assertEquals(403,call(beta,"DELETE",item,null,null,null,null));
+        assertEquals(403,call(beta,"GET",item,"email=foreign",null,null,null));
+        assertTrue(HostedFullInviteGate.allowMethod(beta,"ResumePortfolioController","createRefinedOwn"));
+        assertFalse(HostedFullInviteGate.allowMethod(HostedBetaPolicyTest.fixture(NOW,Clock.fixed(NOW,ZoneOffset.UTC)),"ResumePortfolioController","createRefinedOwn"));
+        var mapper=JsonMapper.builder().build();
+        var type=com.careeros.careeros_backend.service.RefinedResumeData.SaveRequest.class;
+        String valid="{\"operationId\":\"11111111-1111-4111-8111-111111111111\",\"expectedRevision\":null,\"label\":\"Fictional\",\"text\":\"Fictional Resume\",\"template\":\"MODERN\",\"fontFamily\":\"SANS\",\"bodySize\":11,\"heading\":\"LINE\",\"approved\":true}";
+        assertDoesNotThrow(()->HostedFullInviteBodyGate.validate("ResumePortfolioController","createRefinedOwn",type,mapper.readTree(valid)));
+        assertDoesNotThrow(()->com.careeros.careeros_backend.service.RefinedResumeData.validateRequestShape(mapper.readTree(valid)));
+        assertThrows(ResponseStatusException.class,()->com.careeros.careeros_backend.service.RefinedResumeData.validateRequestShape(mapper.readTree(valid.replace("\"approved\":true","\"approved\":\"true\""))));
+        assertThrows(ResponseStatusException.class,()->com.careeros.careeros_backend.service.RefinedResumeData.validateRequestShape(mapper.readTree(valid.substring(0,valid.length()-1)+",\"ownerAccountId\":\"other\"}")));
+    }
     @Test void topLevelUnknownAssignmentRejectedAndNestedRequestBounded(){
         var j=JsonMapper.builder().build();
         assertDoesNotThrow(()->HostedFullInviteBodyGate.validate("StudentProfileController","saveProfile",StudentProfileRequest.class,j.readTree("{\"fullName\":\"Fictional student\",\"phoneNumber\":\"\",\"weeklyHours\":0}")));

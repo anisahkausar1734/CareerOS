@@ -14,6 +14,9 @@ const mlCourse=item("Google Machine Learning Crash Course","https://developers.g
 const mlPractice=item("Google ML Crash Course exercises","https://developers.google.com/machine-learning/crash-course/exercises","INTERACTIVE","Choose one visual exercise or concept check for the relevant module.","Public concept checks and interactive exercises. Colab coding may require an account; skip anything asking for payment.");
 const linux=item("Ubuntu — Linux command line for beginners","https://ubuntu.com/desktop/docs/en/latest/tutorial/the-linux-command-line-for-beginners/","COURSE","A guided introduction to shell commands and file handling; practise inside a safe local folder.");
 const extra={
+ C:[{...item("Harvard CS50x — C lecture","https://cs50.harvard.edu/x/weeks/1/","VIDEO","Introduction to C syntax, types, conditionals and loops. Choose one small example and practise locally.",cs50Lesson),reviewedDate:"2 Jan 2027"}],
+ "C++":[{...item("Microsoft Learn — C++ tutorials and reference","https://learn.microsoft.com/en-us/cpp/cpp/","DOC","Start with language concepts and a small console program; the reference includes Microsoft-specific implementation details.","Public learning material; use your existing local compiler."),reviewedDate:"2 Jan 2027"}],
+ "C#":[{...item("Microsoft Learn — Hello World C# tutorial","https://learn.microsoft.com/en-us/dotnet/csharp/tour-of-csharp/tutorials/hello-world","DOC","Start with a first program and simple string operations.","Public learning material; use an existing local .NET SDK. Optional hosted coding accounts are separate."),reviewedDate:"2 Jan 2027"}],
  SQL:[item("SQLBolt — interactive SQL lessons","https://sqlbolt.com/","INTERACTIVE","Start with a browser-based query exercise, then compare your result. Excellent for first hands-on SQL practice.","Public interactive lessons; no certificate claimed."),item("Harvard CS50 SQL","https://cs50.harvard.edu/sql/","COURSE","Structured lectures and problem sets progress from basic queries to relational design.",cs50Access)],
  "Relational databases":[item("Harvard CS50 SQL","https://cs50.harvard.edu/sql/","COURSE","Shows keys, joins, tables and database design with examples.",cs50Access),item("SQLBolt — interactive SQL lessons","https://sqlbolt.com/","INTERACTIVE","Use sample tables to practise relationships, joins and schema changes.","Public interactive lessons; no certificate claimed.")],
  "Data modeling":[item("Harvard CS50 SQL","https://cs50.harvard.edu/sql/","COURSE","Follow the lessons on relationships and schema design.",cs50Access)],
@@ -74,10 +77,28 @@ export function topicOptions(topic){
  return picked.filter(x=>validLearningUrl(x.url)&&!seen.has(x.url)&&(seen.add(x.url),true)).slice(0,3);
 }
 const canonical=s=>skillKey(String(s||"").trim().replace(/^(practice|review)\s+/i,""));
+const topicSearchAliases=Object.freeze({"c programming":"c","c++ programming":"c++","c# programming":"c#","c plus plus":"c++","c sharp":"c#","java language":"java","javascript language":"javascript","python language":"python"});
+const searchKey=value=>{const key=canonical(value);return Object.hasOwn(topicSearchAliases,key)?topicSearchAliases[key]:key;};
+// Exact catalogue records remain intact for roadmap completions, role-specific
+// docs and links. Only the browse presentation groups equivalent generic labels.
+const genericGroups=new Map([
+ ["Backend language/runtime (Java/Python/Go/C#/Node.js)","Backend language/runtime"],
+ ["Backend language/runtime (Java/Python/Node.js/Go/C#)","Backend language/runtime"],
+ ["Backend framework","Backend framework"],
+ ["Backend framework (Spring Boot/Django/FastAPI/Express/ASP.NET)","Backend framework"]
+]);
+const groupTopic=topic=>genericGroups.get(topic)||topic;
 function knownTopic(value){
  if(typeof value!=="string"||value.length>150)return null;
  if(byTopic.has(value))return value;
- return learningCatalogue.find(row=>canonical(row.topic)===canonical(value))?.topic||null;
+ return learningCatalogue.find(row=>canonical(row.topic)===searchKey(value))?.topic||null;
+}
+/** Keep roadmap URLs stable without rewriting saved milestone titles or IDs.
+ * Unknown subjects stay explicitly unknown; old Practice/Review URLs remain supported. */
+export function learningResourcePath(value){
+ const topic=knownTopic(value);
+ const fallback=typeof value==="string"&&value.trim()&&value.length<=150?value:"unavailable";
+ return "/resources?topic="+encodeURIComponent(topic||fallback);
 }
 export function learningRows(data){
  const cards=Array.isArray(data?.cards)?data.cards:[];
@@ -109,16 +130,56 @@ function matches(row,query){
  if(journeyTextError(query??"",{label:"Search",max:100}))return false;
  const raw=query?.trim()||"";
  if(!raw)return true;
- const k=canonical(raw),needle=words(k);
+ const k=searchKey(raw),needle=words(k);
  if(!needle.length)return false;
  const hay=words([row.topic,canonical(row.topic),...row.roles,...row.options.map(o=>o.title)].join(" "));
  // Exact token matching prevents Java from accidentally finding JavaScript.
+ // Preserve punctuation in programming languages; a short C search must not
+ // silently match the separate C++ and C# languages.
  return needle.every(word=>hay.includes(word));
 }
 export function filterLearningRows(rows,{query="",level="ALL",format="ALL",time="ALL",state="ALL"}={}){
- return rows.filter(row=>matches(row,query)&&(level==="ALL"||row.level===level)&&(state==="ALL"||row.state===state)&&(format==="ALL"||format==="PRACTICE"||(format==="VIDEO"&&!!youtubeTopicUrl(row.topic))||row.options.some(o=>o.format===format))&&(time==="ALL"||row.minutes<=Number(time)));
+ const exact=journeyTextError(query,{label:"Search",max:100})?null:knownTopic(query);
+ return rows.filter(row=>(row.topic===exact||matches(row,query))&&(level==="ALL"||row.level===level)&&(state==="ALL"||row.state===state)&&(format==="ALL"||format==="PRACTICE"||(format==="VIDEO"&&!!youtubeTopicUrl(row.topic))||row.options.some(o=>o.format===format))&&(time==="ALL"||row.minutes<=Number(time)))
+  .sort((a,b)=>Number(b.topic===exact)-Number(a.topic===exact));
+}
+export function groupLearningRows(rows){
+ const groups=new Map();
+ for(const row of rows){
+  const key=groupTopic(row.topic),existing=groups.get(key);
+  if(existing)existing.variants.push(row);
+  else groups.set(key,{key,row,variants:[]});
+ }
+ return [...groups.values()];
+}
+export function learningSearchResults(rows,filters={},excludedTopic=null){
+ const query=filters.query??"";
+ const safe=!journeyTextError(query,{label:"Search",max:100});
+ const exact=safe?knownTopic(query):null;
+ // Generic category queries can select a group even where no bare catalogue
+ // label exists. An explicit role-specific milestone still takes precedence.
+ const exactGroup=exact?groupTopic(exact):safe?[...new Set(genericGroups.values())].find(name=>canonical(name)===searchKey(query)):null;
+ const matching=filterLearningRows(rows,filters).filter(row=>row.topic!==excludedTopic);
+ const groups=groupLearningRows(matching);
+ if(!exactGroup)return {focused:false,primary:groups,related:[]};
+ return {focused:true,primary:groups.filter(g=>g.key===exactGroup),related:groups.filter(g=>g.key!==exactGroup)};
+}
+export function relatedLearningTopics(rows,requested){
+ if(typeof requested!=="string"||journeyTextError(requested,{label:"Topic",max:150})||knownTopic(requested))return [];
+ const requestedWords=words(searchKey(requested));
+ if(!requestedWords.length)return [];
+ // Suggest only catalogue words literally present in an otherwise unknown
+ // milestone. Not a match/redirect, and never send private text externally.
+ const related=rows.filter(row=>{
+  const topicWords=words(canonical(row.topic));
+  return topicWords.length>0&&topicWords.every(w=>requestedWords.includes(w));
+ });
+ return groupLearningRows(related).slice(0,3);
 }
 const tasks={
+ C:"Write and run a tiny C program using a fictional array of numbers. Check the expected sum and try an empty input; keep array bounds explicit.",
+ "C++":"Write a small local C++ program with a vector of fictional values, a function and one assertion. Test an empty vector as well.",
+ "C#":"Use a small local C# console program to turn fictional inputs into a formatted summary. Check a normal and empty input.",
  "Build a role-relevant project":"Choose a tiny local project using fictional input. Write one acceptance test and a short README with your decisions.",
  "Review and demonstrate your work":"Reproduce a result or bug fix independently. Explain the limitation and how you would test it.",
  "Cloud fundamentals":"Sketch a fictional application with computing, storage and networking components. Label who manages each boundary. Do not create cloud resources.",

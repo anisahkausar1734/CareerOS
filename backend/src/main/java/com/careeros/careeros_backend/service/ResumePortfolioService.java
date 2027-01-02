@@ -9,14 +9,17 @@ import com.careeros.careeros_backend.repository.ResumeRepository;
 import com.careeros.careeros_backend.security.OwnerScope;
 import com.careeros.careeros_backend.skillgap.RoleSkillRubric;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -34,7 +37,11 @@ public class ResumePortfolioService {
     private final StudentProfileRepository profiles;
     private final UserRepository users;
     private final ResumeRepository resumes;
-    public record Metadata(String recordId,String label,LocalDateTime uploadedAt,Integer pageCount,Integer pagesWithUsableText,boolean textAvailable,String fileName){
+    public record Metadata(String recordId,String label,LocalDateTime uploadedAt,Integer pageCount,Integer pagesWithUsableText,boolean textAvailable,String fileName,String kind,Long refinementRevision,LocalDateTime updatedAt){
+        public Metadata(String recordId,String label,LocalDateTime uploadedAt,Integer pageCount,Integer pagesWithUsableText,boolean textAvailable,String fileName){
+            this(recordId,label,uploadedAt,pageCount,pagesWithUsableText,textAvailable,fileName,"PDF",null,null);
+        }
+        public boolean refined(){return RefinedResumeData.KIND.equals(kind);}
         public Metadata(String recordId,String label,LocalDateTime uploadedAt,Integer pageCount,Integer pagesWithUsableText,boolean textAvailable){
             this(recordId,label,uploadedAt,pageCount,pagesWithUsableText,textAvailable,"resume.pdf");
         }
@@ -47,7 +54,8 @@ public class ResumePortfolioService {
     private static Query metadataQuery(OwnerScope.Identity owner){
         Query q=Query.query(scope(owner)).with(Sort.by(Sort.Direction.DESC,"uploadedAt")).limit(MAX_ADDITIONAL+1);
         q.fields().include("email").include("ownerAccountId").include("recordId").include("label")
-            .include("uploadedAt").include("pageCount").include("pagesWithUsableText").include("fileName");
+            .include("uploadedAt").include("pageCount").include("pagesWithUsableText").include("fileName")
+            .include("kind").include("refinementRevision").include("refinementUpdatedAt");
         return q;
     }
     public List<Metadata> list(String email){
@@ -75,7 +83,9 @@ public class ResumePortfolioService {
                     // Never upsert or reuse an owner-independent row. An active
                     // operation UUID is stable across network retries.
                     var row=ResumePortfolioRecord.builder().id(owner.accountId()+":"+n).email(owner.email()).ownerAccountId(owner.accountId())
-                        .recordId(operationId).label(label).fileName(fileName).uploadedAt(LocalDateTime.now()).pageCount(parsed.pageCount())
+                        // Mongo BSON Date stores milliseconds. Bind the creation response to
+                        // exactly the revision returned by later reads, not JVM nanoseconds.
+                        .recordId(operationId).label(label).fileName(fileName).uploadedAt(LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS)).pageCount(parsed.pageCount())
                         .pagesWithUsableText(parsed.pagesWithUsableText()).resumeText(parsed.text()).pdfBytes(parsed.bytes()).build();
                     try{ return metadata(mongo.insert(row)); }
                     catch(DuplicateKeyException occupied){
@@ -90,10 +100,101 @@ public class ResumePortfolioService {
             }
         }finally{Arrays.fill(parsed.bytes(),(byte)0);}
     }
+    /** One canonical editable version occupies an ordinary additional portfolio slot. */
+    public Metadata createRefined(String email,RefinedResumeData.SaveRequest request){
+        var owner=OwnerScope.require(email);
+        var content=RefinedResumeData.content(request);String label=RefinedResumeData.label(request);
+        requireId(request.operationId());
+        if(request.expectedRevision()!=null)throw RefinedResumeData.invalid();
+        synchronized(ResumeMutationLocks.lock(owner.accountId())){
+            fresh(owner);
+            Metadata prior=retryRefined(owner,request.operationId(),label,content);
+            if(prior!=null)return prior;
+            Metadata duplicate=existingRefined(owner,content,null);
+            if(duplicate!=null)return duplicate;
+            if(list(email).size()>=MAX_ADDITIONAL)throw fullRefinement();
+            for(int n=1;n<=MAX_ADDITIONAL;n++){
+                LocalDateTime now=LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
+                var row=ResumePortfolioRecord.builder().id(owner.accountId()+":"+n).email(owner.email()).ownerAccountId(owner.accountId())
+                    .recordId(request.operationId()).label(label).kind(RefinedResumeData.KIND).uploadedAt(now).refinementUpdatedAt(now)
+                    .refinementRevision(1L).resumeText(content.text()).refinementTemplate(content.template()).refinementFontFamily(content.fontFamily())
+                    .refinementBodySize(content.bodySize()).refinementHeading(content.heading()).build();
+                try{return metadata(mongo.insert(row));}
+                catch(DuplicateKeyException occupied){
+                    prior=retryRefined(owner,request.operationId(),label,content);if(prior!=null)return prior;
+                    duplicate=existingRefined(owner,content,null);if(duplicate!=null)return duplicate;
+                    fresh(owner);
+                }
+            }
+            throw fullRefinement();
+        }
+    }
+    public RefinedResumeData.View getRefined(String email,String id){
+        var row=find(OwnerScope.require(email),id);
+        return new RefinedResumeData.View(metadata(requireRefined(row)),refinedContent(row));
+    }
+    public Metadata updateRefined(String email,String id,RefinedResumeData.SaveRequest request){
+        var owner=OwnerScope.require(email);var content=RefinedResumeData.content(request);String label=RefinedResumeData.label(request);
+        if(request.operationId()!=null||!RefinedResumeData.validRevision(request.expectedRevision()))throw RefinedResumeData.invalid();
+        synchronized(ResumeMutationLocks.lock(owner.accountId())){
+            fresh(owner);var row=requireRefined(find(owner,id));
+            long expected=request.expectedRevision(),actual=row.getRefinementRevision();
+            boolean unchanged=label.equals(row.getLabel())&&content.equals(refinedContent(row));
+            if(unchanged&&(actual==expected||actual==expected+1))return metadata(row); // safe retry of identical edit
+            if(actual!=expected||actual>=RefinedResumeData.MAX_REVISION)throw conflict();
+            if(existingRefined(owner,content,id)!=null)throw new ResponseStatusException(HttpStatus.CONFLICT,"An identical refined version is already saved. Open it instead.");
+            Query q=refinedRevision(owner,id,expected);
+            var changed=mongo.findAndModify(q,new Update().set("label",label).set("resumeText",content.text())
+                .set("refinementTemplate",content.template()).set("refinementFontFamily",content.fontFamily()).set("refinementBodySize",content.bodySize())
+                .set("refinementHeading",content.heading()).set("refinementUpdatedAt",LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS))
+                .inc("refinementRevision",1L),FindAndModifyOptions.options().returnNew(true),ResumePortfolioRecord.class);
+            if(!owned(owner,changed)||!id.equals(changed.getRecordId())||!Objects.equals(changed.getRefinementRevision(),expected+1))throw conflict();
+            return metadata(requireRefined(changed));
+        }
+    }
+    public void deleteRefined(String email,String id,Long expected){
+        var owner=OwnerScope.require(email);if(!RefinedResumeData.validRevision(expected))throw RefinedResumeData.invalid();
+        synchronized(ResumeMutationLocks.lock(owner.accountId())){
+            fresh(owner);requireRefined(find(owner,id));
+            var removed=mongo.remove(refinedRevision(owner,id,expected),ResumePortfolioRecord.class);
+            if(!removed.wasAcknowledged()||removed.getDeletedCount()!=1)throw conflict();
+        }
+    }
+    private static ResponseStatusException fullRefinement(){return new ResponseStatusException(HttpStatus.CONFLICT,"Three additional Resume versions are already saved. Delete one explicitly before saving another.");}
+    private static Query refinedRevision(OwnerScope.Identity owner,String id,long revision){
+        return specific(owner,id).addCriteria(Criteria.where("kind").is(RefinedResumeData.KIND).and("refinementRevision").is(revision));
+    }
+    private Metadata retryRefined(OwnerScope.Identity owner,String id,String label,RefinedResumeData.Content content){
+        var row=mongo.findOne(specific(owner,id),ResumePortfolioRecord.class);
+        if(row==null)return null;
+        if(!owned(owner,row)||!id.equals(row.getRecordId())||!isRefined(row)||!label.equals(row.getLabel())||!content.equals(refinedContent(row)))throw conflict();
+        return metadata(row);
+    }
+    private Metadata existingRefined(OwnerScope.Identity owner,RefinedResumeData.Content content,String exclude){
+        Query q=metadataQuery(owner);q.fields().include("resumeText").include("refinementTemplate").include("refinementFontFamily").include("refinementBodySize").include("refinementHeading");
+        var rows=mongo.find(q,ResumePortfolioRecord.class);
+        if(rows.size()>MAX_ADDITIONAL||rows.stream().anyMatch(row->!owned(owner,row)||!validId(row.getRecordId())))throw conflict();
+        return rows.stream().filter(row->isRefined(row)&&!row.getRecordId().equals(exclude)&&content.equals(refinedContent(row)))
+            .findFirst().map(ResumePortfolioService::metadata).orElse(null);
+    }
+    private static boolean isRefined(ResumePortfolioRecord row){return RefinedResumeData.KIND.equals(row.getKind());}
+    private static ResumePortfolioRecord requireRefined(ResumePortfolioRecord row){
+        if(!isRefined(row))throw missing();
+        if(!RefinedResumeData.validRevision(row.getRefinementRevision())||row.getRefinementUpdatedAt()==null||row.getUploadedAt()==null||row.getPdfBytes()!=null)throw conflict();
+        return row;
+    }
+    private static RefinedResumeData.Content refinedContent(ResumePortfolioRecord row){
+        try{return RefinedResumeData.checked(row.getResumeText(),row.getRefinementTemplate(),row.getRefinementFontFamily(),row.getRefinementBodySize(),row.getRefinementHeading(),false);}
+        catch(ResponseStatusException invalid){throw conflict();}
+    }
+    private static ResumePortfolioRecord requirePdf(ResumePortfolioRecord row){
+        if(isRefined(row)||row.getKind()!=null&&!"PDF".equals(row.getKind()))throw missing();
+        return row;
+    }
     public LocalResumeReviewService.Review review(String email,String id,String requestedRole){
         var owner=OwnerScope.require(email);
         String chosen=role(requestedRole);
-        ResumePortfolioRecord row=find(owner,id);
+        ResumePortfolioRecord row=requirePdf(find(owner,id));
         StudentProfile profile=OwnedStudentRecords.profile(profiles,email).orElse(null);
         String stage=profile==null||profile.getCurrentYear()==null?"Not provided":profile.getCurrentYear();
         String role=chosen!=null?chosen:profile==null||profile.getDreamRole()==null?"":profile.getDreamRole().strip();
@@ -103,26 +204,26 @@ public class ResumePortfolioService {
     }
     /** Exact saved PDF evidence, without reading profile or altering the record. */
     LocalResumeReviewService.Review neutralAiReview(String email,String id,LocalDateTime version){
-        var row=find(OwnerScope.require(email),id);
+        var row=requirePdf(find(OwnerScope.require(email),id));
         if(!version.equals(row.getUploadedAt()))throw AiFeatureContext.changed();
         Resume readOnly=Resume.builder().pdfBytes(row.getPdfBytes()).resumeText(row.getResumeText())
             .uploadedAt(row.getUploadedAt()).pageCount(row.getPageCount()).pagesWithUsableText(row.getPagesWithUsableText()).build();
         return LocalResumeReviewService.reviewDocument(readOnly,null,"","Not provided",false);
     }
     public byte[] download(String email,String id){
-        ResumePortfolioRecord row=find(OwnerScope.require(email),id);
+        ResumePortfolioRecord row=requirePdf(find(OwnerScope.require(email),id));
         if(row.getPdfBytes()==null||row.getPdfBytes().length==0)throw missing();
         return row.getPdfBytes();
     }
     public ResumeEditableSource.Result editable(String email,String id,String revision){
-        ResumePortfolioRecord row=find(OwnerScope.require(email),id);return ResumeEditableSource.stored(row.getPdfBytes(),row.getUploadedAt(),revision);
+        ResumePortfolioRecord row=requirePdf(find(OwnerScope.require(email),id));return ResumeEditableSource.stored(row.getPdfBytes(),row.getUploadedAt(),revision);
     }
     public void delete(String email,String id){
         var owner=OwnerScope.require(email);
         requireId(id);
         synchronized(ResumeMutationLocks.lock(owner.accountId())){
             fresh(owner);
-            var result=mongo.remove(specific(owner,id),ResumePortfolioRecord.class);
+            var result=mongo.remove(specific(owner,id).addCriteria(Criteria.where("kind").ne(RefinedResumeData.KIND)),ResumePortfolioRecord.class);
             if(!result.wasAcknowledged()||result.getDeletedCount()>1)throw conflict();
             // Missing or foreign record is indistinguishable; idempotent delete.
         }
@@ -149,6 +250,11 @@ public class ResumePortfolioService {
         return row;
     }
     private static Metadata metadata(ResumePortfolioRecord row){
+        if(isRefined(row)){
+            requireRefined(row);
+            return new Metadata(row.getRecordId(),row.getLabel(),row.getUploadedAt(),null,null,true,null,RefinedResumeData.KIND,row.getRefinementRevision(),row.getRefinementUpdatedAt());
+        }
+        if(row.getKind()!=null&&!"PDF".equals(row.getKind()))throw conflict();
         return new Metadata(row.getRecordId(),row.getLabel(),row.getUploadedAt(),row.getPageCount(),row.getPagesWithUsableText(),
             row.getPagesWithUsableText()!=null&&row.getPagesWithUsableText()>0,ResumeFileNames.safe(row.getFileName()));
     }

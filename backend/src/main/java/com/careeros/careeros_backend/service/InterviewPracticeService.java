@@ -100,7 +100,7 @@ public class InterviewPracticeService {
             var row=OwnedStudentRecords.resume(resumes,owner.email()).filter(r->r.getPdfBytes()!=null&&r.getPdfBytes().length>0&&r.getPdfBytes().length<=ResumeService.MAX_BYTES).orElseThrow(InterviewPracticeState::invalid);
             if(row.getUploadedAt()==null||!row.getUploadedAt().equals(LocalDateTime.parse(c.resumeUploadedAt())))throw invalid();
         }else if("PORTFOLIO".equals(c.resumeSource())){
-            if(portfolio.list(owner.email()).stream().noneMatch(r->c.resumeRecordId().equals(r.recordId())&&r.uploadedAt()!=null&&r.uploadedAt().equals(LocalDateTime.parse(c.resumeUploadedAt()))))throw invalid();
+            if(portfolio.list(owner.email()).stream().noneMatch(r->!r.refined()&&c.resumeRecordId().equals(r.recordId())&&r.uploadedAt()!=null&&r.uploadedAt().equals(LocalDateTime.parse(c.resumeUploadedAt()))))throw invalid();
         }
     }
     private SessionView retry(OwnerScope.Identity owner,StartRequest request,Data initial){

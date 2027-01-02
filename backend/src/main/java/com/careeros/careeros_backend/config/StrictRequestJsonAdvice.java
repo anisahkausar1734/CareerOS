@@ -54,6 +54,8 @@ public class StrictRequestJsonAdvice extends RequestBodyAdviceAdapter {
             if(root==null||!root.isObject())throw invalid();
             if(parameter.getParameterType()==com.careeros.careeros_backend.service.ResumeBuilderDraft.SaveRequest.class)
                 com.careeros.careeros_backend.service.ResumeBuilderDraft.validateRequestShape(root);
+            else if(parameter.getParameterType()==com.careeros.careeros_backend.service.RefinedResumeData.SaveRequest.class)
+                com.careeros.careeros_backend.service.RefinedResumeData.validateRequestShape(root);
             else if(parameter.getParameterType()==com.careeros.careeros_backend.dto.ApplicationRequest.class)
                 com.careeros.careeros_backend.dto.ApplicationRequest.validateJsonShape(root);
             else if(parameter.getParameterType()==com.careeros.careeros_backend.service.ApplicationResumeAssociationService.Request.class)

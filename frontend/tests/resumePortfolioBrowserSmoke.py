@@ -340,9 +340,12 @@ def run(origin):
 
             # Confirmed delete targets only selected additional record and preserves all other records.
             delete=additional.get_by_role("button",name="Delete "+LABEL_B,exact=True)
-            base.STATE["cancelDialog"]=True;delete.click();base.STATE["cancelDialog"]=False
+            delete.click()
+            expect(page.get_by_role("alertdialog")).to_be_visible()
+            page.get_by_role("alertdialog").get_by_role("button",name="Cancel",exact=True).click()
             assert not EXTRA["deleted"]
             delete.click()
+            page.locator("dialog .career-confirmation-approve").click()
             expect(additional.get_by_text(LABEL_B,exact=True)).to_have_count(0)
             assert EXTRA["deleted"]==[ID_B]
             for label in (LABEL_A,LABEL_NEW):expect(additional.get_by_text(label,exact=True)).to_be_visible()

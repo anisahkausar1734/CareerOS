@@ -157,7 +157,7 @@ export function requirementReview(context){
 }
 export function opportunityContext(context){
  const review=requirementReview(context),lines=review.rows.filter(row=>!row.removed&&row.source.trim()&&!journeyTextError(row.source,{max:LISTING_LIMIT,multiline:true}));
- const map={required:"Mandatory",eligibility:"Mandatory",preferred:"Preferred",responsibilities:"Responsibility",jd:"Unclassified"};
+ const map={required:"Mandatory",eligibility:"Mandatory",preferred:"Preferred",responsibilities:"Responsibility"};
  return {...context,jd:"",required:"",preferred:"",responsibilities:"",classificationLimited:review.limited,classified:lines.filter(row=>map[row.kind]).map(row=>({kind:map[row.kind],source:row.source})),submission:lines.filter(row=>row.kind==="submission").map(row=>row.source).join("\n")};
 }
 const numeric=(value,max)=>/^\d+(?:\.\d{1,3})?$/.test(String(value))&&Number(value)<=max?Number(value):null;
@@ -185,7 +185,7 @@ function compareDynamic(item,criterion,actual,scale,actualScale){
 }
 export function eligibilityReview(context,original,profile,own,overrides={},additionalCandidate="",candidateDocument=""){
  const review=requirementReview(context);
- const items=documentedCriteria([...review.rows.filter(row=>!row.removed&&row.source.trim()&&!journeyTextError(row.source,{max:LISTING_LIMIT,multiline:true})).map(row=>({...row,kind:row.kind==="eligibility"?"required":row.kind,eligibilityHeading:row.kind==="eligibility"||row.eligibilityHeading,provenance:row.provenance+(row.corrected?" · Applicant-corrected":"")})),...String(context.resultCriteria||"").split(/\r?\n/).filter(Boolean).map(source=>({kind:/\b(?:preferred|optional|nice to have)\b/i.test(source)?"preferred":uncertain.test(source)?"jd":"required",source,eligibilityHeading:true,provenance:"User-added documented criterion in results"}))]);
+ const items=documentedCriteria([...review.rows.filter(row=>!row.removed&&(!context.ignoreUnclassified||row.kind!=="jd")&&row.source.trim()&&!journeyTextError(row.source,{max:LISTING_LIMIT,multiline:true})).map(row=>({...row,kind:row.kind==="eligibility"?"required":row.kind,eligibilityHeading:row.kind==="eligibility"||row.eligibilityHeading,provenance:row.provenance+(row.corrected?" · Applicant-corrected":"")})),...String(context.resultCriteria||"").split(/\r?\n/).filter(Boolean).map(source=>({kind:/\b(?:preferred|optional|nice to have)\b/i.test(source)?"preferred":uncertain.test(source)?"jd":"required",source,eligibilityHeading:true,provenance:"User-added documented criterion in results"}))]);
  const legacy=context.eligibility||{};
  for(const [field,[label,actualField]] of Object.entries(criteriaFields)){
   if(typeof legacy[field]!=="string"||!legacy[field].trim())continue;

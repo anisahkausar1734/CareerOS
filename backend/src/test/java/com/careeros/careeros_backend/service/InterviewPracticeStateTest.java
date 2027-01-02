@@ -43,12 +43,45 @@ class InterviewPracticeStateTest {
         var d=initial(bank.version(),"GUIDED",context(),List.of("apt-pct-1","be-b1"));
         d=apply(d,mutation("SKIP","apt-pct-1",null,null,null,null,null),bank);
         assertEquals(1,summary(d).skipped());assertEquals(1,summary(d).unanswered());
-        d=apply(d,mutation("CONTINUE",null,null,null,null,null,null),bank);
+        assertEquals(1,d.currentIndex());assertEquals("IN_PROGRESS",d.status());
         d=apply(d,mutation("NOTE","be-b1",null,null,null,null,"Practice notes"),bank);
         d=apply(d,mutation("BOOKMARK","be-b1",null,null,null,true,null),bank);
         d=apply(d,mutation("REVISIT","apt-pct-1",null,null,null,null,null),bank);
         d=apply(d,mutation("ANSWER","apt-pct-1",null,"1",null,null,null),bank);
         assertEquals(0,summary(d).objectiveCorrect());assertEquals(0,summary(d).skipped());assertTrue(d.responses().get(1).bookmarked());
+    }
+    @Test void skipMovesToNextUnansweredAndCompletesOnlyWhenNoneRemain(){
+        var d=initial(bank.version(),"GUIDED",context(),List.of("be-b1","apt-pct-1","core-bio-1"));
+        d=apply(d,mutation("REVISIT","apt-pct-1",null,null,null,null,null),bank);
+        d=apply(d,mutation("ANSWER","apt-pct-1",null,"2",null,null,null),bank);
+        d=apply(d,mutation("REVISIT","be-b1",null,null,null,null,null),bank);
+        d=apply(d,mutation("NOTE","be-b1",null,null,null,null,"Private example"),bank);
+        d=apply(d,mutation("BOOKMARK","be-b1",null,null,null,true,null),bank);
+        d=apply(d,mutation("SKIP","be-b1",null,null,null,null,null),bank);
+        assertEquals(2,d.currentIndex());assertEquals("Private example",d.responses().get(0).note());assertTrue(d.responses().get(0).bookmarked());
+        assertEquals("ANSWERED",d.responses().get(1).state());
+        var advanced=d;
+        assertThrows(ResponseStatusException.class,()->apply(advanced,mutation("SKIP","be-b1",null,null,null,null,null),bank));
+        d=apply(d,mutation("SKIP","core-bio-1",null,null,null,null,null),bank);
+        assertEquals("COMPLETED",d.status());assertEquals(0,summary(d).unanswered());assertEquals(2,summary(d).skipped());
+        assertEquals(1,summary(d).answered());assertEquals(1,summary(d).savedNoteCount());assertEquals(d,decode(encode(d)));
+        var completed=d;
+        assertThrows(ResponseStatusException.class,()->apply(completed,mutation("SKIP","core-bio-1",null,null,null,null,null),bank));
+    }
+    @Test void lastPositionWrapsToEarlierUnansweredAndSingleQuestionSimulationCompletes(){
+        var d=initial(bank.version(),"GUIDED",context(),List.of("be-b1","apt-pct-1","core-bio-1"));
+        d=apply(d,mutation("REVISIT","core-bio-1",null,null,null,null,null),bank);
+        d=apply(d,mutation("SKIP","core-bio-1",null,null,null,null,null),bank);
+        assertEquals("IN_PROGRESS",d.status());assertEquals(0,d.currentIndex());assertEquals(2,summary(d).unanswered());
+        d=apply(d,mutation("REVISIT","core-bio-1",null,null,null,null,null),bank);
+        var revisited=d;
+        assertThrows(ResponseStatusException.class,()->apply(revisited,mutation("SKIP","core-bio-1",null,null,null,null,null),bank));
+        d=apply(d,mutation("ANSWER","core-bio-1","Fictional revised explanation",null,null,null,null),bank);
+        assertEquals(0,summary(d).skipped());
+        var single=initial(bank.version(),"SIMULATION",context(),List.of("apt-pct-1"));
+        single=apply(single,mutation("SKIP","apt-pct-1",null,null,null,null,null),bank);
+        assertEquals("COMPLETED",single.status());assertEquals(1,summary(single).skipped());
+        assertEquals(0,summary(single).objectiveAnswered());assertNull(single.responses().get(0).objectiveResult());
     }
     @Test void savedNoteCountReflectsOnlyCurrentNotesAndSurvivesRoundTrip(){
         var d=initial(bank.version(),"GUIDED",context(),List.of("apt-pct-1","be-b1"));

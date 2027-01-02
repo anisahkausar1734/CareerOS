@@ -56,3 +56,28 @@ test("revision note shortcuts use only saved notes associated with existing ques
  assert.equal(revisionNoteCount(s),0);
  assert.deepEqual(savedRevisionNotes(s),[]);
 });
+
+test("volatile skip atomically advances, preserves notes, wraps and completes with no missed questions",()=>{
+ const extra={...bank.questions[1],id:"hr-2"},b={...bank,questions:[...bank.questions,extra]},config=emptyPractice(),context=ownedPracticeContext(config,{});
+ let s=makeVolatilePractice(b,practicePayload({config,context,bank:b,questionIds:["apt-1","hr-1","hr-2"],operationId:"skip"}));
+ const change=(action,questionId,extra={})=>{s=volatileAction(s,{expectedRevision:s.revision,action,questionId,...extra});};
+ change("REVISIT","hr-2");change("NOTE","hr-2",{note:"Remember this"});change("BOOKMARK","hr-2",{bookmark:true});
+ change("SKIP","hr-2");
+ assert.equal(s.currentIndex,0);assert.equal(s.status,"IN_PROGRESS");assert.equal(s.summary.skipped,1);
+ assert.equal(s.responses[2].note,"Remember this");assert.equal(s.responses[2].bookmarked,true);
+ const unchanged=s;
+ change("SKIP","hr-2");assert.equal(s,unchanged);
+ change("REVISIT","hr-2");const revisited=s;change("SKIP","hr-2");assert.equal(s,revisited);
+ change("ANSWER","hr-2",{answer:"Actual explanation"});assert.equal(s.summary.skipped,0);
+ change("REVISIT","apt-1");change("SKIP","apt-1");assert.equal(s.currentIndex,1);
+ change("SKIP","hr-1");assert.equal(s.status,"COMPLETED");assert.equal(s.summary.unanswered,0);
+ assert.equal(s.summary.skipped,2);assert.equal(s.summary.answered,1);assert.ok(s.completedAt);assert.equal(s.canContinue,false);
+ const completed=s;change("SKIP","hr-1");assert.equal(s,completed);
+});
+test("volatile one-question simulation skip finishes without scoring or requesting more actions",()=>{
+ const config={...emptyPractice(),mode:"SIMULATION"},context=ownedPracticeContext(config,{});
+ let s=makeVolatilePractice(bank,practicePayload({config,context,bank,questionIds:["apt-1"],operationId:"one-skip"}));
+ s=volatileAction(s,{expectedRevision:s.revision,action:"SKIP",questionId:"apt-1"});
+ assert.equal(s.status,"COMPLETED");assert.equal(s.summary.skipped,1);assert.equal(s.summary.objectiveAnswered,0);
+ assert.equal(s.responses[0].objectiveResult,null);assert.ok(s.completedAt);
+});

@@ -1,3 +1,4 @@
+import {useConfirmation} from "../confirmation/useConfirmation.js";
 import {Link} from "react-router-dom";
 import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {Award,ExternalLink,Plus,Pencil,Trash2,RefreshCw} from "lucide-react";
@@ -40,6 +41,7 @@ function RecordsList({view,onEdit,onDelete,busy,blocked}){
  </li>)}</ul>:<p className="professional-muted">No certificates or achievements recorded yet. Add one only if you want to.</p>;
 }
 function RecordsWorkspace({account,sessionRevision}){
+ const confirmAction=useConfirmation();
  const [view,setView]=useState(null),[draft,setDraft]=useState(null),[attempt,setAttempt]=useState(0),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
  const mounted=useRef(false),pending=useRef(false);
  const active=()=>mounted.current&&getAccount()===account&&getOpportunitySessionRevision()===sessionRevision;
@@ -50,7 +52,7 @@ function RecordsWorkspace({account,sessionRevision}){
   fetchProfessionalRecords({signal:controller.signal}).then(next=>{if(!controller.signal.aborted&&getAccount()===account&&getOpportunitySessionRevision()===sessionRevision){setView(next);setBlocked(false);setLoading(false);}}).catch(()=>{if(!controller.signal.aborted&&getAccount()===account&&getOpportunitySessionRevision()===sessionRevision){setError("Professional records could not be loaded. Nothing was changed.");setLoading(false);setBlocked(true);}});
   return()=>controller.abort();
  },[account,sessionRevision,attempt]);
- function reload(){if(pending.current||draft&&!window.confirm("Discard unsaved edits and reload your saved records?"))return;setDraft(null);setLoading(true);setNotice("");setError("");setAttempt(n=>n+1);}
+ async function reload(){if(pending.current||draft&&!(await confirmAction("Discard unsaved edits and reload your saved records?")))return;setDraft(null);setLoading(true);setNotice("");setError("");setAttempt(n=>n+1);}
  async function mutate(entries,clear=false){
   if(!active()||hostedFeatureUnavailable("professional-records")||!view||blocked||pending.current)return;
   pending.current=true;setBusy(true);setError("");setNotice("");
@@ -65,13 +67,13 @@ function RecordsWorkspace({account,sessionRevision}){
   finally{pending.current=false;if(active())setBusy(false);}
  }
  function save(){const record=normalizeProfessionalEntry(draft);if(!record||!view)return;const exists=view.entries.some(e=>e.id===record.id);if(!exists&&view.entries.length>=20)return;mutate(exists?view.entries.map(e=>e.id===record.id?record:e):[...view.entries,record]);}
- function remove(entry){if(draft&&!window.confirm("Discard unsaved record edits?"))return;if(window.confirm("Delete this professional record?"))mutate(view.entries.filter(e=>e.id!==entry.id));}
- function clear(){if(window.confirm("Clear all saved certificates and achievements? This cannot be undone."))mutate([],true);}
+ async function remove(entry){if(draft&&!(await confirmAction("Discard unsaved record edits?")))return;if((await confirmAction("Delete this professional record?")))mutate(view.entries.filter(e=>e.id!==entry.id));}
+ async function clear(){if((await confirmAction("Clear all saved certificates and achievements? This cannot be undone.")))mutate([],true);}
  return <section id="professional-records" className="career-panel professional-panel" aria-label="Certificates and Achievements">
   <div className="professional-heading"><span className="professional-icon"><Award size={22}/></span><div><h2>Certificates and Achievements</h2><p className="professional-muted">Record courses, awards, competitions, publications and other professional evidence. Student-reported, not independently verified.</p><Link className="professional-button inline-flex mt-2" to="/project-intelligence?view=professional-portfolio">Build professional portfolio</Link></div></div>
   {hostedFeatureUnavailable("professional-records")?<p className="professional-notice">Private professional records are unavailable in the closed hosted pilot. Use the local workspace for your own records.</p>:<>
    {notice&&<p className="professional-notice" role="status">{notice}</p>}{error&&<p className="professional-error" role="alert">{error}</p>}
-   {loading?<p role="status">Loading private professional records…</p>:view&&<><div className="professional-actions"><span className="professional-muted">{view.entries.length} / 20 saved records</span><button type="button" className="professional-primary" disabled={busy||blocked||!!draft||view.entries.length>=20} onClick={()=>setDraft(newProfessionalEntry())}><Plus size={16}/> Add record</button><button type="button" className="professional-button" disabled={busy||blocked||!view.entries.length} onClick={clear}>Clear all records</button></div><RecordsList view={view} onEdit={entry=>{if(!draft||window.confirm("Discard unsaved record edits?"))setDraft({...entry,skills:[...entry.skills]});}} onDelete={remove} busy={busy} blocked={blocked}/></>}
+   {loading?<p role="status">Loading private professional records…</p>:view&&<><div className="professional-actions"><span className="professional-muted">{view.entries.length} / 20 saved records</span><button type="button" className="professional-primary" disabled={busy||blocked||!!draft||view.entries.length>=20} onClick={()=>setDraft(newProfessionalEntry())}><Plus size={16}/> Add record</button><button type="button" className="professional-button" disabled={busy||blocked||!view.entries.length} onClick={clear}>Clear all records</button></div><RecordsList view={view} onEdit={async entry=>{if(!draft||(await confirmAction("Discard unsaved record edits?")))setDraft({...entry,skills:[...entry.skills]});}} onDelete={remove} busy={busy} blocked={blocked}/></>}
    {!loading&&<button type="button" className="professional-button self-start" disabled={busy} onClick={reload}><RefreshCw size={15}/> Reload records</button>}
    {draft&&<EntryEditor key={draft.id} draft={draft} setDraft={setDraft} busy={busy} blocked={blocked} onSave={save} onCancel={()=>setDraft(null)}/>}
    <p className="professional-muted">Optional and private to your account. Save each record explicitly. Adding a record does not add a profile skill, change a score or send information to a credential provider. Unsaved edits are lost when leaving.</p>

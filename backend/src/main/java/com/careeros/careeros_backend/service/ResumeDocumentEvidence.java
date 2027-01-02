@@ -46,6 +46,13 @@ final class ResumeDocumentEvidence {
     private static final Pattern INSTITUTION=Pattern.compile("(?i)\\b(?:university|college|institute|institution|school|polytechnic|academy)\\b");
     private static final Pattern EDUCATION_DATE=Pattern.compile("(?<![0-9])(?:19|20)[0-9]{2}(?![0-9])");
     private static final Pattern ACADEMIC_RESULT=Pattern.compile("(?i)\\b(?:cgpa|gpa|cpi|grade point average|percentage|aggregate marks)\\b[\\h:=\\-]{0,12}[0-9]{1,3}(?:\\.[0-9]{1,3})?(?![0-9.])");
+    // Reuse the reviewed standalone headings for bounded contextual project cues.
+    private static final Pattern PROJECT_HEADING=Pattern.compile("(?i)^(?:"+PROJECTS+")\\h*[:\\-–]?\\h*$");
+    private static final Pattern SECTION_HEADING=Pattern.compile("(?i)^(?:"+SECTION_BOUNDARY+"|soft skills|personal details|contact details|workshops|technical summary|professional certifications|areas of expertise|hobbies|strengths|languages spoken|interpersonal skills)\\h*(?:[:\\-–]\\h*|:\\h*\\S.*)?$");
+    static boolean projectHeading(String line){return PROJECT_HEADING.matcher(line).matches();}
+    static boolean sectionBoundary(String line){return SECTION_HEADING.matcher(line).matches();}
+    static boolean actionWording(String line){return ACTION.matcher(line).find();}
+    static boolean numericResultWording(String line){return actionWording(line)&&RESULT.matcher(line).find();}
     private ResumeDocumentEvidence(){}
     static DocumentEvidence inspect(Resume resume){
         boolean present=resume!=null&&resume.getPdfBytes()!=null&&resume.getPdfBytes().length>0;

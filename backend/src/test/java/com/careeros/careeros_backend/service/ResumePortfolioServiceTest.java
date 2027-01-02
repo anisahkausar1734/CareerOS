@@ -9,10 +9,14 @@ import org.bson.Document;
 import org.junit.jupiter.api.*;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.data.mongodb.core.query.UpdateDefinition;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import java.io.ByteArrayOutputStream;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -31,12 +35,16 @@ class ResumePortfolioServiceTest {
     static String operation(){return UUID.randomUUID().toString();}
     static boolean matches(ResumePortfolioRecord row,Document q){
         return row.getEmail().equals(q.get("email"))&&row.getOwnerAccountId().equals(q.get("ownerAccountId"))
-            &&(!q.containsKey("recordId")||row.getRecordId().equals(q.get("recordId")));
+            &&(!q.containsKey("recordId")||row.getRecordId().equals(q.get("recordId")))
+            &&(!q.containsKey("kind")||(q.get("kind") instanceof Document op&&op.containsKey("$ne")?!Objects.equals(row.getKind(),op.get("$ne")):Objects.equals(row.getKind(),q.get("kind"))))
+            &&(!q.containsKey("refinementRevision")||Objects.equals(row.getRefinementRevision(),q.get("refinementRevision")));
     }
     static ResumePortfolioRecord copy(ResumePortfolioRecord row){
         return ResumePortfolioRecord.builder().id(row.getId()).email(row.getEmail()).ownerAccountId(row.getOwnerAccountId())
             .recordId(row.getRecordId()).label(row.getLabel()).fileName(row.getFileName()).uploadedAt(row.getUploadedAt()).pageCount(row.getPageCount())
-            .pagesWithUsableText(row.getPagesWithUsableText()).resumeText(row.getResumeText()).pdfBytes(row.getPdfBytes().clone()).build();
+             .pagesWithUsableText(row.getPagesWithUsableText()).resumeText(row.getResumeText()).pdfBytes(row.getPdfBytes()==null?null:row.getPdfBytes().clone())
+            .kind(row.getKind()).refinementRevision(row.getRefinementRevision()).refinementUpdatedAt(row.getRefinementUpdatedAt())
+            .refinementTemplate(row.getRefinementTemplate()).refinementFontFamily(row.getRefinementFontFamily()).refinementBodySize(row.getRefinementBodySize()).refinementHeading(row.getRefinementHeading()).build();
     }
     @BeforeEach void setup(){
         OwnerTestContext.bind(a);
@@ -47,13 +55,25 @@ class ResumePortfolioServiceTest {
         });
         when(db.find(any(Query.class),eq(ResumePortfolioRecord.class))).thenAnswer(i->{
             Query q=i.getArgument(0);
-            assertFalse(q.getFieldsObject().containsKey("resumeText"));
+            if(!q.getFieldsObject().containsKey("refinementTemplate"))assertFalse(q.getFieldsObject().containsKey("resumeText"));
             return records.values().stream().filter(r->matches(r,q.getQueryObject())).map(ResumePortfolioServiceTest::copy).toList();
         });
         when(db.insert(any(ResumePortfolioRecord.class))).thenAnswer(i->{
             ResumePortfolioRecord row=i.getArgument(0);
-            if(records.putIfAbsent(row.getId(),copy(row))!=null)throw new DuplicateKeyException("fixture slot");
+            // MongoTemplate returns the inserted object, but persistence to BSON Date
+            // loses sub-millisecond precision. Model that actual storage boundary.
+            var stored=copy(row);
+            stored.setUploadedAt(row.getUploadedAt().truncatedTo(ChronoUnit.MILLIS));
+            if(records.putIfAbsent(row.getId(),stored)!=null)throw new DuplicateKeyException("fixture slot");
             return row;
+        });
+        when(db.findAndModify(any(Query.class),any(UpdateDefinition.class),any(FindAndModifyOptions.class),eq(ResumePortfolioRecord.class))).thenAnswer(i->{
+            Document q=i.<Query>getArgument(0).getQueryObject(),update=i.<Update>getArgument(1).getUpdateObject();
+            var row=records.values().stream().filter(r->matches(r,q)).findFirst().orElse(null);if(row==null)return null;
+            Document set=update.get("$set",Document.class);row.setLabel(set.getString("label"));row.setResumeText(set.getString("resumeText"));
+            row.setRefinementTemplate(set.getString("refinementTemplate"));row.setRefinementFontFamily(set.getString("refinementFontFamily"));row.setRefinementBodySize(set.getInteger("refinementBodySize"));row.setRefinementHeading(set.getString("refinementHeading"));
+            row.setRefinementUpdatedAt((java.time.LocalDateTime)set.get("refinementUpdatedAt"));row.setRefinementRevision(row.getRefinementRevision()+1);
+            return copy(row);
         });
         when(db.remove(any(Query.class),eq(ResumePortfolioRecord.class))).thenAnswer(i->{
             Document q=i.<Query>getArgument(0).getQueryObject();
@@ -92,6 +112,19 @@ class ResumePortfolioServiceTest {
         assertArrayEquals(bytes,service.download(a.getEmail(),first));
         verify(db,atLeastOnce()).find(argThat(q->!q.getFieldsObject().containsKey("pdfBytes")&&!q.getFieldsObject().containsKey("resumeText")),eq(ResumePortfolioRecord.class));
         verifyNoInteractions(profiles); // no primary/profile/cache mutation
+    }
+    @Test void immediateSavedReviewHasIdenticalRevisionToCreateResponse()throws Exception{
+        String id=operation();
+        var metadata=service.create(a.getEmail(),upload(pdf("Fictional resume ready immediately")),"Practice",id);
+        var reviewed=service.review(a.getEmail(),id,"");
+        assertEquals("READY",reviewed.status());
+        assertEquals(0,metadata.uploadedAt().getNano()%1_000_000);
+        assertEquals(metadata.uploadedAt(),reviewed.uploadedAt());
+        assertEquals(metadata.fileName(),reviewed.fileName());
+        assertEquals(metadata,service.list(a.getEmail()).get(0));
+        // A different record still has a different identity despite coincident milliseconds.
+        var other=service.create(a.getEmail(),upload(pdf("Different fictional resume")),"Second",operation());
+        assertNotEquals(metadata.recordId(),other.recordId());
     }
     @Test void exactOwnerAndReRegisteredAccountAreIsolated()throws Exception{
         byte[] bytes=pdf("Fictional Python project");String id=operation();
@@ -148,6 +181,62 @@ class ResumePortfolioServiceTest {
         // Identical content remains private to each account; no cross-owner dedup.
         assertNotEquals(first,service.create(b.getEmail(),upload(bytes.clone()),"Separate",operation()).recordId());
         assertEquals(2,records.size());
+    }
+    static RefinedResumeData.SaveRequest refined(String op,Long revision,String label,String text,String template){
+        return new RefinedResumeData.SaveRequest(op,revision,label,text,template,"SERIF",12,"ACCENT",true);
+    }
+    @Test void refinedVersionIsCanonicalEditableOnlyAndNeverMasqueradesAsPdf(){
+        String id=operation(),text="Fictional learner\nProjects\nBuilt a Python tool";
+        var request=refined(id,null,"Internship version",text,"REFERENCE");
+        var first=service.createRefined(a.getEmail(),request);
+        assertTrue(first.refined());assertNull(first.fileName());assertNull(first.pageCount());assertEquals(1L,first.refinementRevision());
+        assertEquals(first,service.createRefined(a.getEmail(),request));
+        assertEquals(first,service.createRefined(a.getEmail(),refined(operation(),null,"Different name",text,"REFERENCE")));
+        assertEquals(1,records.size());assertEquals(first,service.list(a.getEmail()).get(0));
+        var view=service.getRefined(a.getEmail(),id);assertEquals(first,view.metadata());assertEquals(text,view.content().text());
+        assertEquals("REFERENCE",view.content().template());assertEquals("SERIF",view.content().fontFamily());assertEquals(12,view.content().bodySize());
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->service.review(a.getEmail(),id,"")).getStatusCode().value());
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->service.download(a.getEmail(),id)).getStatusCode().value());
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->service.editable(a.getEmail(),id,first.uploadedAt().toString())).getStatusCode().value());
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->service.neutralAiReview(a.getEmail(),id,first.uploadedAt())).getStatusCode().value());
+        service.delete(a.getEmail(),id);assertEquals(1,records.size()); // no legacy bypass of revision-confirmed editable deletion
+        service.deleteRefined(a.getEmail(),id,1L);assertTrue(records.isEmpty());
+        verifyNoInteractions(resumes,profiles);
+    }
+    @Test void updateRefinedCasDedupAndSharedPortfolioCapPreserveOriginal()throws Exception{
+        byte[] original=pdf("Fictional PDF original");
+        var uploaded=service.create(a.getEmail(),upload(original.clone()),"Uploaded",operation());
+        String id=operation();
+        var one=service.createRefined(a.getEmail(),refined(id,null,"First","Fictional text A","MODERN"));
+        var edited=refined(null,1L,"Updated","Fictional text B","ORIGINAL");
+        var two=service.updateRefined(a.getEmail(),id,edited);
+        assertEquals(one.recordId(),two.recordId());assertEquals(2L,two.refinementRevision());assertEquals(one.uploadedAt(),two.uploadedAt());
+        assertEquals(two,service.updateRefined(a.getEmail(),id,edited)); // lost response retry
+        assertEquals(409,assertThrows(ResponseStatusException.class,()->service.updateRefined(a.getEmail(),id,refined(null,1L,"Old","Fictional stale edit","MINIMAL"))).getStatusCode().value());
+        assertEquals(409,assertThrows(ResponseStatusException.class,()->service.deleteRefined(a.getEmail(),id,1L)).getStatusCode().value());
+        var other=service.createRefined(a.getEmail(),refined(operation(),null,"Other","Fictional text C","MODERN"));
+        assertEquals(3,records.size());
+        assertEquals(409,assertThrows(ResponseStatusException.class,()->service.createRefined(a.getEmail(),refined(operation(),null,"Overflow","Fictional text D","MODERN"))).getStatusCode().value());
+        assertEquals(409,assertThrows(ResponseStatusException.class,()->service.updateRefined(a.getEmail(),id,refined(null,2L,"Duplicate","Fictional text C","MODERN"))).getStatusCode().value());
+        assertEquals("Fictional text B",service.getRefined(a.getEmail(),id).content().text());
+        assertArrayEquals(original,service.download(a.getEmail(),uploaded.recordId()));assertFalse(uploaded.refined());
+        service.deleteRefined(a.getEmail(),other.recordId(),1L);assertEquals(2,records.size());
+    }
+    @Test void refinedForeignStaleOwnerAndInvalidApprovalFailClosed(){
+        String id=operation();service.createRefined(a.getEmail(),refined(id,null,"Version","Fictional own draft","MODERN"));
+        OwnerTestContext.bind(b);
+        assertTrue(service.list(b.getEmail()).isEmpty());
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->service.getRefined(b.getEmail(),id)).getStatusCode().value());
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->service.updateRefined(b.getEmail(),id,refined(null,1L,"Foreign","Fictional text","MODERN"))).getStatusCode().value());
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->service.deleteRefined(b.getEmail(),id,1L)).getStatusCode().value());
+        OwnerTestContext.bind(a);
+        var invalid=new RefinedResumeData.SaveRequest(operation(),null,"Label","Fictional text","MODERN","SANS",11,"LINE",false);
+        assertEquals(400,assertThrows(ResponseStatusException.class,()->service.createRefined(a.getEmail(),invalid)).getStatusCode().value());
+        assertEquals(400,assertThrows(ResponseStatusException.class,()->service.createRefined(a.getEmail(),refined(operation(),null,"Label","[Add real result]","MODERN"))).getStatusCode().value());
+        assertEquals(400,assertThrows(ResponseStatusException.class,()->service.createRefined(a.getEmail(),refined(operation(),null,"Label","x".repeat(12001),"MODERN"))).getStatusCode().value());
+        when(users.findById(a.getId())).thenReturn(Optional.empty());
+        assertEquals(401,assertThrows(ResponseStatusException.class,()->service.updateRefined(a.getEmail(),id,refined(null,1L,"Version","Fictional changed","MODERN"))).getStatusCode().value());
+        assertEquals(1,records.size());
     }
     @Test void concurrentSameOperationCreatesOnlyOneRecord()throws Exception{
         String id=operation();byte[] bytes=pdf("Fictional resume");

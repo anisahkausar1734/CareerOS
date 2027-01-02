@@ -30,7 +30,8 @@ test("unknown or injected milestone does not become a link or skip to a later mi
  assert.equal(roadmapLearningHub(plan([step("a","Practice SQL"),step("a","Practice Testing")]),1).status,"UNAVAILABLE");
 });
 test("discipline starters are fixed reviewed links and preserve existing catalogue",()=>{
- assert.equal(learningCatalogue.length,66);
+ assert.equal(learningCatalogue.length,69);
+ for(const topic of ["C","C++","C#"])assert.ok(learningCatalogue.some(row=>row.topic===topic));
  for(const discipline of ["electrical","mechanical","civil","chemical","biotech"]){
   const resource=disciplineStarterResource(discipline);
   assert.equal(new URL(resource.url).protocol,"https:");

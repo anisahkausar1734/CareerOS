@@ -16,6 +16,11 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -30,18 +35,28 @@ public class ResumeService {
     static boolean usableText(String text){return text!=null&&text.codePoints().anyMatch(Character::isLetter);}
     public ResumeResponse uploadResume(String email, MultipartFile file) {return uploadResume(email,file,false);}
     public ResumeResponse uploadResume(String email, MultipartFile file,boolean initialOnly) {
+        return uploadResume(email,file,initialOnly,null);
+    }
+    public ResumeResponse uploadResume(String email, MultipartFile file,boolean initialOnly,String expectedUploadedAt) {
         var owner=OwnerScope.require(email);
+        LocalDateTime expected=revision(expectedUploadedAt);
+        if(initialOnly&&expected!=null)throw invalidRevision();
         var extraction=ResumePdfExtractor.parse(file,false);
         byte[] bytes=extraction.bytes();
         synchronized(ResumeMutationLocks.lock(owner.accountId())) {
             Resume resume = OwnedStudentRecords.resume(resumeRepository,email).orElseGet(() -> Resume.builder().email(owner.email()).ownerAccountId(owner.accountId()).build());
             byte[] previous=resume.getPdfBytes();
             if(initialOnly&&previous!=null&&previous.length>0)throw initialConflict();
-            if(initialOnly&&alreadyArchived(owner,bytes))throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"This PDF is already saved as an additional resume. Review that version instead.");
+            if(expected!=null&&(resume.getId()==null||previous==null||previous.length==0||!expected.equals(resume.getUploadedAt())))throw changed();
+            if(expected!=null&&Arrays.equals(previous,bytes))return map(resume); // identical replacement cannot invalidate data
+            if((initialOnly||expected!=null)&&alreadyArchived(owner,bytes))throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"This PDF is already saved as an additional resume. Review that version instead.");
             privacy.clearRetiredArtifacts(email);
             // Private display basename only, never a Cloudinary URL or filesystem path.
             resume.setResumeFileName(ResumeFileNames.safe(file.getOriginalFilename())); resume.setResumeUrl(null); resume.setPdfBytes(bytes);
-            resume.setResumeText(extraction.text()); resume.setPageCount(extraction.pageCount()); resume.setPagesWithUsableText(extraction.pagesWithUsableText()); resume.setUploadedAt(LocalDateTime.now());
+            resume.setResumeText(extraction.text()); resume.setPageCount(extraction.pageCount()); resume.setPagesWithUsableText(extraction.pagesWithUsableText());
+            LocalDateTime now=LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
+            if(expected!=null&&!now.isAfter(expected))now=expected.plus(1,ChronoUnit.MILLIS);
+            resume.setUploadedAt(now);
             Resume saved;
             if(resume.getId()==null){
                 try{saved=resumeRepository.insert(resume);}catch(DuplicateKeyException blocked){throw OwnedStudentRecords.conflict();}
@@ -49,10 +64,11 @@ public class ResumeService {
                 Update change=new Update().set("resumeFileName",resume.getResumeFileName()).set("resumeUrl",null).set("pdfBytes",bytes)
                     .set("resumeText",extraction.text()).set("pageCount",extraction.pageCount()).set("pagesWithUsableText",extraction.pagesWithUsableText()).set("uploadedAt",resume.getUploadedAt());
                 Query exact=OwnedStudentRecords.exactRow(email,resume.getId(),resume.getOwnerAccountId());
-                if(initialOnly)exact.addCriteria(org.springframework.data.mongodb.core.query.Criteria.where("pdfBytes").is(previous));
+                if(expected!=null)exact.addCriteria(Criteria.where("uploadedAt").is(expected).and("pdfBytes").is(previous));
+                else if(initialOnly)exact.addCriteria(Criteria.where("pdfBytes").is(previous));
                 saved=mongo.findAndModify(exact,change,
                     FindAndModifyOptions.options().returnNew(true),Resume.class);
-                if(saved==null)throw initialOnly?initialConflict():OwnedStudentRecords.conflict();
+                if(saved==null)throw expected!=null?changed():initialOnly?initialConflict():OwnedStudentRecords.conflict();
             }
             privacy.syncProfileFlags(email,true);
             return map(saved);
@@ -66,15 +82,32 @@ public class ResumeService {
     /** Idempotent owner-requested deletion: also removes orphaned retired artifacts
      * when no current PDF remains. A failed cleanup is not reported as successful;
      * the same request can be retried. */
-    public void deleteResume(String email) {
+    public void deleteResume(String email) {deleteResume(email,null);}
+    public void deleteResume(String email,String expectedUploadedAt) {
         var owner=OwnerScope.require(email);
+        LocalDateTime expected=revision(expectedUploadedAt);
         synchronized(ResumeMutationLocks.lock(owner.accountId())) {
+            Query deletion=Query.query(OwnedStudentRecords.criteria(owner));
+            if(expected!=null){
+                Resume current=OwnedStudentRecords.resume(resumeRepository,email).orElseThrow(ResumeService::changed);
+                if(current.getPdfBytes()==null||current.getPdfBytes().length==0||!expected.equals(current.getUploadedAt()))throw changed();
+                deletion=OwnedStudentRecords.exactRow(email,current.getId(),current.getOwnerAccountId())
+                    .addCriteria(Criteria.where("uploadedAt").is(expected).and("pdfBytes").is(current.getPdfBytes()));
+            }
             privacy.clearRetiredArtifacts(email);
-            if(!mongo.remove(Query.query(OwnedStudentRecords.criteria(owner)),Resume.class).wasAcknowledged())
-                throw new IllegalStateException("Private deletion could not be confirmed");
+            var result=mongo.remove(deletion,Resume.class);
+            if(!result.wasAcknowledged())throw new IllegalStateException("Private deletion could not be confirmed");
+            if(expected!=null&&result.getDeletedCount()!=1)throw changed();
             privacy.syncProfileFlags(email,false);
         }
     }
+    private static LocalDateTime revision(String value){
+        if(value==null)return null;
+        if(value.length()>50||value.isBlank()||!value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?"))throw invalidRevision();
+        try{return LocalDateTime.parse(value);}catch(java.time.format.DateTimeParseException malformed){throw invalidRevision();}
+    }
+    private static ResponseStatusException invalidRevision(){return new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose a valid current Resume revision.");}
+    private static ResponseStatusException changed(){return new ResponseStatusException(HttpStatus.CONFLICT,"The current Resume changed. Refresh the portfolio before replacing or deleting it.");}
     private boolean alreadyArchived(OwnerScope.Identity owner,byte[] bytes){
         Query q=Query.query(org.springframework.data.mongodb.core.query.Criteria.where("email").is(owner.email()).and("ownerAccountId").is(owner.accountId()))
             .limit(ResumePortfolioService.MAX_ADDITIONAL+1);

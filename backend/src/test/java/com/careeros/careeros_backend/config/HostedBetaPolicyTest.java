@@ -102,6 +102,8 @@ public class HostedBetaPolicyTest {
         assertDoesNotThrow(()->HostedBetaBodyGate.validate("HostedBetaProfileController","saveOwn",j.readTree("{\"fullName\":\"Beta student\",\"skills\":[\"Python\"],\"weeklyHours\":0}")));
         for(String bad:List.of("{\"fullName\":\"Student\",\"phoneNumber\":null}","{\"fullName\":\"Student\",\"email\":\"other@fixture-college.edu\"}","{\"fullName\":\"Student\",\"collegeName\":\"Private\"}","{\"fullName\":\"Student\",\"skills\":[\"person@fixture-college.edu\"]}","{\"fullName\":\"Student\",\"weeklyHours\":\"5\"}"))
             assertThrows(ResponseStatusException.class,()->HostedBetaBodyGate.validate("HostedBetaProfileController","saveOwn",j.readTree(bad)));
+        assertDoesNotThrow(()->HostedBetaBodyGate.validate("HostedBetaProfileController","saveOwn",j.readTree("{\"fullName\":\"Student\",\"nextGoal\":\"LEARN_SKILLS\",\"nextGoals\":[\"LEARN_SKILLS\",\"BUILD_PROJECTS\"]}")));
+        assertThrows(ResponseStatusException.class,()->HostedBetaBodyGate.validate("HostedBetaProfileController","saveOwn",j.readTree("{\"fullName\":\"Student\",\"nextGoals\":[123]}")));
         assertDoesNotThrow(()->HostedBetaBodyGate.validate("LocalCareerCopilotController","askOwn",j.readTree("{\"question\":\"Which skills should I learn next?\"}")));
         assertThrows(ResponseStatusException.class,()->HostedBetaBodyGate.validate("LocalCareerCopilotController","askOwn",j.readTree("{\"question\":\"Review resume\"}")));
     }

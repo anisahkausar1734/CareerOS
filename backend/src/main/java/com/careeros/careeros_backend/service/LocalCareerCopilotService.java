@@ -2,6 +2,8 @@ package com.careeros.careeros_backend.service;
 
 import com.careeros.careeros_backend.dto.SkillGapResponse;
 import com.careeros.careeros_backend.repository.ApplicationRepository;
+import com.careeros.careeros_backend.repository.StudentProfileRepository;
+import com.careeros.careeros_backend.repository.ResumeRepository;
 import com.careeros.careeros_backend.model.Application;
 import com.careeros.careeros_backend.security.OwnerScope;
 import lombok.RequiredArgsConstructor;
@@ -18,15 +20,18 @@ public class LocalCareerCopilotService {
     private final LocalResumeReviewService resume;
     private final LocalPortfolioService portfolio;
     private final ApplicationRepository applications;
+    private final StudentProfileRepository profiles;
+    private final ResumeRepository resumes;
     public record Request(String question){}
     public record Link(String label,String path){}
     public record Answer(String topic,String response,List<String> evidence,List<Link> links,boolean supported,String version){}
-    enum Topic { INTERVIEW_OUTCOMES, SKILLS, COMPANY, PROFILE, PROJECTS, RESUME, ROADMAP, TRACKER, INTERVIEW_PREP, UNSUPPORTED }
+    enum Topic { INTERVIEW_OUTCOMES, SKILLS, COMPANY, PROFILE, PROJECTS, RESUME, ROADMAP, TRACKER, INTERVIEW_PREP, PRIORITIES, UNSUPPORTED }
     static Topic topic(String question){
         String q=question.strip().toLowerCase(Locale.ROOT);
         if(q.matches("(?s).*(?:why.*(?:interview|reject|response|callback)|not getting interviews|no interviews|why.*not.*(?:job|internship)).*"))return Topic.INTERVIEW_OUTCOMES;
         if(q.matches("(?s).*(?:dream company|target company|reach.*company|prepare.*company).*"))return Topic.COMPANY;
         if(q.matches("(?s).*(?:how strong.*profile|profile.*(?:strong|strength|review)|review.*profile).*"))return Topic.PROFILE;
+        if(LocalCareerPriorityGuidance.matches(q))return Topic.PRIORITIES;
         if(q.matches("(?s).*(?:skills?|learn next|skill gap).*"))return Topic.SKILLS;
         if(q.matches("(?s).*(?:roadmap|milestones?|learning plan|study plan).*"))return Topic.ROADMAP;
         if(q.matches("(?s).*(?:projects?|portfolio).*"))return Topic.PROJECTS;
@@ -50,8 +55,24 @@ public class LocalCareerCopilotService {
             case ROADMAP -> roadmap(email);
             case TRACKER -> tracker(email);
             case INTERVIEW_PREP -> prep(email);
-            default -> answer(topic,"I support local guidance about your current profile, role skills, roadmap, resume checklist, projects and tracked applications. I cannot answer general factual questions, retrieve recruiter feedback or research companies. Try a suggested question or open a relevant page.",List.of(),false,link("Skill Gap","/skill-gap"),link("Resume Center","/resume-center"),link("Career Roadmap","/roadmap"));
+            case PRIORITIES -> priorities(email,q);
+            default -> answer(topic,"I support local guidance about your academic priorities, current profile, role skills, roadmap, resume checklist, projects and tracked applications. I cannot answer general factual questions, retrieve recruiter feedback or research companies. Try a suggested question or open a relevant page.",List.of(),false,link("Skill Gap","/skill-gap"),link("Resume Center","/resume-center"),link("Career Roadmap","/roadmap"));
         };
+    }
+    private Answer priorities(String email,String question){
+        var profile=OwnedStudentRecords.profile(profiles,email).orElse(null);
+        var projects=profile==null?null:portfolio.list(email);
+        Boolean hasResume=LocalCareerPriorityGuidance.needsResume(profile,question)?OwnedStudentRecords.hasResume(resumes,email):null;
+        var advice=LocalCareerPriorityGuidance.advise(profile,question,projects,hasResume);
+        var links=new ArrayList<Link>();
+        if(advice.needsProfile())links.add(link("Edit Profile","/profile/edit"));
+        if(advice.exploring())links.add(link("Career Explorer","/career-explorer"));
+        else links.add(link("Skill Gap","/skill-gap"));
+        links.add(link("Project Intelligence","/project-intelligence"));
+        if(advice.internship())links.add(link("Internships","/internships"));
+        if(advice.placement())links.add(link("Interview Prep","/interview-prep"));
+        links.add(link("Career Roadmap","/roadmap"));
+        return answer(Topic.PRIORITIES,advice.text(),advice.evidence(),true,links.stream().limit(4).toArray(Link[]::new));
     }
     private Answer outcomes(String email){
         var own=ownedApplications(email);

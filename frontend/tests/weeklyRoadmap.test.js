@@ -36,7 +36,7 @@ test("recalculation respects only current returned checked milestones and role",
 });
 test("groups preserve ordered ids and specific resource titles, not duplicated derived scores",()=>{
  assert.deepEqual(groupMilestones(steps).flatMap(s=>s.steps.map(x=>x.id)),["f","s","p","r"]);
- for(const step of steps){const detail=milestoneDetails(step);assert.ok(detail.criterion.length>25);assert.equal(new URL(detail.resourcePath,"https://example.test").searchParams.get("topic"),step.title);}
+ for(const step of steps){const detail=milestoneDetails(step);assert.ok(detail.criterion.length>25);assert.equal(new URL(detail.resourcePath,"https://example.test").searchParams.get("topic"),step.title.replace(/^Practice /,""));}
  const overview=roadmapOverview({...plan,milestones:[{...foundation,completed:true},specialization]}, {skills:["SQL","sql","Java"]});
  assert.deepEqual(overview.declared,["sql","Java"]);assert.equal(overview.foundations.length,1);assert.equal(overview.checked,1);assert.equal(roadmapOverview(plan,null).declared,null);
  assert.equal(effortLabel(90),"1h 30m");

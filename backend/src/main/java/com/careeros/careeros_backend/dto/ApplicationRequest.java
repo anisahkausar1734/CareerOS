@@ -14,6 +14,7 @@ public class ApplicationRequest {
     private String email;
     private String company;
     private String role;
+    private Boolean manualMetadataConfirmed;
     private String status;
     private String notes;
     private String listingId;
@@ -66,7 +67,7 @@ public class ApplicationRequest {
 
     private static final Set<String> STRINGS=Set.of("email","company","role","status","notes","listingId","listingUrl","opportunityType","priority","location","source","requirements");
     private static final Set<String> DATES=Set.of("applicationDate","deadline");
-    private static final Set<String> OTHERS=Set.of("expectedRevision","archived","tasks","rounds","offer","opportunityDetails","contacts","communications","roundReflections","offerDetails","tags","pinned","reminderLeadDays");
+    private static final Set<String> OTHERS=Set.of("expectedRevision","manualMetadataConfirmed","archived","tasks","rounds","offer","opportunityDetails","contacts","communications","roundReflections","offerDetails","tags","pinned","reminderLeadDays");
 
     /** Exact inbound lifecycle schema: no owner/history/revision mass assignment,
      * no type coercion, unknown nested fields or raw provider/PII payloads. */
@@ -79,7 +80,7 @@ public class ApplicationRequest {
             if(v.isNull())continue;
             switch(key){
                 case "expectedRevision" -> {if(!v.isIntegralNumber()||!v.canConvertToLong())throw invalid();}
-                case "archived","pinned" -> {if(!v.isBoolean())throw invalid();}
+                case "archived","pinned","manualMetadataConfirmed" -> {if(!v.isBoolean())throw invalid();}
                 case "reminderLeadDays" -> {if(!v.isIntegralNumber()||!v.canConvertToInt())throw invalid();}
                 case "tags" -> {if(!v.isArray()||v.size()>10)throw invalid();for(JsonNode item:v)text(item,false);}
                 case "tasks" -> {if(!v.isArray())throw invalid();for(JsonNode item:v)task(item);}

@@ -191,14 +191,14 @@ class LocalPrivacyServiceTest {
         assertTrue(encoded.contains("COMPLETED"));assertTrue(encoded.contains("My career plan"));assertFalse(encoded.contains("PRIVATE_STAMP"));assertFalse(encoded.contains("PRIVATE_QUESTION"));assertFalse(encoded.contains("planJson"));assertFalse(encoded.contains("ownerAccountId"));
         verify(db).stream(argThat(q->"a".equals(q.getQueryObject().get("ownerAccountId"))),eq(Document.class),eq("career_guided_plans"));
     }
-    @Test void exportIncludesOnlyOwnBoundedProfileGoal(){
+    @Test void exportIncludesOnlyOwnBoundedProfileGoals(){
         when(db.stream(any(Query.class),eq(Document.class),anyString())).thenAnswer(i->{
             if("users".equals(i.getArgument(2)))return Stream.of(accountRow());
             if(!"student_profiles".equals(i.getArgument(2)))return Stream.empty();
-            return Stream.of(new Document("email",A).append("nextGoal","HIGHER_STUDIES").append("conversation","SECRET"));
+            return Stream.of(new Document("email",A).append("nextGoal","HIGHER_STUDIES").append("nextGoals",List.of("HIGHER_STUDIES","LEARN_SKILLS")).append("conversation","SECRET"));
         });
         var result=svc.export(A).toString();
-        assertTrue(result.contains("HIGHER_STUDIES"));assertFalse(result.contains("SECRET"));
+        assertTrue(result.contains("HIGHER_STUDIES"));assertTrue(result.contains("LEARN_SKILLS"));assertFalse(result.contains("SECRET"));
     }
     @Test void exportRetainsOwnSavedListingReferenceButNoRawProviderRecord(){
         when(db.stream(any(Query.class),eq(Document.class),anyString())).thenAnswer(i->{

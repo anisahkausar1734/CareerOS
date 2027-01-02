@@ -1,3 +1,4 @@
+import {useConfirmation} from "../confirmation/useConfirmation.js";
 import {useState,useRef,useEffect,useCallback} from "react";
 import {History,RefreshCw,Save,Trash2} from "lucide-react";
 import axios from "axios";
@@ -8,6 +9,7 @@ import {validProgressObservation,validProgressSnapshot,progressSnapshotError,pro
 const endpoint=API_ORIGIN+"/api/career-progress";
 const primaryKeys=["recordedSkills","roadmapChecked","resumesSaved","projectsMarkedCompleted","interviewSessionsCompleted","applicationsWithRecordedDate","guidedTasksCompleted","roleMatchedRequirements"];
 export default function ProgressSnapshots({account,purpose,roleComparable,alternateRole}){
+ const confirmAction=useConfirmation();
  const [rows,setRows]=useState([]),[loaded,setLoaded]=useState(false),[current,setCurrent]=useState(null),[selected,setSelected]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const alive=useRef(false),request=useRef(null),operation=useRef(null);
  const isCurrent=useCallback(()=>alive.current&&getAccount()===account,[account]);
@@ -16,7 +18,8 @@ export default function ProgressSnapshots({account,purpose,roleComparable,altern
  const previous=rows.find(r=>r.id===selected)?.observation;
  async function run(kind,row){if(hostedFeatureUnavailable("progress-snapshots")||!isCurrent()||request.current)return;
  if(kind==="save"&&(alternateRole||rows.length>=12))return;
- if(kind==="delete"&&!window.confirm("Delete this saved progress snapshot? Current CareerOS records are unchanged."))return;
+ if(kind==="delete"&&!(await confirmAction("Delete this saved progress snapshot? Current CareerOS records are unchanged.")))return;
+ if(!isCurrent()||request.current)return;
  const ctl=new AbortController();request.current=ctl;setBusy(true);setError("");setNotice("");
  try{
   if(kind==="save"){if(operation.current?.purpose!==purpose)operation.current={purpose,id:crypto.randomUUID()};const {data}=await axios.post(endpoint+"/snapshots",{operationId:operation.current.id,purpose},{signal:ctl.signal});if(!isCurrent()||ctl.signal.aborted)return;if(!validProgressSnapshot(data))throw Error("Invalid snapshot");operation.current=null;setRows(old=>[data,...old.filter(x=>x.id!==data.id)]);setSelected(data.id);setNotice("Saved an observation of current private records.");}

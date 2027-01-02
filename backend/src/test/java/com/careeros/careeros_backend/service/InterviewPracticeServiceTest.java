@@ -4,6 +4,9 @@ import com.careeros.careeros_backend.repository.*;
 import org.junit.jupiter.api.*;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.query.Update;
+import org.bson.Document;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
@@ -60,6 +63,30 @@ class InterviewPracticeServiceTest {
         assertTrue(json.contains("savedNoteCount"));
         assertFalse(json.contains("Fictional revision detail"));
         assertEquals("Fictional revision detail",service.get(EMAIL,id).responses().get(0).note());
+    }
+    @Test void skipPersistsNavigationAndFinalCompletionInSingleOwnerRevisionUpdate(){
+        String id=UUID.randomUUID().toString();Instant now=Instant.now();
+        Data data=initial(bank.version(),"GUIDED",InterviewPracticeStateTest.context(),List.of("be-b1","apt-pct-1"));
+        var row=InterviewPracticeRecord.builder().id("practice:owner:1").email(EMAIL).ownerAccountId("owner").sessionId(id).revision(1L)
+            .createdAt(now).updatedAt(now).sessionJson(encode(data)).build();
+        when(mongo.findOne(any(Query.class),eq(InterviewPracticeRecord.class))).thenReturn(row);
+        when(mongo.findAndModify(any(Query.class),any(Update.class),any(FindAndModifyOptions.class),eq(InterviewPracticeRecord.class))).thenAnswer(i->{
+            Query query=i.getArgument(0);Update update=i.getArgument(1);Document filter=query.getQueryObject(),set=(Document)update.getUpdateObject().get("$set");
+            assertEquals(EMAIL,filter.getString("email"));assertEquals("owner",filter.getString("ownerAccountId"));
+            assertEquals(row.getId(),filter.getString("_id"));assertEquals(id,filter.getString("sessionId"));assertEquals(row.getRevision(),filter.getLong("revision"));
+            assertEquals(row.getRevision()+1L,set.getLong("revision"));
+            row.setRevision(set.getLong("revision"));row.setSessionJson(set.getString("sessionJson"));row.setUpdatedAt((Instant)set.get("updatedAt"));
+            if(set.containsKey("completedAt"))row.setCompletedAt((Instant)set.get("completedAt"));
+            return row;
+        });
+        var result=service.change(EMAIL,id,new Mutation(1L,"SKIP","be-b1",null,null,null,null,null));
+        assertEquals(2L,result.revision());assertEquals(1,result.currentIndex());assertEquals("IN_PROGRESS",result.status());assertNull(result.completedAt());assertEquals("SKIPPED",result.responses().get(0).state());
+        assertEquals(409,assertThrows(ResponseStatusException.class,()->service.change(EMAIL,id,new Mutation(1L,"SKIP","be-b1",null,null,null,null,null))).getStatusCode().value());
+        var finalResult=service.change(EMAIL,id,new Mutation(2L,"SKIP","apt-pct-1",null,null,null,null,null));
+        assertEquals("COMPLETED",finalResult.status());assertNotNull(finalResult.completedAt());assertFalse(finalResult.canContinue());
+        assertEquals(3L,finalResult.revision());assertEquals(2,finalResult.summary().skipped());assertEquals(0,finalResult.summary().unanswered());
+        verify(mongo,times(2)).findAndModify(any(Query.class),any(Update.class),any(FindAndModifyOptions.class),eq(InterviewPracticeRecord.class));
+        assertEquals(finalResult,service.get(EMAIL,id));
     }
     @Test void idempotentSameOperationReturnsSavedStateButDifferentPayloadRejected(){
         String id=UUID.randomUUID().toString();

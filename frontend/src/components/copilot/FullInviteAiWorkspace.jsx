@@ -1,3 +1,4 @@
+import {useConfirmation} from "../confirmation/useConfirmation.js";
 import {useEffect,useRef,useState} from "react";
 import axios from "axios";
 import {API_ORIGIN,hostedFeatureUnavailable} from "../../config/apiOrigin.js";
@@ -9,6 +10,7 @@ function Response({row,onDelete,disabled}){
  return <article className="rounded-xl border p-3 space-y-2 break-words"><p className="font-semibold">{row.status==="SUCCEEDED"?"Saved guidance":row.status} · {row.generatedAt?new Date(row.generatedAt).toLocaleString():"Generation not confirmed"}{row.cacheHit?" · matching saved response":""}</p>{row.answer&&<><p className="whitespace-pre-wrap">{row.answer.answer}</p><ul className="list-disc pl-5">{row.answer.nextSteps.map((x,i)=><li key={i}>{x}</li>)}</ul>{row.answer.uncertainties.length>0&&<><p className="font-semibold">Limits / uncertainties</p><ul className="list-disc pl-5">{row.answer.uncertainties.map((x,i)=><li key={i}>{x}</li>)}</ul></>}</>}{row.message&&<p className="text-sm">{row.message}</p>}<button type="button" className={btn} disabled={disabled||["UNKNOWN","IN_PROGRESS"].includes(row.status)} onClick={()=>onDelete(row)}>Delete this saved response</button></article>;
 }
 export default function FullInviteAiWorkspace({account}){
+ const confirmAction=useConfirmation();
  const [question,setQuestion]=useState(""),[language,setLanguage]=useState("ENGLISH"),[providerStatus,setProviderStatus]=useState(null),[blocked,setBlocked]=useState(false);
  const [preview,setPreview]=useState(null),[adult,setAdult]=useState(false),[consent,setConsent]=useState(false),[currentResult,setCurrentResult]=useState(null),[rows,setRows]=useState(null),[selected,setSelected]=useState(null);
  const [busy,setBusy]=useState(""),[message,setMessage]=useState(""),[error,setError]=useState("");
@@ -36,7 +38,7 @@ export default function FullInviteAiWorkspace({account}){
  function generate(){if(!dispatchAllowed||!preview||!adult||!consent)return;const request=aiGenerationPayload(preview.data,preview.request,{adultConfirmed:true,consent:true});
   if(!request){discard();setError("Preview expired or changed. Prepare a fresh preview.");return;}
   discard();return run("generate",async(signal,valid)=>{const {data}=await axios.post(endpoint+"/generate",request,{signal});if(valid()){if(!validAiResult(data))throw Error();if(["UNKNOWN","IN_PROGRESS"].includes(data.status)){setBlocked(true);setProviderStatus(null);}setCurrentResult(data);setRows(old=>old?[data,...old.filter(r=>r.id!==data.id)]:null);setMessage("Response status returned. No automatic retry or regeneration was requested.");}},{provider:true});}
- function remove(row){if(!historyAllowed||busy||!window.confirm("Delete this saved CareerOS response? This does not undo provider processing or quota usage."))return;
+ async function remove(row){if(!historyAllowed||busy||!(await confirmAction("Delete this saved CareerOS response? This does not undo provider processing or quota usage.")))return;
   return run("delete",async(signal,valid)=>{await axios.delete(endpoint+"/results/"+encodeURIComponent(row.id),{signal,params:{expectedRevision:row.revision}});if(valid()){setRows(old=>old?.filter(r=>r.id!==row.id)||null);if(selected?.id===row.id)setSelected(null);if(currentResult?.id===row.id)setCurrentResult(null);setMessage("Saved response removed from CareerOS.");}});}
  return <section className="copilot-ai-body space-y-4"><p className="copilot-ai-muted">This is a single-turn external guidance option. Only the question you type and language you choose are sent after exact preview and approval. Your profile, Resume, projects, applications, conversations and other saved data are never included. Do not enter names, contact details, credentials, confidential information or third-party data. Local Copilot remains available.</p>
  {dispatchAllowed?<><button className={btn} type="button" disabled={!!busy} onClick={check}>Check external AI availability</button>{providerStatus&&<p role="status">{providerStatus.enabled?"External AI enabled":"External AI not available"} · {providerStatus.model||"No active model"}</p>}

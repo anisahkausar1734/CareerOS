@@ -37,6 +37,8 @@ public class StudentProfileRequest {
 
     // Optional bounded next achievement, independent of selected role.
     private String nextGoal;
+    // Ordered optional goals; first is the legacy scalar primary.
+    private List<String> nextGoals;
 
     private List<String> interests;
 

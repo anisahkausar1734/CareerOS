@@ -12,6 +12,7 @@ import {questionInputError} from "../utils/journeyInputs.js";
 import {stageHomeCopilotQuestion} from "../utils/homeCopilotHandoff.js";
 import {IS_HOSTED_BUILD,hostedFeatureUnavailable} from "../config/apiOrigin.js";
 import {usePlanEvidence} from "../hooks/usePlanEvidence.js";
+import {profileGoals,nextGoalLabel,goalShortcut} from "../utils/nextGoals.js";
 import {yearAwarePlan,resumePresence} from "../utils/yearAwarePlan.js";
 import {dashboardJourney} from "../utils/dashboardPresentation.js";
 import {trackerReminderEvents} from "../utils/applicationTracker.js";
@@ -69,7 +70,8 @@ function DashboardWorkspace(){
  <section className="home-next-card" aria-label="Your next step"><div className="home-next-header"><strong><Compass size={19}/> Your next step</strong>{next&&<span className="home-next-duration"><Clock size={13}/>{duration(next)}</span>}</div>
  {next?<><h2>{next.title}.</h2><p>{next.reason}</p><div className="home-next-actions"><Link className="home-next-primary" aria-label={"Start your next action: "+(nextActionLabel(next))} to={next.path}>{nextActionLabel(next)} <ArrowRight size={16}/></Link><a className="home-next-secondary" href="#home-actions">View my plan</a></div></>:pending&&!state.profile?<><h2>Finding your next step…</h2><p>Loading your saved career context.</p></>:state.profile?.error&&state.profile.error!==404?<><h2>Let's check your saved context.</h2><p>Your private profile could not be loaded yet.</p><div className="home-next-actions"><button type="button" className="home-next-primary" onClick={refresh}>Retry profile <RefreshCw size={15}/></button></div></>:<><h2>Start with your own goals.</h2><p>Choose your academic year, interests and starting direction. A target role or Resume is not required.</p><div className="home-next-actions"><Link className="home-next-primary" to={profile?"/profile/edit":"/profile-setup"}>Set up my plan <ArrowRight size={16}/></Link></div></>}
  </section>
- <Link className="home-current-goal" to={profile?"/profile/edit":"/profile-setup"}><Flag size={18}/><span>Current goal <strong>{plan?.nextGoal||"Not selected"}</strong></span><ChevronRight size={18} className="home-current-chevron"/></Link>
+ <Link className="home-current-goal" to={profile?"/profile/edit":"/profile-setup"}><Flag size={18}/><span>Main goal <strong>{plan?.nextGoal||"Not selected"}</strong></span><ChevronRight size={18} className="home-current-chevron"/></Link>
+ {profileGoals(profile).length>1&&<section className="home-secondary-goals" aria-label="Other selected goals"><span>Also working on</span><div>{profileGoals(profile).slice(1).map(id=><Link to={goalShortcut(id)} key={id}>{nextGoalLabel(id)} <ArrowRight size={14}/></Link>)}</div></section>}
  </header>
  <HomeCopilotComposer plan={plan}/>
 

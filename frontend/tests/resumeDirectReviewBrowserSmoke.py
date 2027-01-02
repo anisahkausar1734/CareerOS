@@ -150,8 +150,8 @@ def archived(page,origin):
     assert REVIEWS[-1]==(A,"")
     expect(intel.executive(page)).to_contain_text("General resume review")
     overview(page)
-    page.once("dialog",lambda d:d.accept())
     record(page,"Placement version").get_by_role("button",name="Delete Placement version").click()
+    page.locator("dialog .career-confirmation-approve").click()
     expect(record(page,"Placement version")).to_have_count(0)
     base.check(True,"changed revision evicts stale snapshot, fresh general direct review explicit; deleted archive removed")
 def primary(page,origin):

@@ -1,3 +1,4 @@
+import {useConfirmation} from "../confirmation/useConfirmation.js";
 import {useState} from "react";
 import {Link,useNavigate} from "react-router-dom";
 import {Bell,BellRing,CalendarClock,Award,ClipboardList,MessageCircle,TrendingUp,Archive,RotateCcw,Trash2,Check,CheckCheck,RefreshCw,Settings,ArrowRight} from "lucide-react";
@@ -19,6 +20,7 @@ export function NotificationSourceNotice({view}){
  return <>{view.unavailableCategories.length>0&&<p className="notification-note">Couldn't check: {view.unavailableCategories.map(c=>NOTIFICATION_CATEGORIES[c]).join(", ")}. Counts may be incomplete.</p>}{view.truncated&&<p className="notification-note">Showing a bounded selection of current notifications; additional events may exist.</p>}</>;
 }
 export function NotificationRow({entry,view,disabled,compact=false,onNavigate}){
+ const confirmAction=useConfirmation();
  const Icon=icons[entry.category]||Bell,nav=useNavigate();
  function open(){if(disabled)return;if(!entry.read&&!entry.archived)updateNotifications("READ",[entry.id]);onNavigate?.();nav(entry.path);}
  return <article className="notification-row" data-unread={!entry.read&&!entry.archived}>
@@ -26,7 +28,7 @@ export function NotificationRow({entry,view,disabled,compact=false,onNavigate}){
    <div className="notification-row-head"><button type="button" className="notification-title-link" onClick={open} disabled={disabled}>{entry.title}</button>{!entry.read&&!entry.archived&&<span className="notification-dot" aria-label="Unread"/>}</div>
    <p>{entry.message}</p>
    <p className="notification-muted notification-metadata">{NOTIFICATION_CATEGORIES[entry.category]} · {notificationWhen(entry,view.today,view.observedAt)}{entry.dueDate?" · "+entry.dueDate:""}{entry.priority==="HIGH"?" · High priority":""}</p>
-   {!compact&&<div className="notification-actions"><button type="button" className="notification-button" disabled={disabled} onClick={open}>Open source <ArrowRight size={14}/></button>{!entry.archived&&<button type="button" className="notification-button" disabled={disabled} onClick={()=>updateNotifications(entry.read?"UNREAD":"READ",[entry.id])}>{entry.read?"Mark unread":"Mark read"}</button>}<button type="button" className="notification-button" disabled={disabled} onClick={()=>updateNotifications(entry.archived?"RESTORE":"ARCHIVE",[entry.id])}>{entry.archived?<><RotateCcw size={14}/> Restore</>:<><Archive size={14}/> Archive</>}</button><button type="button" className="notification-button" disabled={disabled} onClick={()=>{if(window.confirm("Delete this notification? The source record will not be changed."))updateNotifications("DELETE",[entry.id]);}}><Trash2 size={14}/> Delete</button></div>}
+   {!compact&&<div className="notification-actions"><button type="button" className="notification-button" disabled={disabled} onClick={open}>Open source <ArrowRight size={14}/></button>{!entry.archived&&<button type="button" className="notification-button" disabled={disabled} onClick={()=>updateNotifications(entry.read?"UNREAD":"READ",[entry.id])}>{entry.read?"Mark unread":"Mark read"}</button>}<button type="button" className="notification-button" disabled={disabled} onClick={()=>updateNotifications(entry.archived?"RESTORE":"ARCHIVE",[entry.id])}>{entry.archived?<><RotateCcw size={14}/> Restore</>:<><Archive size={14}/> Archive</>}</button><button type="button" className="notification-button" disabled={disabled} onClick={async ()=>{if((await confirmAction("Delete this notification? The source record will not be changed.")))updateNotifications("DELETE",[entry.id]);}}><Trash2 size={14}/> Delete</button></div>}
   </div>
  </article>;
 }

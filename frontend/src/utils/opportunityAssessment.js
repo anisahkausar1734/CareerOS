@@ -1,9 +1,10 @@
-import {requirementReview,eligibilityReview,LISTING_LIMIT} from "./refinementOpportunity.js";
+import {requirementReview,eligibilityReview} from "./refinementOpportunity.js";
 import {analyzeListing,literalResumeEvidence} from "./resumeAnalyzer.js";
 import {practiceTask,skillDirections} from "./skillDevelopment.js";
 import {canonicalProjectRole} from "./projectIntelligence.js";
 import {explorationDirections} from "./careerExploration.js";
 import {journeyTextError} from "./journeyInputs.js";
+import {requirementsQualityError} from "./opportunityManualQuality.js";
 
 export const OPPORTUNITY_WEIGHTS=Object.freeze({required:50,preferred:15,resume:25,role:10,eligibility:0});
 export const OPPORTUNITY_WEIGHT_PROFILES=Object.freeze({
@@ -172,7 +173,7 @@ function invalid(error){
  * caller must have loaded its own account's records and selected actual resume.
  */
 export function assessOpportunity({listing="",title="",role="",opportunityType="",purpose="",internship=false,listingPartial=false,profile=null,projects=null,resumeReview=null,candidateInfo="",eligibilityOverrides={},confirmedUnpracticed=[]}={}){
- const issue=journeyTextError(listing,{label:"Opportunity description",max:LISTING_LIMIT,required:true,multiline:true});
+ const issue=requirementsQualityError(listing,{label:"Opportunity description",required:true});
  if(issue)return invalid(issue);
  const extraIssue=journeyTextError(candidateInfo,{label:"Additional candidate information",max:1000,multiline:true});
  if(extraIssue)return invalid(extraIssue);

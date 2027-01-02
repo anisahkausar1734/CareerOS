@@ -17,7 +17,7 @@ public class HostedBetaProfileController {
     private final HostedBetaPolicy beta;
     private final StudentProfileService service;
     public HostedBetaProfileController(Environment env,StudentProfileService service){beta=HostedBetaPolicy.from(env);this.service=service;}
-    public record View(String fullName,String degree,String branch,String currentYear,Integer graduationYear,String dreamRole,Boolean exploring,String nextGoal,Integer weeklyHours,List<String> skills){}
+    public record View(String fullName,String degree,String branch,String currentYear,Integer graduationYear,String dreamRole,Boolean exploring,String nextGoal,List<String> nextGoals,Integer weeklyHours,List<String> skills){}
     private String owner(){
         String email=AccountAccess.currentEmail();
         if(!beta.permitsAddress(email))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Invite-only beta unavailable");
@@ -31,6 +31,6 @@ public class HostedBetaProfileController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Only the beta profile fields are accepted");
     }
     private static ResponseEntity<View> response(StudentProfileResponse p){
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new View(p.getFullName(),p.getDegree(),p.getBranch(),p.getCurrentYear(),p.getGraduationYear(),p.getDreamRole(),p.getExploring(),p.getNextGoal(),p.getWeeklyHours(),p.getSkills()));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new View(p.getFullName(),p.getDegree(),p.getBranch(),p.getCurrentYear(),p.getGraduationYear(),p.getDreamRole(),p.getExploring(),p.getNextGoal(),p.getNextGoals(),p.getWeeklyHours(),p.getSkills()));
     }
 }

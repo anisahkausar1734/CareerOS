@@ -11,7 +11,7 @@ const text=v=>typeof v==="string"?v:"";
 export function resumeChoices(primary,portfolio){
  const choices=[];
  if(primary&&typeof primary.resumeFileName==="string"&&typeof primary.uploadedAt==="string"&&primary.uploadedAt)choices.push({source:"PRIMARY",recordId:null,fileName:primary.resumeFileName,uploadedAt:primary.uploadedAt});
- for(const r of Array.isArray(portfolio)?portfolio:[])if(id(r.recordId)&&typeof r.fileName==="string"&&typeof r.uploadedAt==="string"&&r.uploadedAt)choices.push({source:"PORTFOLIO",recordId:r.recordId,fileName:r.fileName,uploadedAt:r.uploadedAt});
+ for(const r of Array.isArray(portfolio)?portfolio:[])if((r?.kind==null||r.kind==="PDF")&&id(r.recordId)&&typeof r.fileName==="string"&&typeof r.uploadedAt==="string"&&r.uploadedAt)choices.push({source:"PORTFOLIO",recordId:r.recordId,fileName:r.fileName,uploadedAt:r.uploadedAt});
  return choices;
 }
 export function validBank(data){
@@ -70,7 +70,13 @@ export function volatileAction(session,input,grade){
  if(session.revision!==input.expectedRevision)return session;
  let next={...session,revision:session.revision+1,updatedAt:new Date().toISOString(),responses:session.responses.map(r=>({...r}))},q=next.questions[next.currentIndex],r=next.responses.find(r=>r.questionId===input.questionId);
  if(input.action==="ANSWER"&&session.status==="IN_PROGRESS"&&q?.id===input.questionId&&r){r.state="ANSWERED";r.answer=input.answer||"";r.selectedOption=input.selectedOption||null;r.objectiveResult=q.kind==="OBJECTIVE"?grade?.(q,r.selectedOption)||"NOT_SCORED":"NOT_SCORED";r.selfReview=null;}
- else if(input.action==="SKIP"&&session.status==="IN_PROGRESS"&&q?.id===input.questionId&&r){r.state="SKIPPED";r.answer="";r.selectedOption=null;r.objectiveResult=null;r.selfReview=null;}
+ else if(input.action==="SKIP"&&session.status==="IN_PROGRESS"&&q?.id===input.questionId&&r?.state==="UNANSWERED"){
+  r.state="SKIPPED";r.answer="";r.selectedOption=null;r.objectiveResult=null;r.selfReview=null;
+  const ids=next.questionIds,n=ids.length;
+  let target=-1;
+  for(let offset=1;offset<n;offset++){const candidate=(next.currentIndex+offset)%n;if(questionResponse(next,ids[candidate]).state==="UNANSWERED"){target=candidate;break;}}
+  if(target<0){next.status="COMPLETED";next.completedAt=next.updatedAt;}else next.currentIndex=target;
+ }
  else if(input.action==="CONTINUE"&&session.status==="IN_PROGRESS"&&questionResponse(next,q?.id).state!=="UNANSWERED"&&next.currentIndex<next.questions.length-1)next.currentIndex++;
  else if(input.action==="REVISIT"&&session.status==="IN_PROGRESS"&&r)next.currentIndex=next.questionIds.indexOf(r.questionId);
  else if(input.action==="COMPLETE"&&session.status==="IN_PROGRESS"){next.status="COMPLETED";next.completedAt=next.updatedAt;}

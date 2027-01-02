@@ -1,3 +1,4 @@
+import {useConfirmation} from "../components/confirmation/useConfirmation.js";
 import { getIdentity } from "../services/session.js";
 import { API_ORIGIN } from "../config/apiOrigin.js";
 import { useNavigate } from "react-router-dom";
@@ -7,6 +8,7 @@ import Sidebar from "../components/Sidebar";
 import { Upload } from "lucide-react";
 
 function InterviewPage() {
+ const confirmAction=useConfirmation();
 
     const [company, setCompany] = useState("");
     const [role, setRole] = useState("");
@@ -116,9 +118,7 @@ const endInterview = async () => {
 
         console.error(error);
 
-        alert(
-            "Please complete at least 5 questions before ending the interview."
-        );
+        (await confirmAction({title:"CareerOS",message:"Please complete at least 5 questions before ending the interview.",notice:true}));
     }
 };
 
